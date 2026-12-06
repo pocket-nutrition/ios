@@ -7,22 +7,6 @@ sharing runtime code.
 - API: <https://api.pocketnutrition.org>
 - Organisation: <https://github.com/pocket-nutrition>
 
-> **Status: a working meal-logging app, short of store paperwork.** `PocketNutritionCore` asserts the
-> shared behavioural corpus — **all 17 suites, 144 of 144 cases** — and is verified by CI on Linux. The
-> app target compiles, runs on a physical device, and searches, analyses and keeps a meal against the
-> live API. The portion ladder is built, so quantities are no longer plain grams.
->
-> `AboutView` carries the licence, the Open Food Facts attribution and the privacy summary, and
-> `TokenGalleryView` is now compiled out of a Release build entirely — the whole file is behind
-> `#if DEBUG`, verified by `strings` on the Release binary rather than assumed.
->
-> Left to do before a submission, and each is paperwork rather than a feature: a designed app icon (the
-> committed mark is provisional — a leaf generated from the brand tokens, matching Android's), and the
-> privacy-policy URL actually being served — the page exists in `pocket-nutrition/website` but that
-> repo's deployed image predates it, so the URL currently returns the home page with a 200. There are
-> no UI tests, and the shared scheme runs no tests under ⌘U because the 61 of them live in the SwiftPM
-> package rather than an Xcode test target — `swift test` is the only path that executes them.
-
 ## Layout
 
 | Part | What it is | Verified by |
@@ -96,51 +80,7 @@ xcrun devicectl device install app --device "$DEVICE" "$APP"
 xcrun devicectl device process launch --device "$DEVICE" org.pocketnutrition
 ```
 
-#### Trusting the developer, which is not a one-time step
-
-The launch above fails, on a fresh profile, with
-
-```
-Unable to launch org.pocketnutrition because it has an invalid code signature, inadequate
-entitlements or its profile has not been explicitly trusted by the user.
-```
-
-Three things about this, each of which has cost time:
-
-1. **It recurs.** Not just the first ever launch — **every time the profile is regenerated**, which for a
-   free Apple ID is at least every 7 days. Trust is granted to a certificate/profile pair, and a newly
-   minted profile inherits nothing from the one it replaced.
-2. **Settings shows nothing until you try to open the app from the home screen.** The entry under
-   *Settings → General → VPN & Device Management → Developer App* is created by the "Untrusted
-   Developer" alert, and `devicectl` launching the app does not raise that alert. Going to Settings
-   first — the obvious order — finds an empty page and reads as though something is broken.
-3. **The device must be unlocked.** A locked phone refuses both the developer-disk-image mount and the
-   launch, and reports the mount failure as `kAMDMobileImageMounterDeviceLocked` — which at least names
-   itself, unlike the launch error.
-
-So: unlock, tap the icon, dismiss the alert, trust the certificate in Settings, tap again.
-
-Before blaming signing, check the profile actually covers the device:
-
-```bash
-# The UDID here must appear in ProvisionedDevices below, and ExpirationDate must be in the future.
-xcrun devicectl device info details --device "$DEVICE" | grep udid
-security cms -D -i "$APP/embedded.mobileprovision" | plutil -p - | grep -A3 -E "ProvisionedDevices|ExpirationDate"
-```
-
-```bash
-# Compiles against the device SDK without needing a signing identity at all — the fastest way to
-# tell a code problem apart from a signing one.
-xcodebuild -project PocketNutrition.xcodeproj -scheme PocketNutrition \
-  -destination 'generic/platform=iOS' -configuration Debug CODE_SIGNING_ALLOWED=NO build
-```
-
-CI builds the app too, on a macOS runner (for the simulator, unsigned). The core is still a separate,
-dependency-free package so that the rules that must not drift across three clients are also tested on
-Linux, where the SwiftUI app cannot build. CI produces no installable binary: archiving and signing
-stay a manual step on a Mac.
-
-## Contributing
+## Licence
 
 See `CONTRIBUTING.md` for the first-time setup (including the `Local.xcconfig` signing step), the
 full build/test commands, what's allowed without asking versus what needs a maintainer's sign-off, and

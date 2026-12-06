@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// The app's version: the one committed source, read by the app target as its base configuration for
+// both Debug and Release. Nothing else sets these two values, and nothing passes them on the command
+// line, so every build of a given commit reports the same version.
+//
+//   MARKETING_VERSION       CFBundleShortVersionString, the version users see. CalVer YYYY.M.N, the
+//                           scheme of the public tags (vYYYY.M.N) and of Android's versionName: month
+//                           not zero-padded, N restarts at 1 every month.
+//   CURRENT_PROJECT_VERSION CFBundleVersion, the build number: YYYYMMNN, the month zero-padded here even
+//                           though the version does not pad it (Android's versionCode). It only ever
+//                           grows, across months and years, and App Store Connect refuses an upload that
+//                           reuses one.
+//
+// Bump both together before archiving a release (README, "Release"). Never set either in Xcode's
+// General tab: Xcode writes the value into project.pbxproj, where a target setting silently overrides
+// this file.
+//
+// Uploaded so far: 2026.08.4 (20260804), on 2026-08-16.
+
+MARKETING_VERSION = 2026.12.1
+CURRENT_PROJECT_VERSION = 20261201

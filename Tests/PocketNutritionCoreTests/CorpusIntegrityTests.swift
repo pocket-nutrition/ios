@@ -49,6 +49,21 @@ struct CorpusIntegrityTests {
         "apply-target-overrides",
         "day-progress",
         "self-comparison",
+        "day-slot-totals",
+        "grouped-number",
+        "kcal-text",
+        "kcal-figure",
+        "salt-from-sodium",
+        "nutrient-line",
+        "card-lines",
+        "search-filter",
+        "dish-name-match",
+        "search-filter-counts",
+        "tout-sections",
+        "dish-file",
+        "dish-file-duplicate",
+        "dish-file-export",
+        "dish-file-round-trip",
     ]
 
     @Test("every declared suite loads and matches its declared count")

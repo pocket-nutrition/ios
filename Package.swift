@@ -49,7 +49,10 @@ var targets: [Target] = [
     .target(name: "PocketNutritionCore"),
     .testTarget(
         name: "PocketNutritionCoreTests",
-        dependencies: ["PocketNutritionCore"]
+        dependencies: ["PocketNutritionCore"],
+        // Read through #filePath, like the corpus: the meal-record fixture is shared byte for byte with
+        // the Android repo, so it is a plain file rather than a bundled resource.
+        exclude: ["Fixtures"]
     ),
 ]
 

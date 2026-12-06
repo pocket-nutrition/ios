@@ -30,7 +30,8 @@ struct TargetsSettingsView: View {
         .scrollContentBackground(.hidden)
         .background(PnColor.surfacePaper)
         .navigationTitle(s.targetsTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        // The serif large title, as Nutriments affichés and Android's targets pages: never cut at 375 pt.
+        .navigationBarTitleDisplayMode(.large)
         .task { await reference.refreshIfStale() }
         .sheet(isPresented: $isShowingQuestionnaire) { QuestionnaireView() }
     }
@@ -66,7 +67,7 @@ struct TargetsScreen: View {
                 if preset?.isMedical == true {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(s.presetMedicalBanner).font(.footnote).foregroundStyle(PnColor.inkDefault)
-                        Button(s.presetMedicalAction) { editing = watched.first }
+                        Button(s.presetMedicalAction) { editing = preset?.leadKey ?? watched.first }
                             .font(.footnote.weight(.semibold))
                     }
                     .padding(.vertical, 4)
@@ -113,7 +114,8 @@ struct TargetsScreen: View {
         .scrollContentBackground(.hidden)
         .background(PnColor.surfacePaper)
         .navigationTitle(s.targetsScreenTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        // The serif large title, as Nutriments affichés and Android's targets pages: never cut at 375 pt.
+        .navigationBarTitleDisplayMode(.large)
         .toolbar { EditButton() }
         .sheet(item: Binding(get: { editing.map(EditingKey.init) }, set: { editing = $0?.key })) { item in
             OverrideEditor(key: item.key, current: targets.currentOverrides[item.key] ?? dayTargets[item.key].map {
@@ -208,16 +210,16 @@ struct OverrideEditor: View {
         Double(text.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)).flatMap { $0 >= 0 ? $0 : nil }
     }
 
-    /// Salt typed in grams is stored as sodium in mg.
+    /// Salt typed in grams is stored as sodium in mg, the same rule as Android.
     private func stored(_ text: String) -> Double? {
         guard let value = parse(text) else { return nil }
-        return isSalt ? value * 1000 / saltPerSodium : value
+        return isSalt ? sodiumMg(saltGrams: value) : value
     }
 
     private func shown(_ value: Double?) -> String {
         guard let value else { return "" }
-        let display = isSalt ? saltGrams(sodiumMg: value) : value
-        return formatNumber(Double(roundHalfUp(display * 10)) / 10, lang: LanguageSettings.shared.effective)
+        let display = isSalt ? saltGramsForEditing(sodiumMg: value) : Double(roundHalfUp(value * 10)) / 10
+        return formatNumber(display, lang: LanguageSettings.shared.effective)
     }
 }
 
@@ -266,7 +268,7 @@ struct ExplanationView: View {
             }
             .font(.footnote)
             ForEach(list, id: \.nutrientKey) { target in
-                Section(s.nutrientName(target.nutrientKey)) {
+                Section(NutrientDisplay.ringName(target.nutrientKey, s)) {
                     targetRow(target, basis: bases[target.nutrientKey], efsa: computed[target.nutrientKey], s: s, lang: lang)
                 }
             }
@@ -279,7 +281,8 @@ struct ExplanationView: View {
         .scrollContentBackground(.hidden)
         .background(PnColor.surfacePaper)
         .navigationTitle(s.targetsExplanationTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        // The serif large title, as Nutriments affichés and Android's targets pages: never cut at 375 pt.
+        .navigationBarTitleDisplayMode(.large)
     }
 
     @ViewBuilder

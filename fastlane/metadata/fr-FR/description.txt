@@ -1,0 +1,28 @@
+Personne n'aime noter ses repas. Alors on l'a rendu rapide.
+
+Pocket Nutrition est un journal alimentaire qui vous donne les calories et les macros de ce que vous avez vraiment mangé, des produits du commerce aux plats faits maison.
+
+RAPIDE À REMPLIR
+• Recherche : tapez un aliment et choisissez-le, avec sa portion habituelle déjà réglée.
+• Code-barres : scannez un produit emballé.
+• Photo : prenez votre assiette en photo, le plat est reconnu.
+• Voix : dites ce que vous avez mangé.
+• Les aliments récents pour chaque repas, « Comme hier », et vos propres plats avec un sélecteur de portions.
+• Des portions en mots de cuisine : une demi, une portion, le double, ou des grammes si vous pesez.
+
+LA CUISSON EST PRISE EN COMPTE
+100 g de riz cru, ce n'est pas 100 g de riz cuit. Pocket Nutrition sait comment la cuisson change le poids et les nutriments d'un aliment : indiquez le mode de cuisson, si vous avez pesé cru ou cuit, et les chiffres suivent.
+
+JUSQU’À 24 NUTRIMENTS, ISSUS DE SOURCES PUBLIQUES
+Chaque repas affiche son énergie, ses protéines, ses glucides et ses lipides. Activez « Objectifs du jour (aperçu) » dans les réglages pour suivre 24 nutriments sur la journée : aussi les sucres, les acides gras saturés, les fibres, le sel et 13 vitamines et minéraux. Les valeurs viennent de bases scientifiques publiques : Ciqual (ANSES), CoFID de McCance & Widdowson, USDA FoodData Central, et Open Food Facts pour les produits emballés. Une valeur vous semble fausse ? Utilisez « Signaler une imprécision » sur l'aliment.
+
+VOTRE JOURNAL RESTE SUR VOTRE TÉLÉPHONE
+• Aucun compte pour chercher des aliments et noter vos repas.
+• Pas de pub, pas de traceur, pas de mesure d'audience.
+• Les recherches ne portent aucun identifiant : ni identifiant d'appareil, ni compte, ni cookie.
+• Coffre-fort chiffré facultatif : gardez une copie de votre journal que nous ne pouvons pas lire, et consultez-la depuis un navigateur. Il est nécessaire pour la saisie par la voix et par photo. Il demande un nom d'utilisateur et une phrase secrète, jamais d'e-mail.
+
+LIBRE ET OPEN SOURCE
+L'application est un logiciel libre sous licence Mozilla Public License 2.0, tout comme les serveurs auxquels elle se connecte, sous licence GNU Affero General Public License v3 ou ultérieure. Vous pouvez lire le code source et faire tourner vos propres serveurs.
+
+Pocket Nutrition donne des estimations à titre d'information générale. Ce n'est pas un dispositif médical et il ne remplace pas l'avis d'un médecin ou d'un diététicien.

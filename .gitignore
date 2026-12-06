@@ -29,6 +29,12 @@ Local.xcconfig
 *.provisionprofile
 ExportOptions.plist
 AuthKey_*.p8
+# altool looks for AuthKey_<id>.p8 in ./private_keys among other places: keep the key outside the tree.
+private_keys/
+
+# The one committed export options file: no team, no credential (see its header). Any other
+# ExportOptions.plist, such as the one Xcode's Organizer writes beside an export, stays ignored.
+!/scripts/ExportOptions.plist
 
 # macOS
 .DS_Store

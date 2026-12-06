@@ -17,11 +17,6 @@ enum VaultSettings {
         UserDefaults.standard.string(forKey: urlKey) ?? defaultServerURL
     }
 
-    /// The host of an address as typed, for display; the address itself when it has none.
-    static func hostLabel(_ raw: String) -> String {
-        URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines))?.host() ?? raw
-    }
-
     static func remember(serverURL: String) {
         UserDefaults.standard.set(serverURL, forKey: urlKey)
     }

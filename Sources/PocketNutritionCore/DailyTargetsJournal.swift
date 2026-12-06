@@ -93,9 +93,9 @@ public struct WeekAverage: Equatable, Sendable {
     public var daysWithTarget: Int
 }
 
-/// The week's averages against the targets of each day (spec 05 §6). A day without a value is skipped for
-/// the average total; for the percent, a day with a target and no value counts as 0 % of it, since a day
-/// with meals but no figure for the nutrient is shown as unknown in the day view, not hidden.
+/// The week's averages against the targets of each day (spec 05 §6). A day without a value is skipped, for
+/// the average total and for the percent alike: a day with meals but no figure for the nutrient is unknown,
+/// never 0 % of its target.
 public func weekAverages(_ days: [WeekDayInput], keys: [String]) -> [WeekAverage] {
     keys.map { key in
         var totals: [Double] = []
@@ -106,8 +106,8 @@ public func weekAverages(_ days: [WeekDayInput], keys: [String]) -> [WeekAverage
             if let total { totals.append(total) }
             guard let target = day.targets?.first(where: { $0.nutrientKey == key }) else { continue }
             unit = target.unit
-            guard let reference = target.min ?? target.max, reference > 0, !day.meals.isEmpty else { continue }
-            percents.append((total ?? 0) / reference * 100)
+            guard let reference = target.min ?? target.max, reference > 0, let total else { continue }
+            percents.append(total / reference * 100)
         }
         let mean = totals.isEmpty ? nil : totals.reduce(0, +) / Double(totals.count)
         return WeekAverage(
@@ -141,6 +141,17 @@ public enum WatchListPreset: String, CaseIterable, Sendable {
     /// General-population values only: the screen asks for the care team's own targets.
     public var isMedical: Bool { self == .kidney || self == .hypertension || self == .diabetes }
 
+    /// The nutrient a medical preset is about, which "Enter my values" opens first: the care team's own value
+    /// for it is what the person came to type. The rings keep the preset's order, energy first.
+    public var leadKey: String? {
+        switch self {
+        case .kidney: "proteinG"
+        case .hypertension: "sodiumMg"
+        case .diabetes: "carbohydratesG"
+        case .standard, .sport, .everything: nil
+        }
+    }
+
     public var watchList: WatchList { WatchList(preset: rawValue, keys: keys) }
 }
 
@@ -151,3 +162,10 @@ public enum WatchListPreset: String, CaseIterable, Sendable {
 public let saltPerSodium: Double = 2.5
 
 public func saltGrams(sodiumMg: Double) -> Double { sodiumMg * saltPerSodium / 1000 }
+
+/// Sodium to store for salt typed in grams: the sodium target is edited as salt, like it is shown, and stored
+/// under `sodiumMg` in mg, so a record written by either app reads the same in the other.
+public func sodiumMg(saltGrams: Double) -> Double { saltGrams * 1000 / saltPerSodium }
+
+/// A stored sodium value as the editor shows it: salt in grams, one decimal, half-up.
+public func saltGramsForEditing(sodiumMg: Double) -> Double { Double(roundHalfUp(saltGrams(sodiumMg: sodiumMg) * 10)) / 10 }

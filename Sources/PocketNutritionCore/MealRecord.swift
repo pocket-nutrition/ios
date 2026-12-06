@@ -13,12 +13,20 @@ import Foundation
 /// the full `nutrients` the engine returned, and `energy_kcal` on an item typed as a bare calorie figure
 /// ("quick add", no ingredient). A v1 record still decodes, with those fields absent. A v1-only client
 /// refuses a v2 record as `unsupportedVersion`, and the sync never overwrites what it cannot read.
+///
+/// Per-food `macros` (2026-12, meal-logging step 4) is one optional item field: the item's energy and
+/// three macros as `POST /nutrition` answered them when the meal was saved, so the Journal can show each
+/// food's kcal. Additive, like `portion`: it does not change `version`, and an older reader ignores it, so
+/// a phone not yet updated still shows every meal. Items saved without it show no kcal (never recomputed).
+/// Briefly, the apps wrote such records as version 3; v3 is still read, as v2 with macros, and
+/// written back as v2. The same JSON is read and written by Android and read by the web viewer;
+/// `Tests/PocketNutritionCoreTests/Fixtures/meal-record-macros.json` is the shared fixture.
 public struct MealRecordPayload: Codable, Equatable, Sendable {
 
     /// Written by this client.
     public static let version = 2
-    /// Read by this client.
-    public static let readableVersions: ClosedRange<Int> = 1...2
+    /// Read by this client: v3 is the same format, written briefly before per-food `macros` went back to v2.
+    public static let readableVersions: ClosedRange<Int> = 1...3
 
     public struct Item: Codable, Equatable, Sendable {
         public var id: String
@@ -34,13 +42,22 @@ public struct MealRecordPayload: Codable, Equatable, Sendable {
         /// before the field existed reads. Additive, so it does not change `version`: an older reader
         /// ignores it and still shows totals that already exclude the item.
         public var available: Bool?
+        /// How the builder row was entered (unit, portion, serving unit, yield factors), so the meal reopens as
+        /// it was entered. Absent in records written before it existed and on quick-add items. Additive, like
+        /// `available`: it does not change `version`, and an older reader ignores it.
+        public var portion: ItemPortion?
+        /// The item's own energy and macros from the API's answer for the meal. Absent on items saved before
+        /// it existed, on a quick-add item (its energy is `energyKcal`) and on an unavailable item. Additive,
+        /// like `portion`: it does not change `version`, and an older reader ignores it.
+        public var macros: Totals?
 
         /// `available` absent counts as true.
         public var isAvailable: Bool { available ?? true }
 
         public init(
             id: String, ingredientId: String?, label: String, quantityG: Double, cookingMethod: String,
-            measuredState: String, energyKcal: Double? = nil, available: Bool? = nil
+            measuredState: String, energyKcal: Double? = nil, available: Bool? = nil, portion: ItemPortion? = nil,
+            macros: Totals? = nil
         ) {
             self.id = id
             self.ingredientId = ingredientId
@@ -50,10 +67,12 @@ public struct MealRecordPayload: Codable, Equatable, Sendable {
             self.measuredState = measuredState
             self.energyKcal = energyKcal
             self.available = available
+            self.portion = portion
+            self.macros = macros
         }
 
         private enum CodingKeys: String, CodingKey {
-            case id, label, available
+            case id, label, available, portion, macros
             case ingredientId = "ingredient_id"
             case quantityG = "quantity_g"
             case cookingMethod = "cooking_method"
@@ -95,10 +114,18 @@ public struct MealRecordPayload: Codable, Equatable, Sendable {
     public var slot: String?
     /// v2: every nutrient the engine returned for the meal, keyed by API field name. Absent in v1.
     public var nutrients: NutrientTotals?
+    /// Written only as `true`: the record's figures are still to be asked from `POST /nutrition` (a food just
+    /// added or edited, offline or while the server answers; a meal a food left, whose nutrients changed).
+    /// Local: the vault sync holds such a record back until it is computed (website#201 part C), so it never
+    /// reaches another device. Additive, like the item fields: an older reader ignores it.
+    public var pending: Bool?
+
+    /// `pending` absent counts as false.
+    public var isPending: Bool { pending == true }
 
     public init(
         id: String, savedAt: Double, updatedAt: Double, items: [Item], totals: Totals,
-        slot: String? = nil, nutrients: NutrientTotals? = nil
+        slot: String? = nil, nutrients: NutrientTotals? = nil, pending: Bool? = nil
     ) {
         self.version = Self.version
         self.id = id
@@ -108,11 +135,12 @@ public struct MealRecordPayload: Codable, Equatable, Sendable {
         self.totals = totals
         self.slot = slot
         self.nutrients = nutrients
+        self.pending = pending
     }
 
     private enum CodingKeys: String, CodingKey {
         case version = "v"
-        case id, items, totals, slot, nutrients
+        case id, items, totals, slot, nutrients, pending
         case savedAt = "saved_at"
         case updatedAt = "updated_at"
     }
@@ -126,10 +154,14 @@ public enum MealRecordError: Error, Equatable, Sendable {
     case idMismatch
 }
 
+/// Always written at the current `version`, whatever version the payload was read at: a meal read from a
+/// v3 record and written back becomes v2, its per-food macros kept.
 public func encodeMealRecord(_ meal: MealRecordPayload) throws -> Data {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
-    return try encoder.encode(meal)
+    var current = meal
+    current.version = MealRecordPayload.version
+    return try encoder.encode(current)
 }
 
 public func decodeMealRecord(_ plaintext: Data, expectedId: String) throws(MealRecordError) -> MealRecordPayload {

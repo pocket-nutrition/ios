@@ -3,17 +3,16 @@
 import PocketNutritionCore
 import SwiftUI
 
-/// The optional questionnaire (spec 05 §4): five short steps and a preview, with "Skip, I'll enter my own
-/// values" on each. It asks only what changes the numbers, never a gender. Saving appends a profile version
-/// dated today (or replaces today's); an unsupported profile is still saved, with a pointer to a professional.
+/// The optional questionnaire (spec 05 §4): five short steps and the "Vos objectifs" summary, with "Skip,
+/// I'll enter my own values" on each, in the order of Core's `QuestionnaireStep` (Android asks the same). It
+/// asks only what changes the numbers, never a gender. Saving appends a profile version dated today (or
+/// replaces today's); an unsupported profile is still saved, with a pointer to a professional.
 struct QuestionnaireView: View {
     @Environment(TargetsStore.self) private var targets
     @Environment(ReferenceIntakesStore.self) private var reference
     @Environment(\.dismiss) private var dismiss
 
-    private enum Step: Int, CaseIterable { case birthYear = 1, body, basis, situation, activity, preview }
-
-    @State private var step: Step = .birthYear
+    @State private var step: QuestionnaireStep = .birthYear
     @State private var birthYear = Calendar.current.component(.year, from: Date()) - 30
     @State private var heightText = ""
     @State private var weightText = ""
@@ -36,8 +35,9 @@ struct QuestionnaireView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if step != .preview {
-                        Text(s.qStep(step.rawValue, of: 5)).font(.caption.weight(.semibold)).foregroundStyle(PnColor.inkSoft)
+                    if let number = step.number(basis: basis) {
+                        Text(s.qStep(number, of: QuestionnaireStep.questionCount(basis: basis)))
+                            .font(.caption.weight(.semibold)).foregroundStyle(PnColor.inkSoft)
                     }
                     content(s)
                 }
@@ -99,15 +99,15 @@ struct QuestionnaireView: View {
             choices(ActivityLevel.allCases, selection: $activity) { level in
                 "\(s.activityName(level)) — \(s.activityExample(level))"
             }
-        case .preview:
+        case .summary:
             title(s.qPreview)
-            preview(s)
+            summary(s)
         }
     }
 
     private func footer(_ s: any AppStrings) -> some View {
         VStack(spacing: 8) {
-            if step == .preview {
+            if step == .summary {
                 Button(s.qSave) { save() }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("q-save")
             } else {
                 Button(s.qNext) { advance() }
@@ -130,7 +130,7 @@ struct QuestionnaireView: View {
         .background(PnColor.surfacePaper)
     }
 
-    // MARK: - Preview
+    // MARK: - Summary
 
     private var profileVersion: ProfileVersion {
         ProfileVersion(
@@ -143,49 +143,50 @@ struct QuestionnaireView: View {
             heightCm: parse(heightText).flatMap { (50...260).contains($0) ? $0 : nil })
     }
 
+    /// "Vos objectifs", as on Android: every target the answers give, as saving them would make them, each
+    /// with its value and kind; a note instead when the table is missing or the profile is not covered.
     @ViewBuilder
-    private func preview(_ s: any AppStrings) -> some View {
+    private func summary(_ s: any AppStrings) -> some View {
         let lang = LanguageSettings.shared.effective
-        if let table = reference.rows,
-           let profile = profileForDay([profileVersion], weights: [], day: targets.today) {
-            switch dailyTargets(table, profile: profile) {
-            case .unsupported(let reason):
-                note(s.targetsUnsupported(reason))
-            case .ok(let list):
-                let byKey = Dictionary(list.map { ($0.nutrientKey, $0) }, uniquingKeysWith: { a, _ in a })
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(targets.watchList.keys, id: \.self) { key in
-                        HStack {
-                            Text(NutrientDisplay.ringName(key, s))
-                            Spacer()
-                            Text(byKey[key].map { NutrientDisplay.targetText(DayTarget($0, overridden: false), lang: lang) } ?? s.targetKindNone)
-                                .foregroundStyle(PnColor.inkSoft)
-                                .monospacedDigit()
-                        }
-                        .font(.subheadline)
+        let outcome = questionnaireSummary(
+            answers: profileVersion, table: reference.rows, profiles: targets.profiles,
+            weights: targets.weightEntries, overrides: targets.overrides)
+        switch outcome {
+        case .needsTable:
+            note(s.targetsNeedConnection)
+        case .unsupported(let reason, _):
+            note(s.targetsUnsupported(reason))
+        case .none, .targets:
+            note(s.qPreviewBody)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(outcome.targets, id: \.nutrientKey) { target in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(NutrientDisplay.ringName(target.nutrientKey, s))
+                            .font(.subheadline)
+                            .foregroundStyle(PnColor.inkDefault)
+                        Spacer(minLength: 8)
+                        Text("\(NutrientDisplay.targetText(target, lang: lang)) · \(NutrientDisplay.kind(target, s))")
+                            .font(.footnote)
+                            .foregroundStyle(PnColor.inkSoft)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
                     }
                 }
-                .padding(16)
-                .pnCard()
-                note(s.targetsNotMedicalAdvice)
             }
-        } else {
-            note(s.qPreviewNeedsTable)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pnCard()
         }
     }
 
     // MARK: - Navigation
 
     private func advance() {
-        var next = Step(rawValue: step.rawValue + 1) ?? .preview
-        if next == .situation && basis != .female { next = .activity }
-        step = next
+        step = step.next(basis: basis) ?? .summary
     }
 
     private func back() {
-        var previous = Step(rawValue: step.rawValue - 1) ?? .birthYear
-        if previous == .situation && basis != .female { previous = .basis }
-        step = previous
+        step = step.previous(basis: basis) ?? .birthYear
     }
 
     private func save() {

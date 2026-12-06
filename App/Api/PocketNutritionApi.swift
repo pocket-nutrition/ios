@@ -161,27 +161,6 @@ struct IngredientDetail: Decodable, Sendable {
     let typicalState: String?
 }
 
-/// Failures a caller can act on differently, rather than one opaque error.
-///
-/// Each message is French and user-facing, because the copy deck puts the raw message in front of the
-/// user — `errors.prefix` is `Erreur : {message}`. A `URLError` description would surface as English
-/// technical text inside French copy.
-enum ApiError: Error, LocalizedError, Sendable {
-    case offline
-    case timedOut
-    case badStatus(Int)
-    case malformedResponse
-
-    var errorDescription: String? {
-        switch self {
-        case .offline: return "pas de connexion internet"
-        case .timedOut: return "le serveur ne répond pas"
-        case .badStatus(let code): return "le serveur a répondu \(code)"
-        case .malformedResponse: return "réponse illisible du serveur"
-        }
-    }
-}
-
 /// Client for the public Pocket Nutrition API.
 ///
 /// An actor because several views call it concurrently; that costs nothing here and removes the
@@ -325,7 +304,7 @@ actor PocketNutritionApi {
     }
 
     /// `GET /reference-intakes`: the full EFSA reference table, the same for everyone. Takes no parameter on
-    /// purpose — the profile (age, weight, pregnancy) never leaves the phone; the rows are selected locally.
+    /// purpose — the profile (age, weight, pregnancy) is never sent to this API; the rows are selected locally.
     func referenceIntakes() async throws -> ReferenceIntakesResponse {
         try await send(URLRequest(url: baseURL.appendingPathComponent("reference-intakes")))
     }
@@ -343,11 +322,7 @@ actor PocketNutritionApi {
         do {
             (_, response) = try await session.data(for: request)
         } catch let error as URLError {
-            switch error.code {
-            case .notConnectedToInternet, .networkConnectionLost: throw ApiError.offline
-            case .timedOut: throw ApiError.timedOut
-            default: throw ApiError.malformedResponse
-            }
+            throw ApiError(error)
         }
 
         guard let http = response as? HTTPURLResponse else { throw ApiError.malformedResponse }
@@ -363,11 +338,7 @@ actor PocketNutritionApi {
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
-            switch error.code {
-            case .notConnectedToInternet, .networkConnectionLost: throw ApiError.offline
-            case .timedOut: throw ApiError.timedOut
-            default: throw ApiError.malformedResponse
-            }
+            throw ApiError(error)
         }
 
         guard let http = response as? HTTPURLResponse else { throw ApiError.malformedResponse }
@@ -393,13 +364,7 @@ actor PocketNutritionApi {
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
-            // Mapped rather than rethrown: these are the cases a user can act on, and they are the
-            // ones that reach the error banner.
-            switch error.code {
-            case .notConnectedToInternet, .networkConnectionLost: throw ApiError.offline
-            case .timedOut: throw ApiError.timedOut
-            default: throw ApiError.malformedResponse
-            }
+            throw ApiError(error)
         }
 
         guard let http = response as? HTTPURLResponse else { throw ApiError.malformedResponse }

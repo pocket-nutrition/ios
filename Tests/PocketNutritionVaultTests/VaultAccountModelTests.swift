@@ -400,6 +400,29 @@ struct VaultAccountModelTests {
         #expect((try? secrets.read()) ?? nil == nil)
     }
 
+    @Test("a phone opened signed in knows no server yet, and once logged out can check one and log back in")
+    func logoutFromAScreenOpenedSignedIn() async {
+        let server = FakeVault()
+        let secrets = MemorySecrets()
+        await createAccount(on: await checked(server, secrets: secrets))
+
+        // The vault screen builds its model when it opens: already linked, it has checked no server.
+        let reopened = makeModel(server, secrets: secrets)
+        #expect(reopened.serverInfo == nil)
+        await reopened.logout()
+
+        // What the screen keys its server check on: signed out, idle, and still no server to show a form for.
+        #expect(reopened.phase == .signedOut)
+        #expect(!reopened.isWorking)
+        #expect(reopened.serverInfo == nil)
+
+        await reopened.checkServer(serverURL)
+        #expect(reopened.serverInfo?.name == "Test vault")
+        await reopened.login(username: "alice", passphrase: goodPassphrase)
+        #expect(reopened.error == nil)
+        #expect(reopened.phase == .signedIn(VaultAccountSummary(username: "alice", serverURL: URL(string: serverURL)!)))
+    }
+
     @Test("logging out offline still signs the phone out, and says the server was not told")
     func logoutOffline() async {
         let server = FakeVault()

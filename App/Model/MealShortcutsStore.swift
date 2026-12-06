@@ -4,38 +4,36 @@ import Foundation
 import Observation
 import PocketNutritionCore
 
-/// A meal the person saved to apply again: its ingredients, quantities and cooking, for `servings`
-/// portions. Never its nutrition: that is recomputed through `POST /nutrition` each time it is applied,
-/// so model improvements reach saved dishes and cooking keeps being accounted for.
-struct Dish: Codable, Identifiable, Hashable, Sendable {
-    var id: UUID = UUID()
-    var name: String
-    /// How many portions the saved quantities make (a gratin for 4 is saved once, eaten a quarter at a time).
-    var servings: Int
-    var items: [MealItem]
-    var createdAt: Date
-    var updatedAt: Date
-    var lastUsedAt: Date?
-    var useCount: Int = 0
-}
-
-/// What makes logging fast: saved dishes, and the ★ pins on dishes and on recent foods.
+/// What makes logging fast: saved dishes, and the ★ favourites on dishes and on foods.
 ///
-/// Local only, by decision (2026-11-02): dishes are "made on the phone". A JSON file beside the journal,
-/// written atomically. Not synced through the vault yet; that would need the journal sync generalised to
-/// other record types.
+/// Local only, by decision (2026-11-02, kept by meal-logging decision 6): dishes and favourites are "made
+/// on the phone". A JSON file beside the journal, written atomically. Not synced through the vault; the
+/// shared dish file (meal-logging step 7) is how they move.
+///
+/// FAVOURITES (meal-logging decision 4). The ★ "Épingler" of the old builder became "Favori": the same file,
+/// the same `pinned` keys (`dish:<id>`, `food:<id>|<method>|<state>`). Any catalogue food can now be
+/// starred, and a starred food keeps the portion it was starred with (`favourites`, file version 2), so the
+/// Favoris tab adds it in one tap and the dish file can export it. Pins made before version 2 get the
+/// portion of the food's latest use in the journal at launch (`migrateFavourites`).
+///
+/// DISHES (meal-logging step 6). `Dish` and its rules live in Core (`Dishes.swift`), tested there. File
+/// version 3 stores each dish food's unit beside its quantity, outside `portion`; versions 1 and 2 read it
+/// from the portion, else grams, and are rewritten as version 3 on the next change. Each dish also keeps
+/// its kcal per portion, a cache of the API's last answer (`cacheKcal`).
 @MainActor
 @Observable
 final class MealShortcutsStore {
 
     private struct FileContents: Codable {
-        var version = 1
+        var version = 3
         var dishes: [Dish]
         var pinned: [String]
+        /// Absent in a version 1 file.
+        var favourites: [FavouriteFood]?
     }
 
     private(set) var dishes: [Dish] = []
-    private(set) var pinned: Set<String> = []
+    private(set) var favourites = FavouritesState(pinned: [], favourites: [])
 
     private let fileURL: URL
     private let encoder = JSONEncoder()
@@ -55,68 +53,135 @@ final class MealShortcutsStore {
         load()
     }
 
-    /// Dishes to offer: pinned first, then most recently used (or created).
+    /// Dishes to offer, in Mes plats' order (`dishesInListOrder`): starred first, then the most used.
     var dishesByRelevance: [Dish] {
-        dishes.sorted { a, b in
-            let pa = isPinned(Self.dishKey(a.id)), pb = isPinned(Self.dishKey(b.id))
-            if pa != pb { return pa }
-            return (a.lastUsedAt ?? a.createdAt) > (b.lastUsedAt ?? b.createdAt)
-        }
+        dishesInListOrder(dishes) { isFavourite(Self.dishKey($0.id)) }
     }
 
+    func dish(_ id: UUID) -> Dish? { dishes.first { $0.id == id } }
+
+    /// The starred foods with their portions, in the order they were starred.
+    var starredFoods: [FavouriteFood] { favourites.starredFoods }
+
+    /// A new dish. `kcalTotal` is the whole dish's energy when the caller already has the API's answer for
+    /// these foods (the add screen's total, a logged meal's per-food kcal): the list then shows it at once.
     @discardableResult
-    func saveDish(name: String, servings: Int, items: [MealItem]) -> Dish {
-        let now = Date()
-        let dish = Dish(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines), servings: max(1, servings),
-            items: items.filter { !$0.isQuickAdd }.map { var copy = $0; copy.id = UUID(); return copy },
-            createdAt: now, updatedAt: now)
+    func saveDish(name: String, servings: Int, items: [DishItem], kcalTotal: Double? = nil) -> Dish {
+        let dish = Dish.new(name: name, servings: servings, items: items, now: Date(), kcalTotal: kcalTotal)
         dishes.append(dish)
         persist()
         return dish
     }
 
-    func updateItems(of id: UUID, to items: [MealItem]) {
-        guard let index = dishes.firstIndex(where: { $0.id == id }) else { return }
-        dishes[index].items = items.filter { !$0.isQuickAdd }
-        dishes[index].updatedAt = Date()
-        persist()
+    func updateItems(of id: UUID, to items: [DishItem], kcalTotal: Double? = nil) {
+        replace(id) { $0.withItems(items, now: Date(), kcalTotal: kcalTotal) }
+    }
+
+    func setServings(of id: UUID, to servings: Int) {
+        replace(id) { $0.withServings(servings, now: Date()) }
     }
 
     func rename(_ id: UUID, to name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let index = dishes.firstIndex(where: { $0.id == id }) else { return }
-        dishes[index].name = trimmed
-        dishes[index].updatedAt = Date()
+        replace(id) { $0.renamed(name, now: Date()) ?? $0 }
+    }
+
+    /// "Dupliquer": a copy named "<name> (copie)", starred if the original is.
+    @discardableResult
+    func duplicate(_ id: UUID, name: String) -> Dish? {
+        guard let original = dish(id) else { return nil }
+        let copy = original.duplicated(name: name, now: Date())
+        dishes.append(copy)
+        if isFavourite(Self.dishKey(id)) { favourites.pinned.append(Self.dishKey(copy.id)) }
         persist()
+        return copy
     }
 
     func delete(_ id: UUID) {
         dishes.removeAll { $0.id == id }
-        pinned.remove(Self.dishKey(id))
+        favourites.pinned.removeAll { $0 == Self.dishKey(id) }
         persist()
     }
 
     func markUsed(_ id: UUID) {
+        replace(id) { $0.markedUsed(now: Date()) }
+    }
+
+    /// The API's answer for a dish, kept only while the dish still has the foods and servings it was asked
+    /// for (`Dish.withKcal`). Writes only when the cached figure changes.
+    func cacheKcal(of id: UUID, total: Double?, answeredItems: [DishItem], answeredServings: Int) {
+        replace(id) { $0.withKcal(total: total, answeredItems: answeredItems, answeredServings: answeredServings) }
+    }
+
+    private func replace(_ id: UUID, _ change: (Dish) -> Dish) {
         guard let index = dishes.firstIndex(where: { $0.id == id }) else { return }
-        dishes[index].lastUsedAt = Date()
-        dishes[index].useCount += 1
+        let updated = change(dishes[index])
+        guard updated != dishes[index] else { return }
+        dishes[index] = updated
         persist()
     }
 
-    func isPinned(_ key: String) -> Bool { pinned.contains(key) }
+    // MARK: - Shared dish file (meal-logging step 7)
 
-    func togglePin(_ key: String) {
-        if pinned.contains(key) { pinned.remove(key) } else { pinned.insert(key) }
+    /// Whether "Exporter mes plats" has anything to write: a dish with a food, or a starred food.
+    var hasExportableContent: Bool {
+        dishes.contains { !$0.items.isEmpty } || !favourites.starredFoods.isEmpty
+    }
+
+    /// Every dish and starred food as the shared file (`exportDishFile`): no nutrition, no portion.
+    func exportFile(at date: Date = Date()) -> Data {
+        encodeDishFile(exportDishFile(dishes: dishes, favourites: favourites, exportedAt: date))
+    }
+
+    /// The phone's dishes as the duplicate rule compares them.
+    var dishesForImport: [DishFileDish] {
+        dishes.map { DishFileDish($0, favourite: isFavourite(Self.dishKey($0.id))) }
+    }
+
+    /// "Importer N plats": the ticked dishes become new dishes and the file's favourites join the starred
+    /// foods (`applyDishImport`). Their kcal per portion stay unknown until Mes plats asks the API.
+    func importDishes(_ selected: [ImportedDish], favourites imported: [ImportedFavourite]) {
+        let result = applyDishImport(
+            dishes: selected, favourites: imported, to: dishes, favourites: favourites, now: Date())
+        guard result.dishes != dishes || result.favourites != favourites else { return }
+        dishes = result.dishes
+        favourites = result.favourites
         persist()
     }
 
-    nonisolated static func dishKey(_ id: UUID) -> String { "dish:\(id.uuidString.lowercased())" }
+    func isFavourite(_ key: String) -> Bool { favourites.isStarred(key) }
+
+    /// The ★ of a dish.
+    func toggleFavourite(dish id: UUID) {
+        let key = Self.dishKey(id)
+        if favourites.isStarred(key) {
+            favourites.pinned.removeAll { $0 == key }
+        } else {
+            favourites.pinned.append(key)
+        }
+        persist()
+    }
+
+    /// The ★ of a food: stars it with this portion, or unstars it.
+    func toggleFavourite(_ food: FavouriteFood) {
+        favourites = favourites.toggled(food)
+        persist()
+    }
+
+    /// Gives the pins of a version 1 file the portion of the food's latest use (see the type's note). Run
+    /// once the journal is loaded; writes only when something changed.
+    func migrateFavourites(latestUses: [String: FavouriteFood]) {
+        let migrated = favourites.migrated(latestUses: latestUses)
+        guard migrated != favourites else { return }
+        favourites = migrated
+        persist()
+    }
+
+    nonisolated static func dishKey(_ id: UUID) -> String { dishFavouriteKey(id) }
 
     /// A recent food: the same ingredient cooked and weighed the same way.
     nonisolated static func foodKey(_ item: MealItem) -> String? {
         guard let ingredientId = item.ingredientId, !item.isQuickAdd else { return nil }
-        return "food:\(ingredientId)|\(item.cookingMethod)|\(item.measuredState)"
+        return favouriteKey(ingredientId: ingredientId, cookingMethod: item.cookingMethod, measuredState: item.measuredState)
     }
 
     private func load() {
@@ -124,39 +189,78 @@ final class MealShortcutsStore {
               let contents = try? decoder.decode(FileContents.self, from: data)
         else { return }
         dishes = contents.dishes
-        pinned = Set(contents.pinned)
+        favourites = FavouritesState(pinned: contents.pinned, favourites: contents.favourites ?? [])
     }
 
     private func persist() {
-        let contents = FileContents(dishes: dishes, pinned: pinned.sorted())
+        let contents = FileContents(dishes: dishes, pinned: favourites.pinned, favourites: favourites.favourites)
         guard let data = try? encoder.encode(contents) else { return }
         try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUnlessOpen])
     }
 }
 
-/// A food eaten before, as the empty search screen offers it: the last way it was logged.
+/// A food eaten before, as the add screen's Récents tab offers it: the last way it was logged.
 struct RecentFood: Identifiable, Hashable {
     let key: String
     let item: MealItem
     var id: String { key }
 }
 
+extension FavouriteFood {
+    /// A food of a meal, starred with the portion it was logged with. Nil for a quick add.
+    init?(item: MealItem) {
+        guard let ingredientId = item.ingredientId, !item.isQuickAdd else { return nil }
+        self.init(
+            ingredientId: ingredientId, label: item.label, quantity: item.quantityG, unit: item.portion?.unit ?? "g",
+            cookingMethod: item.cookingMethod, measuredState: item.measuredState, portion: item.portion)
+    }
+
+    /// The meal item it adds: its portion, never its nutrition.
+    var mealItem: MealItem {
+        MealItem(
+            ingredientId: ingredientId, label: label, quantityG: quantity, cookingMethod: cookingMethod,
+            measuredState: measuredState, portion: portion)
+    }
+}
+
 extension JournalStore {
     /// Past foods ranked for [slot] (most eaten in that slot, then overall, then most recent), each with
     /// the quantity and cooking of its last use. Computed from the journal, never stored.
     func recentFoods(for slot: MealSlot, limit: Int) -> [RecentFood] {
+        let index = foodUses()
+        return rankRecents(index.uses, slot: slot, limit: limit).compactMap { index.recent($0) }
+    }
+
+    /// The add screen's Récents tab for [slot]: yesterday's foods in that slot first ("Hier au déjeuner"),
+    /// then the usual ones ("Souvent au déjeuner").
+    func recentSections(for slot: MealSlot, limit: Int, now: Date = Date()) -> (yesterday: [RecentFood], usually: [RecentFood]) {
+        let index = foodUses()
+        let sections = PocketNutritionCore.recentSections(index.uses, slot: slot, now: now, limit: limit)
+        return (sections.yesterday.compactMap { index.recent($0) }, sections.usually.compactMap { index.recent($0) })
+    }
+
+    /// Each logged food's latest use as a favourite, for migrating the pins of a version 1 shortcuts file.
+    func latestFoodUses() -> [String: FavouriteFood] {
+        foodUses().latest.compactMapValues { FavouriteFood(item: $0.item) }
+    }
+
+    private struct FoodUses {
         var uses: [LoggedUse] = []
         var latest: [String: (at: Date, item: MealItem)] = [:]
+
+        func recent(_ key: String) -> RecentFood? { latest[key].map { RecentFood(key: key, item: $0.item) } }
+    }
+
+    private func foodUses() -> FoodUses {
+        var index = FoodUses()
         for meal in meals {
             // An item the server could not compute is not offered again as a recent food.
             for item in meal.items where item.isAvailable {
                 guard let key = MealShortcutsStore.foodKey(item) else { continue }
-                uses.append(LoggedUse(key: key, slot: meal.effectiveSlot, at: meal.savedAt.timeIntervalSince1970))
-                if latest[key].map({ meal.savedAt > $0.at }) ?? true { latest[key] = (meal.savedAt, item) }
+                index.uses.append(LoggedUse(key: key, slot: meal.effectiveSlot, at: meal.savedAt.timeIntervalSince1970))
+                if index.latest[key].map({ meal.savedAt > $0.at }) ?? true { index.latest[key] = (meal.savedAt, item) }
             }
         }
-        return rankRecents(uses, slot: slot, limit: limit).compactMap { key in
-            latest[key].map { RecentFood(key: key, item: $0.item) }
-        }
+        return index
     }
 }

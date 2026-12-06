@@ -9,9 +9,10 @@ import PocketNutritionCore
 // WHY THE BUILDER USES MealIngredient AND THE JOURNAL DOES NOT
 // `MealIngredient` carries the whole portion model — base portion, serving units, serving mode, yield
 // factors — because `buildAnchors`, `shortcutProfile` and `describeQuantity` all need it. A *saved*
-// meal needs none of that: it is a record of what was eaten, and storing the portion machinery would
-// grow `journal.json` with fields nothing reads back. So the builder works in `MealIngredient` and
-// converts once, at the save boundary. That also keeps the on-disk schema at version 1.
+// food is a record of what was eaten, but its sheet has to open it as it was entered (website#133), so the
+// item keeps the portion part of the row as an `ItemPortion`: unit, ladder position, serving units and yield
+// factors. The add screen and the food sheet work in `MealIngredient` and convert as each food is saved; the
+// on-disk schema stays at version 1, the field being optional.
 
 extension MealIngredient {
 
@@ -27,11 +28,10 @@ extension MealIngredient {
             unit: unit,
             cookingMethod: cookingMethod,
             measuredState: measuredState,
-            ingredientId: ingredientId
+            ingredientId: catalogueId
         )
     }
 
-    /// The journal's persisted shape. Drops the portion model deliberately — see the note above.
     /// A quick-add row: an energy figure typed in the search field, with no ingredient behind it. Held in
     /// the builder as a row whose unit is "kcal" and quantity the energy, and never sent to the server.
     var isQuickAddRow: Bool { unit == "kcal" }
@@ -44,6 +44,7 @@ extension MealIngredient {
             yieldFactors: [:], imageUrl: nil, servingMode: nil)
     }
 
+    /// The journal's persisted shape, with the row's portion so the meal can be edited later.
     func asMealItem() -> MealItem {
         if isQuickAddRow {
             return MealItem(
@@ -51,11 +52,12 @@ extension MealIngredient {
                 energyKcal: quantity)
         }
         return MealItem(
-            ingredientId: ingredientId,
+            ingredientId: catalogueId,
             label: label,
             quantityG: quantity,
             cookingMethod: cookingMethod,
-            measuredState: measuredState
+            measuredState: measuredState,
+            portion: ItemPortion(row: self)
         )
     }
 
@@ -99,36 +101,14 @@ extension MealIngredient {
 
 extension MealItem {
 
-    /// Rebuilds a builder row from a saved entry, for editing.
-    ///
-    /// The reverse of `asMealItem()` — but lossy in the other direction: a saved `MealItem` carries none
-    /// of the portion metadata (`basePortionG`, `servingUnits`, `yieldFactors`) the ladder needs, because
-    /// that metadata is deliberately dropped at save time (see the note above). This builds the same
-    /// degraded shape `asMealRow`'s fallback branch already builds when the corpus can't resolve an
-    /// ingredient: the saved weight becomes the base portion, with no serving units or yield factors to
-    /// convert it. The one consequence worth knowing — switching cooking method on an edited row will not
-    /// auto-adjust the weight, since there is no yield factor to convert with.
+    /// Rebuilds a builder row from a saved entry, for editing: as it was entered when the item kept its
+    /// portion, else (a meal saved before the field existed) the saved weight as a single portion in grams,
+    /// with no yield factor to convert it on a method change. See `savedItemRow`.
     func asMealIngredient(id: String) -> MealIngredient {
         if isQuickAdd, let energyKcal { return .quickAdd(kcal: energyKcal, id: id) }
-        return MealIngredient(
-            id: id,
-            label: label,
-            ingredientId: ingredientId ?? id,
-            cookingMethod: cookingMethod,
-            quantity: quantityG,
-            unit: "g",
-            measuredState: measuredState,
-            basePortionG: quantityG,
-            portionFactor: 1,
-            servingUnits: [],
-            selectedUnit: nil,
-            unitCount: 1,
-            displayUnit: "g",
-            canEatRaw: nil,
-            yieldFactors: [:],
-            imageUrl: nil,
-            servingMode: nil
-        )
+        return savedItemRow(
+            id: id, label: label, ingredientId: ingredientId ?? id, cookingMethod: cookingMethod,
+            quantity: quantityG, measuredState: measuredState, portion: portion)
     }
 }
 
@@ -150,6 +130,8 @@ extension IngredientSuggestion {
     /// weight: it seeds an editable field with a visible number the user is expected to correct. It
     /// defaults the method to "grilled" — a visible, correctable guess rather than the retired generic
     /// "cuit (générique)" bucket, which is no longer a value this app ever produces.
+    ///
+    /// "1 Part" is the API's `servingG` as sent, for a product too (website#215).
     func asMealRow(id: String) -> MealIngredient {
         if let row = buildMealIngredient(AddItem(suggestion: self), id: id) {
             return row.lockedToRawIfIndustrial(isProduct: isProduct)

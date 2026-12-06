@@ -4,6 +4,7 @@ import Foundation
 import Observation
 import PocketNutritionCore
 import PocketNutritionVault
+import UIKit
 
 /// Where the sync bookkeeping lives: one small file next to the journal. Not a secret (meal ids and
 /// revision numbers), and not in `UserDefaults` because it grows with the journal.
@@ -63,6 +64,13 @@ final class JournalSyncCoordinator {
     @ObservationIgnored private var isRunning = false
     @ObservationIgnored private var runAgain = false
     @ObservationIgnored private var pending: Task<Void, Never>?
+    /// A change waits out the pause before its sync: `flush` sends it at once when the app leaves.
+    @ObservationIgnored private var isChangeWaiting = false
+    @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+
+    /// The pause after a change. Every add, edit and delete is saved at once (website#201), so a burst of them
+    /// costs one sync, and a delete undone within the snackbar's 5 s costs none.
+    static let changePause: Duration = .seconds(10)
 
     init(
         journal: JournalStore,
@@ -82,14 +90,35 @@ final class JournalSyncCoordinator {
 
     // MARK: - Triggers
 
-    /// After a change, a short pause first: editing a meal triggers several saves in a row.
-    func syncSoon(after delay: Duration = .seconds(2)) {
+    /// After a change, a pause first (`changePause`): changes come in bursts.
+    func syncSoon(after delay: Duration = changePause) {
         pending?.cancel()
         pending = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             await self?.syncNow()
         }
+    }
+
+    /// The app goes to the background: a change still waiting out its pause goes up now, under a background
+    /// task so the system lets the sync finish.
+    func flush() {
+        guard isChangeWaiting else { return }
+        pending?.cancel()
+        endBackgroundTask()
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "journal-sync") { [weak self] in
+            self?.endBackgroundTask()
+        }
+        Task {
+            await syncNow()
+            endBackgroundTask()
+        }
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 
     /// This phone is no longer linked (logged out, or the account was erased): forget the bookkeeping, keep
@@ -112,6 +141,7 @@ final class JournalSyncCoordinator {
             return
         }
         isRunning = true
+        isChangeWaiting = false
         status = .syncing
         defer { isRunning = false }
         repeat {
@@ -130,6 +160,7 @@ final class JournalSyncCoordinator {
         case .deleted(let id): current.markDeleted(id.uuidString.lowercased())
         }
         store(current)
+        isChangeWaiting = true
         syncSoon()
     }
 

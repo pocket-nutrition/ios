@@ -65,6 +65,58 @@ struct VaultRow: View {
     }
 }
 
+/// A choice in a vault card, drawn like Android's: the label, then the value in green with its chevrons;
+/// tapping the row lists the choices.
+///
+/// Not a menu `Picker` in a `LabeledContent`: on a 375 pt phone its value wrapped inside a button one line
+/// high and was written over the next row ("Au redémarrage de l’app" over "Verrouiller").
+/// Here the two sit side by side when both fit on one line, and the value goes under the label when not.
+struct VaultMenuPicker<Value: Hashable>: View {
+    let label: String
+    @Binding var selection: Value
+    let options: [Value]
+    let text: (Value) -> String
+
+    var body: some View {
+        Menu {
+            Picker(label, selection: $selection) {
+                ForEach(options, id: \.self) { Text(text($0)).tag($0) }
+            }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    labelText.lineLimit(1)
+                    Spacer(minLength: 0)
+                    valueText.lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    labelText.fixedSize(horizontal: false, vertical: true)
+                    valueText.fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.footnote)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .tint(PnColor.brandLeafDeep)
+        .accessibilityLabel(label)
+        .accessibilityValue(text(selection))
+    }
+
+    private var labelText: some View {
+        Text(label).foregroundStyle(PnColor.inkDefault)
+    }
+
+    private var valueText: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(text(selection)).fontWeight(.medium)
+            Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+        }
+        .foregroundStyle(PnColor.brandLeafDeep)
+    }
+}
+
 /// A secret on the clipboard is readable by anything that reads it: keep it on this device and let it expire.
 func copyVaultSecret(_ text: String) {
     UIPasteboard.general.setItems(

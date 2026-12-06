@@ -44,17 +44,18 @@ struct PortionLadder: View {
     private static let minimumQuantity: Double = 1
     private static let maximumQuantity: Double = 5000
 
-    /// The decimal pad has no return key, so nothing dismisses it on its own — and the screen-wide
-    /// "tap anywhere to blur" gesture in `MealBuilderView` only ever targeted the search field's own
-    /// focus state, which this field never touched. Without a focus state of its own the keyboard, once
-    /// open, had no way to close: not tap-outside, not a return key, nothing.
-    @FocusState private var isValueFieldFocused: Bool
+    /// The decimal pad has no return key, so nothing dismisses it on its own. The focus state belongs
+    /// to the row (`MealIngredientRow`), whose "OK" button, right under this view, clears it: one button
+    /// both ends the typing and closes the row, where a separate "Terminé" used to do only the first.
+    var isValueFieldFocused: FocusState<Bool>.Binding
 
-    /// Collapsed to just the field, plus the confirm button below it, while typing. The quick buttons
-    /// and steppers answer "what should the weight be", which is not the question once someone is
-    /// midway through typing an exact one — and shrinking them out of the way is what makes room for
-    /// an on-screen confirm button that a person notices without having to look up at the keyboard's
-    /// own toolbar for it, which is what this replaced.
+    /// The add screen's strip (website#211) has no row "OK" under it: given this, an "OK" sits right of the
+    /// field while typing, and ends the typing. Nil in the food sheet, whose own "OK" is right below.
+    var onDone: (() -> Void)?
+
+    /// Collapsed to just the field while typing, so the row's "OK" sits right under it. The quick
+    /// buttons and steppers answer "what should the weight be", which is not the question once someone
+    /// is midway through typing an exact one.
     ///
     /// **Every view below stays in the tree at all times** — collapsed with `.frame`/`.opacity`, never
     /// removed with an `if`. `valueField`'s `TextField` is what is gaining focus at the exact moment
@@ -66,65 +67,63 @@ struct PortionLadder: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             quickButtons
-                .frame(maxHeight: isValueFieldFocused ? 0 : nil, alignment: .top)
-                .opacity(isValueFieldFocused ? 0 : 1)
-                .allowsHitTesting(!isValueFieldFocused)
+                .frame(maxHeight: isValueFieldFocused.wrappedValue ? 0 : nil, alignment: .top)
+                .opacity(isValueFieldFocused.wrappedValue ? 0 : 1)
+                .allowsHitTesting(!isValueFieldFocused.wrappedValue)
                 .clipped()
 
             HStack(spacing: 8) {
                 HoldRepeatStepButton(
                     systemName: "minus",
-                    label: "Diminuer la quantité",
+                    label: Strings.active.portionDecrease,
                     disabled: row.quantity <= Self.minimumQuantity,
                     step: { adjust(by: -Self.stepAmount) }
                 )
-                .frame(width: isValueFieldFocused ? 0 : nil)
-                .opacity(isValueFieldFocused ? 0 : 1)
-                .allowsHitTesting(!isValueFieldFocused)
+                .frame(width: isValueFieldFocused.wrappedValue ? 0 : nil)
+                .opacity(isValueFieldFocused.wrappedValue ? 0 : 1)
+                .allowsHitTesting(!isValueFieldFocused.wrappedValue)
                 .clipped()
 
                 valueField
 
                 HoldRepeatStepButton(
                     systemName: "plus",
-                    label: "Augmenter la quantité",
+                    label: Strings.active.portionIncrease,
                     disabled: row.quantity >= Self.maximumQuantity,
                     step: { adjust(by: Self.stepAmount) }
                 )
-                .frame(width: isValueFieldFocused ? 0 : nil)
-                .opacity(isValueFieldFocused ? 0 : 1)
-                .allowsHitTesting(!isValueFieldFocused)
+                .frame(width: isValueFieldFocused.wrappedValue ? 0 : nil)
+                .opacity(isValueFieldFocused.wrappedValue ? 0 : 1)
+                .allowsHitTesting(!isValueFieldFocused.wrappedValue)
                 .clipped()
+
+                if let onDone {
+                    // In the tree at all times, collapsed like the steppers, for the same focus reason.
+                    Button(action: onDone) {
+                        Text(Strings.active.rowConfirm).lineLimit(1).padding(.horizontal, 18)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .fixedSize()
+                    .frame(width: isValueFieldFocused.wrappedValue ? nil : 0)
+                    .opacity(isValueFieldFocused.wrappedValue ? 1 : 0)
+                    .allowsHitTesting(isValueFieldFocused.wrappedValue)
+                    .clipped()
+                    .accessibilityHidden(!isValueFieldFocused.wrappedValue)
+                    .accessibilityIdentifier("portion-ok")
+                }
             }
-
-            confirmButton
-                .frame(maxHeight: isValueFieldFocused ? nil : 0, alignment: .top)
-                .opacity(isValueFieldFocused ? 1 : 0)
-                .allowsHitTesting(isValueFieldFocused)
-                .clipped()
         }
-        .animation(.easeInOut(duration: 0.2), value: isValueFieldFocused)
-        .onChange(of: isValueFieldFocused) { _, focused in onEditingChange(focused) }
-    }
-
-    /// Only closes the keyboard — it does not save anything. `MealBuilderView`'s "Enregistrer ce repas"
-    /// stays the one action that writes to the journal; conflating the two would mean a tap meant to
-    /// finish typing a weight also ended the whole compose session, which is a far more consequential
-    /// mistake than the stuck keyboard this replaces.
-    private var confirmButton: some View {
-        Button(Strings.active.done) { isValueFieldFocused = false }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(PnRole.buttonPrimaryForeground)
-            .padding(.horizontal, 28)
-            .padding(.vertical, 10)
-            .background(PnRole.buttonPrimaryBackground)
-            .clipShape(Capsule())
-            .frame(maxWidth: .infinity)
-            // Every other custom-styled button in this app carries this — see `shortcutButton`'s own
-            // note on why. Without it, inside a `List` row, this button's tap can be swallowed by the
-            // row's own `.onTapGesture` (`MealIngredientRow.body`) instead of firing its own action,
-            // which is exactly why tapping "Terminé" did nothing.
-            .buttonStyle(.plain)
+        .animation(.easeInOut(duration: 0.2), value: isValueFieldFocused.wrappedValue)
+        .onChange(of: isValueFieldFocused.wrappedValue) { _, focused in
+            onEditingChange(focused)
+            // The value comes selected, so typing replaces it rather than adding digits to it (website#211). The
+            // field is the first responder once the focus has landed, hence the next turn of the run loop.
+            if focused {
+                DispatchQueue.main.async {
+                    UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                }
+            }
+        }
     }
 
     /// The flex-grow weight field: a large bold number, the unit, and a pencil hinting it is editable —
@@ -158,7 +157,7 @@ struct PortionLadder: View {
             .multilineTextAlignment(.trailing)
             .font(.title2.weight(.bold))
             .fixedSize()
-            .focused($isValueFieldFocused)
+            .focused(isValueFieldFocused)
 
             Text(row.displayUnit == "ml" ? "mL" : "g")
                 .font(.title3.weight(.semibold))
@@ -178,7 +177,7 @@ struct PortionLadder: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(Rectangle())
-        .onTapGesture { isValueFieldFocused = true }
+        .onTapGesture { isValueFieldFocused.wrappedValue = true }
     }
 
     /// The quick buttons: equal width now rather than a horizontal scroller, since the corpus caps this
@@ -188,6 +187,7 @@ struct PortionLadder: View {
             ForEach(Array(shortcutProfile(
                 servingUnits: row.servingUnits,
                 displayUnit: row.displayUnit,
+                basePortionG: row.basePortionG,
                 lang: LanguageSettings.shared.effective
             ).enumerated()), id: \.offset) { _, shortcut in
                 switch shortcut {
@@ -198,12 +198,17 @@ struct PortionLadder: View {
                     // target, matches the window `describeQuantity` already snaps an anchor label to
                     // — this button lighting up and the collapsed row's caption naming the same
                     // portion are the same threshold applied twice.
-                    shortcutButton(label, active: isFactorActive(factor)) {
-                        // A multiplier puts the row back *on* the ladder, so the factor is recorded
-                        // as well as the weight. The two must move together: a weight without its
-                        // factor is a row applyMethodChange can no longer rescale.
-                        row.portionFactor = factor
-                        row.quantity = Double(roundHalfUp(row.basePortionG * factor))
+                    // The tap and the lit state read the same weight (`portionWeight`), so the button
+                    // just tapped is the one that lights up, on a row weighed after cooking too.
+                    shortcutButton(label, active: isPortionActive(row, factor: factor)) {
+                        row = selectPortion(row, factor: factor)
+                    }
+                case .pack(let label, let grams):
+                    // The whole pack (website#215): a point on the ladder, at the factor that turns the
+                    // base portion into the pack, so it taps and lights up like a multiplier.
+                    let factor = row.basePortionG > 0 ? Double(grams) / row.basePortionG : nil
+                    shortcutButton(label, active: factor.map { isPortionActive(row, factor: $0) } ?? false) {
+                        if let factor { row = selectPortion(row, factor: factor) }
                     }
                 case .increment(let label, let emoji, let grams):
                     // `active: nil`, not `false` — an increment is a momentary trigger with no state
@@ -241,18 +246,6 @@ struct PortionLadder: View {
         // Only a multiplier (`active` non-nil) ever exposes a selected trait — an increment has no
         // pressed state to announce, same reasoning as `active: nil` above.
         .accessibilityAddTraits(active != nil && isOn ? [.isSelected] : [])
-    }
-
-    /// Whether the current weight already *is* this multiplier's portion, within
-    /// `docs/SPECIFICATION.md` §7.10's tolerance — `max(2 g, 4 %)` of the target, computed through the
-    /// yield when the row measures cooked so a grilled row's "1 Part" lights up against the grilled
-    /// weight, not the raw one.
-    private func isFactorActive(_ factor: Double) -> Bool {
-        let target = row.measuredState == "cooked"
-            ? row.basePortionG * factor * resolveYieldFactor(row.yieldFactors, method: row.cookingMethod)
-            : row.basePortionG * factor
-        let tolerance = max(2, target * 0.04)
-        return abs(row.quantity - target) <= tolerance
     }
 
     /// Moves the weight off the ladder, same as typing directly — see the `set:` comment above.

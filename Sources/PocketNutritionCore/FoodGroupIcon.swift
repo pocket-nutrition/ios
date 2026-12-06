@@ -29,7 +29,7 @@ public func foodGroupIcon(_ foodGroup: String?) -> String? {
 /// near-misses were rejected for collisions elsewhere in the UI — 🍲 already marks a recipe row, so
 /// `prepared_dish` takes 🍱; and 🥛 is the `glass` serving unit, so `dairy` takes 🧀.
 private let foodGroupIcons: [String: String] = [
-    "meat": "🥩",
+    "meat": "🍖",
     "processed_meat": "🥓",
     "fish": "🐟",
     "shellfish": "🦐",

@@ -78,7 +78,9 @@ struct VaultView: View {
             }
             .disabled(model.isWorking)
             .overlay { if model.isWorking { ProgressView().controlSize(.large) } }
-            .task { await connectToDefaultServer() }
+            // Keyed on the phase, so a logout while the screen is open (tapped, or by a timeout) checks the
+            // server again: a screen opened signed in has none to show the form for.
+            .task(id: model.phase) { await connectToDefaultServer() }
             .task { if sessionGuard.isLocked { await sessionGuard.unlock() } }
             // A timeout logged this phone out, or a new passphrase changed the stored session.
             .onChange(of: sessionGuard.timeoutLogouts) { _, _ in model.reload() }
@@ -98,8 +100,8 @@ struct VaultView: View {
         }
     }
 
-    /// Opening the screen is enough to reach the official vault; a person who changed the address under
-    /// "Advanced" gets that one back the next time.
+    /// Opening the screen, or being signed out while it is open, is enough to reach the official vault; a
+    /// person who changed the address under "Advanced" gets that one back the next time.
     private func connectToDefaultServer() async {
         guard case .signedOut = model.phase, model.serverInfo == nil else { return }
         await model.checkServer(serverURLInput)
@@ -119,6 +121,8 @@ struct VaultView: View {
             Label(t.vaultBenefitPrivate, systemImage: "lock.shield")
                 .font(.footnote)
                 .foregroundStyle(PnColor.inkSoft)
+            // Turning the vault on turns photo and dictation on: the recognition notice, in full (website#229).
+            paragraph(t.recognitionNoticeBody)
         }
     }
 
@@ -214,7 +218,7 @@ struct VaultView: View {
                 } else {
                     paragraph(t.vaultGeneratedHint)
                 }
-                if !journal.meals.isEmpty { paragraph(t.vaultTransferHint(journal.meals.count)) }
+                if !journal.meals.isEmpty { paragraph(t.vaultTransferHint(journalMealCount(journal.meals.map(\.record)))) }
                 Button(useOwnPassphrase ? t.vaultGeneratePassphrase : t.vaultOwnPassphrase) {
                     useOwnPassphrase.toggle()
                     passphrase = ""
@@ -267,7 +271,7 @@ struct VaultView: View {
         let t = Strings.active
         return VaultEmergencyKitView(
             title: t.vaultRecoveryTitle, intro: t.vaultRecoveryBody,
-            host: VaultSettings.hostLabel(serverURLInput), username: username,
+            host: vaultAddressLabel(serverURLInput), username: username,
             shownPassphrase: generatedPassphrase, passphrase: generatedPassphrase ?? passphrase,
             recoveryKey: key, finishTitle: t.vaultRecoveryContinue,
             finish: {
@@ -298,6 +302,22 @@ struct VaultView: View {
                 .foregroundStyle(PnColor.brandLeafDeep)
 
                 syncStatus
+
+                // The viewer is for a computer: the app already shows the journal here. So its address is
+                // written out, and "Send the link" hands it to the share sheet (mail, messages, notes) to open
+                // it there.
+                if let viewer = journalViewerURL(vaultServerURL: summary.serverURL) {
+                    Text(journalViewerLine(viewer))
+                        .font(.footnote)
+                        .foregroundStyle(PnColor.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ShareLink(item: journalViewerShareText(message: t.vaultViewerShareMessage, viewer: viewer)) {
+                        Label(t.vaultViewerSend, systemImage: "square.and.arrow.up")
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(PnColor.brandLeafDeep)
+                }
 
                 // Logging out sits well apart from "sync now": the two used to be adjacent, an easy mis-tap.
                 Divider()
@@ -356,7 +376,7 @@ struct VaultView: View {
         let text: String
         switch journalSync.status {
         case .off, .syncing: text = t.vaultSyncing
-        case .idle: text = t.vaultSynced(journal.meals.count)
+        case .idle: text = t.vaultSynced(journalMealCount(journal.meals.map(\.record)))
         case .offline: text = t.vaultSyncOffline
         case .full: text = t.vaultSyncFull
         case .failed: text = t.vaultSyncFailed
@@ -406,6 +426,17 @@ struct VaultView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .pnCard()
+    }
+
+    /// "On a computer, read your journal at me.pocketnutrition.org", the address set apart from the sentence.
+    private func journalViewerLine(_ viewer: URL) -> AttributedString {
+        let address = journalViewerAddress(viewer)
+        var line = AttributedString(Strings.active.vaultViewerOnComputer(address))
+        if let range = line.range(of: address) {
+            line[range].font = .footnote.weight(.semibold)
+            line[range].foregroundColor = PnColor.inkDefault
+        }
+        return line
     }
 
     private func paragraph(_ text: String) -> some View {

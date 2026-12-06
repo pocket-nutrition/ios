@@ -1,0 +1,7 @@
+No login is needed to try the main features: search a food (for example "rice"), set how it was cooked and the quantity, then save the meal to the journal. Barcode scanning works on any packaged product.
+
+Voice and photo capture need the optional encrypted vault account. To create one inside the app: Settings > Cloud vault > Create account. It asks only for a username and a passphrase (no email). The account can be deleted from the same screen.
+
+Nutrition values are estimates from public databases (Ciqual, CoFID, USDA FoodData Central, Open Food Facts). The app is not a medical device and gives no medical advice.
+
+The app uses libsodium (Argon2id, XChaCha20-Poly1305) to encrypt the vault end to end; ITSAppUsesNonExemptEncryption is set to YES.

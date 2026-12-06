@@ -51,18 +51,13 @@ struct VaultSecuritySection: View {
                     .tint(PnColor.brandLeafDeep)
             }
 
-            Picker(t.vaultTimeoutLabel, selection: $settings.timeout) {
-                ForEach(VaultSessionTimeout.allCases, id: \.self) { Text(t.vaultTimeoutOption($0)).tag($0) }
-            }
-            .pickerStyle(.menu)
-            .font(.footnote)
-
+            VaultMenuPicker(
+                label: t.vaultTimeoutLabel, selection: $settings.timeout,
+                options: VaultSessionTimeout.allCases, text: t.vaultTimeoutOption)
             if settings.timeout != .never {
-                Picker(t.vaultTimeoutActionLabel, selection: $settings.action) {
-                    ForEach(sessionGuard.availableActions, id: \.self) { Text(t.vaultTimeoutAction($0)).tag($0) }
-                }
-                .pickerStyle(.menu)
-                .font(.footnote)
+                VaultMenuPicker(
+                    label: t.vaultTimeoutActionLabel, selection: $settings.action,
+                    options: sessionGuard.availableActions, text: t.vaultTimeoutAction)
             }
             VaultParagraph(sessionGuard.isBiometricLockEnabled ? t.vaultSessionHintLock : t.vaultSessionHint)
         }

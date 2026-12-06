@@ -4,13 +4,17 @@ import Charts
 import PocketNutritionCore
 import SwiftUI
 
-/// Every nutrient of one day against its target (spec 05 §6), grouped, with its coverage and the meals that
-/// contributed most. Reached by tapping the day's rings; the week and the trends are one level further down.
+/// Every nutrient of one day against its target (spec 05 §6), with its coverage and the meals that contributed
+/// most: the nutrients shown on the day card first, in the person's order (Nutriments affichés), then the rest
+/// by group. Reached by tapping the day's rings, the day card or its "Voir les N autres"; the week and the
+/// trends are one level further down.
 struct DayDetailView: View {
     let day: String
     let reader: TargetsReader
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(NutrientsShownStore.self) private var nutrientsShown
+    @AppStorage(TargetsFeature.defaultsKey) private var isTargetsEnabled = TargetsFeature.defaultEnabled
 
     var body: some View {
         let s = Strings.active
@@ -28,11 +32,23 @@ struct DayDetailView: View {
                     NavigationLink(s.trendsTitle) { TrendsView(day: day, reader: reader) }
                     NavigationLink(s.targetsExplanationTitle) { ExplanationView(day: day, reader: reader) }
                 }
-                ForEach(NutrientDisplay.groups(s), id: \.title) { group in
-                    Section(group.title) {
-                        ForEach(group.keys, id: \.self) { key in
+                if !chosen.isEmpty {
+                    Section(s.nutrientsShownTitle) {
+                        ForEach(chosen, id: \.self) { key in
                             if let p = progress[key] {
                                 row(p, target: byKey[key], s: s, lang: lang)
+                            }
+                        }
+                    }
+                }
+                ForEach(NutrientDisplay.groups(s), id: \.title) { group in
+                    let rest = group.keys.filter { !chosen.contains($0) }
+                    if !rest.isEmpty {
+                        Section(group.title) {
+                            ForEach(rest, id: \.self) { key in
+                                if let p = progress[key] {
+                                    row(p, target: byKey[key], s: s, lang: lang)
+                                }
                             }
                         }
                     }
@@ -52,21 +68,31 @@ struct DayDetailView: View {
         }
     }
 
+    /// The day card's nutrients, in the person's order.
+    private var chosen: [String] {
+        nutrientsShown.chosen(targets: reader.targets, isTargetsEnabled: isTargetsEnabled)
+    }
+
     private func row(_ p: NutrientProgress, target: DayTarget?, s: any AppStrings, lang: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(s.nutrientName(p.nutrientKey)).font(.subheadline.weight(.medium)).foregroundStyle(PnColor.inkDefault)
                 Spacer()
-                Text(p.total.map { NutrientDisplay.format($0, unit: p.unit, lang: lang) } ?? s.unknownValue)
+                // "inconnu" only when meals exist and none knows it; a day with no meal yet reads "–", as on Android.
+                Text(p.total.map { NutrientDisplay.format($0, unit: p.unit, lang: lang) } ?? (p.isUnknown ? s.unknownValue : "–"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PnColor.inkDefault)
                     .monospacedDigit()
             }
             HStack(spacing: 6) {
                 if let target, p.status != .noTarget {
-                    Text("\(s.targetLabel) \(NutrientDisplay.targetText(target, lang: lang))")
-                    if let percent = p.percent { Text("· \(percent) %") }
-                    Text("· \(s.statusName(p.status))")
+                    // The row is sodium in mg, so its target is too; the salt line below converts.
+                    Text("\(s.targetLabel) \(NutrientDisplay.targetText(target, lang: lang, asSalt: false))")
+                    // Unknown is never "0 % · under target": the value above already reads "unknown".
+                    if !p.isUnknown {
+                        if let percent = p.percent { Text("· \(percent) %") }
+                        Text("· \(s.statusName(p.status))")
+                    }
                 } else {
                     Text(s.targetKindNone)
                 }

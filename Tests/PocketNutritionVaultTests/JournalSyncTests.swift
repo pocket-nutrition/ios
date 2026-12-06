@@ -132,10 +132,20 @@ struct JournalSyncTests {
         return try decodeMealRecord(plaintext, expectedId: id)
     }
 
-    private func seal(_ payload: MealRecordPayload, revision: Int, userKey: Data? = nil) throws -> String {
+    /// `version` writes another `v` than this app's, as a newer app would: `encodeMealRecord` always
+    /// writes the current one.
+    private func seal(
+        _ payload: MealRecordPayload, revision: Int, userKey: Data? = nil, version: Int? = nil
+    ) throws -> String {
         let aad = vaultRecordAAD(
             accountId: "acc-1", recordId: payload.id, type: "meal", scopeId: nil, revision: revision, keyId: "user")
-        return try crypto.encrypt(try encodeMealRecord(payload), key: userKey ?? session.userKey, aad: aad)
+        var plaintext = try encodeMealRecord(payload)
+        if let version {
+            var json = try #require(JSONSerialization.jsonObject(with: plaintext) as? [String: Any])
+            json["v"] = version
+            plaintext = try JSONSerialization.data(withJSONObject: json)
+        }
+        return try crypto.encrypt(plaintext, key: userKey ?? session.userKey, aad: aad)
     }
 
     // MARK: First sync
@@ -172,6 +182,25 @@ struct JournalSyncTests {
 
         #expect(result.revisions["a"] == 2)
         #expect(try stored("a") == edited)
+    }
+
+    @Test("a meal still waiting for its figures stays on the phone until computed, then goes up")
+    func pendingMealIsHeld() async throws {
+        var waiting = meal("w")
+        waiting.pending = true
+        let first = await sync.run(local: [meal("a"), waiting], state: fresh())
+        #expect(vault.puts == ["a"])
+        #expect(first.pushed["w"] == nil && first.failure == nil)
+
+        var computed = waiting
+        computed.pending = nil
+        computed.updatedAt = 200
+        var state = advance(fresh(), first)
+        state.markChanged("w")
+        let second = await sync.run(local: [meal("a"), computed], state: state)
+        #expect(vault.puts == ["a", "w"])
+        #expect(try stored("w") == computed)
+        #expect(second.pushed["w"] == 200)
     }
 
     // MARK: Another device
@@ -240,8 +269,7 @@ struct JournalSyncTests {
     func foreignRecords() async throws {
         vault.store(id: "capture-1", type: "capture", revision: 2, ciphertext: "AAAA")
         vault.store(id: "inbox-1", revision: 1, keyId: "inbox", ciphertext: "AAAA")
-        vault.store(id: "newer", revision: 1, ciphertext: try seal(
-            { var m = meal("newer"); m.version = 3; return m }(), revision: 1))
+        vault.store(id: "newer", revision: 1, ciphertext: try seal(meal("newer"), revision: 1, version: 4))
         vault.store(id: "wrong-key", revision: 1, ciphertext: try seal(meal("wrong-key"), revision: 1, userKey: try crypto.newKey()))
         vault.store(id: "swapped", revision: 1, ciphertext: try seal(meal("other"), revision: 1))
 

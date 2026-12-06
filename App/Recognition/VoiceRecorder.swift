@@ -21,6 +21,13 @@ final class VoiceRecorder {
 
     private(set) var isRecording = false
     private(set) var elapsed: TimeInterval = 0
+    /// The input level of the last moments, oldest first, each from 0 (silence) to 1: the panel's meter.
+    private(set) var levels: [Double] = []
+
+    /// How many bars the meter keeps.
+    static let levelCount = 28
+    /// Below this the microphone hears silence; the meter maps -50…0 dBFS onto 0…1.
+    private static let quietDecibels: Float = -50
 
     /// Called when the recording ended by itself, with the file recorded so far (nil if it failed to
     /// produce anything usable).
@@ -50,6 +57,7 @@ final class VoiceRecorder {
                 Task { @MainActor in self?.endedByItself() }
             }
             recorder.delegate = delegate
+            recorder.isMeteringEnabled = true
             guard recorder.record(forDuration: Self.maxDuration) else { throw RecorderError.couldNotStart }
             self.recorder = recorder
             recorderDelegate = delegate
@@ -60,11 +68,12 @@ final class VoiceRecorder {
         }
         fileURL = url
         elapsed = 0
+        levels = Array(repeating: 0, count: Self.levelCount)
         isRecording = true
         observeInterruptions()
         timerTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(200))
+                try? await Task.sleep(for: .milliseconds(100))
                 guard let self, !Task.isCancelled else { return }
                 self.tick()
             }
@@ -78,7 +87,7 @@ final class VoiceRecorder {
         return finish()
     }
 
-    /// Stops and deletes the recording — the one path that discards a clip, behind the Cancel button.
+    /// Stops and deletes the recording — the one path that discards a clip, behind "Effacer".
     func cancel() {
         guard isRecording else { return }
         if let url = finish() { try? FileManager.default.removeItem(at: url) }
@@ -87,7 +96,14 @@ final class VoiceRecorder {
     private func tick() {
         guard let recorder, isRecording else { return }
         elapsed = min(recorder.currentTime, Self.maxDuration)
+        recorder.updateMeters()
+        levels = Array((levels + [Self.level(decibels: recorder.averagePower(forChannel: 0))]).suffix(Self.levelCount))
         if !recorder.isRecording { endedByItself() }
+    }
+
+    private static func level(decibels: Float) -> Double {
+        guard decibels.isFinite else { return 0 }
+        return Double(max(0, min(1, (decibels - quietDecibels) / -quietDecibels)))
     }
 
     private func endedByItself() {

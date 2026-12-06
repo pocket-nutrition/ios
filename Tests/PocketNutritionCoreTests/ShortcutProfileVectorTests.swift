@@ -42,7 +42,10 @@ struct ShortcutProfileVectorTests {
                 continue
             }
 
-            let actual = shortcutProfile(servingUnits: units, displayUnit: displayUnit, lang: lang)
+            let basePortionG = VectorCorpus.double(testCase.input["basePortionG"])
+            let actual = shortcutProfile(
+                servingUnits: units, displayUnit: displayUnit, basePortionG: basePortionG, lang: lang
+            )
             if actual != expected {
                 mismatches.append(
                     "\(suiteName)/\(testCase.id): got \(actual), expected \(expected) "
@@ -67,6 +70,7 @@ struct ShortcutProfileVectorTests {
             let count = shortcutProfile(
                 servingUnits: rawUnits.compactMap(ScaleStepDecoding.servingUnit),
                 displayUnit: displayUnit,
+                basePortionG: VectorCorpus.double(testCase.input["basePortionG"]),
                 lang: "fr"
             ).count
             #expect((2...4).contains(count), "shortcut-profile/\(testCase.id) produced \(count) entries")

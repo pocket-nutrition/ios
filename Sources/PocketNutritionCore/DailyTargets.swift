@@ -141,7 +141,8 @@ public struct NutrientTarget: Codable, Equatable, Sendable {
     public var unit: TargetUnit
     /// Reach at least this (PRI, else AI); equal to max for energy, a point target.
     public var min: Double?
-    /// Upper end of a recommended range (RI) or of a point target (energy). Not a safety limit.
+    /// Upper end of a recommended range (RI) or of a point target (energy), or a limit not to exceed (a safe and
+    /// sufficient intake, SSI, such as sodium's) when it is the only value. Not EFSA's safety ceiling.
     public var max: Double?
     /// EFSA tolerable upper intake level: a safety ceiling, shown apart from the target.
     public var upperLimit: Double?
@@ -222,7 +223,7 @@ func nutrientKeyOrder(_ a: String, _ b: String) -> Bool {
 // MARK: - Selection
 
 private enum TargetField: CaseIterable {
-    case energy, goal, range, upperLimit
+    case energy, goal, range, limit, upperLimit
 }
 
 private func field(of valueKind: String) -> TargetField? {
@@ -230,6 +231,7 @@ private func field(of valueKind: String) -> TargetField? {
     case "ar_kcal": return .energy
     case "pri", "ai": return .goal
     case "ri": return .range
+    case "ssi": return .limit
     case "ul": return .upperLimit
     default: return nil
     }
@@ -312,20 +314,21 @@ private struct RawTarget {
     var goal: Double?
     var rangeMin: Double?
     var rangeMax: Double?
+    var limit: Double?
     var upperLimit: Double?
     var sources: Set<String> = []
     /// The value kinds and age bands of the rows used, for the explanation screen only.
     var kinds: Set<String> = []
     var ageBands: Set<AgeBand> = []
 
-    var isEmpty: Bool { energy == nil && goal == nil && rangeMin == nil && upperLimit == nil }
+    var isEmpty: Bool { energy == nil && goal == nil && rangeMin == nil && limit == nil && upperLimit == nil }
 }
 
 /// The first row of each target field for one nutrient key, in table order, after narrowing.
 private func pickByField(_ rows: [ReferenceRow], _ profile: TargetProfile) -> [TargetField: ReferenceRow] {
     var picked: [TargetField: ReferenceRow] = [:]
     // pri before ai: a PRI, when EFSA sets one, is the target; an AI is the fallback.
-    for kind in ["ar_kcal", "pri", "ai", "ri", "ul"] {
+    for kind in ["ar_kcal", "pri", "ai", "ri", "ssi", "ul"] {
         guard let f = field(of: kind), picked[f] == nil else { continue }
         let candidates = narrowVariants(rows.filter { $0.valueKind == kind }, profile).filter { $0.valueMin != nil }
         if let first = candidates.first { picked[f] = first }
@@ -417,6 +420,7 @@ private func targetsForSex(_ table: [ReferenceRow], _ profile: TargetProfile, _ 
             case .range:
                 raw.rangeMin = amount.min
                 raw.rangeMax = amount.max
+            case .limit: raw.limit = amount.min
             case .upperLimit: raw.upperLimit = amount.min
             }
         }
@@ -448,6 +452,8 @@ private func toTarget(_ key: String, _ raw: RawTarget) -> NutrientTarget? {
     } else if let goal = raw.goal {
         min = goal
     }
+    // A safe and sufficient intake is a limit: it fills max when no energy or range target has set it.
+    if let limit = raw.limit, max == nil { max = limit }
     return NutrientTarget(
         nutrientKey: key, unit: unit,
         min: min.map { roundTargetValue($0, unit: unit) },
@@ -467,7 +473,8 @@ private func averageRaw(_ f: RawTarget?, _ m: RawTarget?) -> RawTarget {
     let b = m ?? RawTarget()
     return RawTarget(
         energy: mean(a.energy, b.energy), goal: mean(a.goal, b.goal), rangeMin: mean(a.rangeMin, b.rangeMin),
-        rangeMax: mean(a.rangeMax, b.rangeMax), upperLimit: mean(a.upperLimit, b.upperLimit),
+        rangeMax: mean(a.rangeMax, b.rangeMax), limit: mean(a.limit, b.limit),
+        upperLimit: mean(a.upperLimit, b.upperLimit),
         sources: a.sources.union(b.sources), kinds: a.kinds.union(b.kinds), ageBands: a.ageBands.union(b.ageBands))
 }
 
@@ -506,7 +513,7 @@ public struct AgeBand: Hashable, Sendable, Comparable {
 }
 
 /// Where a computed target comes from, for the explanation screen: EFSA's value kinds of the rows used
-/// (`ar_kcal`, `pri`, `ai`, `ri`, `ul`) and their age bands.
+/// (`ar_kcal`, `pri`, `ai`, `ri`, `ssi`, `ul`) and their age bands.
 public struct TargetBasis: Equatable, Sendable {
     public var kinds: [String]
     public var ageBands: [AgeBand]

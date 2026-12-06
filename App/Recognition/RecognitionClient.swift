@@ -22,6 +22,8 @@ enum RecognitionError: Error, Sendable, Equatable {
     case unreadableAudio
     /// The audio file exists but could not be read just now: retry later.
     case audioReadFailed
+    /// 403 `account_not_allowed`: this server does not take this account's captures (website#232).
+    case accountNotAllowed
 
     /// The status code's meaning, or nil for a transport failure.
     var outcome: RecognitionHTTPOutcome? {
@@ -116,6 +118,21 @@ actor RecognitionClient {
         return try Self.uploadedTicket(data: data, response: response, decoder: decoder)
     }
 
+    /// `GET /access` with a drop token: whether this account may send captures (website#232). Never throws:
+    /// only a plain "no" closes, and anything else (no such route on a self-hosted server, a limit, an
+    /// outage) lets the capture go ahead, since the upload is the real gate.
+    func checkAccess(vault grant: VaultDropGrant) async -> RecognitionAccess {
+        guard let url = recognitionAccessURL(base: configuration.baseURL, vaultURL: grant.vaultURL) else {
+            return .allowed
+        }
+        do {
+            let (data, response) = try await perform { try await capped(authorized(URLRequest(url: url), credential: grant.token)) }
+            return recognitionAccess(statusCode: response.statusCode, body: data)
+        } catch {
+            return recognitionAccess(statusCode: nil, body: nil)
+        }
+    }
+
     /// `GET /captures/{id}`. Plain read when `wait` is nil; long poll otherwise.
     func fetch(id: String, secret: String? = nil, wait: Int? = nil, knownStatus: String? = nil) async throws -> RecognitionFetch {
         guard isValidTicketId(id),
@@ -191,6 +208,9 @@ actor RecognitionClient {
     /// Anything but 2xx is an error — a 3xx included, since redirects are refused rather than followed.
     private static func check(_ response: HTTPURLResponse, _ data: Data) throws {
         guard classifyRecognitionHTTP(response.statusCode) != .success else { return }
+        if isRecognitionAccountRefusal(statusCode: response.statusCode, body: data) {
+            throw RecognitionError.accountNotAllowed
+        }
         throw RecognitionError.http(response.statusCode, message: serverMessage(data))
     }
 

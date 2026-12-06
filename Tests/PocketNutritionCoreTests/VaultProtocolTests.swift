@@ -97,6 +97,31 @@ struct VaultProtocolTests {
         #expect(sync?.absoluteString == "https://vault.pocketnutrition.org/v1/sync?since=7")
     }
 
+    // MARK: Address label (the emergency kit's server line must lead back to the same server)
+
+    @Test("a self-hosted address keeps its port")
+    func addressLabelKeepsPort() {
+        #expect(vaultAddressLabel("https://192.168.1.84:8444") == "192.168.1.84:8444")
+        #expect(vaultAddressLabel(" https://192.168.1.84:8444/ ") == "192.168.1.84:8444")
+        #expect(vaultAddressLabel("https://[::1]:8444") == "[::1]:8444")
+    }
+
+    @Test("the official vault and the default port read as the host alone")
+    func addressLabelDropsDefaultPort() {
+        #expect(vaultAddressLabel("https://vault.pocketnutrition.org") == "vault.pocketnutrition.org")
+        #expect(vaultAddressLabel("https://example.org:443/") == "example.org")
+    }
+
+    @Test("a vault under a path keeps the path")
+    func addressLabelKeepsPath() {
+        #expect(vaultAddressLabel("https://example.org:8444/vault/") == "example.org:8444/vault")
+    }
+
+    @Test("an address with no host is shown as typed")
+    func addressLabelWithoutHost() {
+        #expect(vaultAddressLabel("not a url") == "not a url")
+    }
+
     // MARK: KDF floor
 
     private func kdf(

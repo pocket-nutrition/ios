@@ -21,6 +21,8 @@ public enum RecognitionEntryState: String, Equatable, Sendable, Codable {
 /// Why an entry ended without a result.
 public enum RecognitionEndReason: String, Equatable, Sendable, Codable {
     case expired, gone, failed, rejected, audioLost
+    /// The server does not take captures from this account (website#232): it will not be sent again.
+    case notAllowed
 }
 
 /// How an upload attempt failed, as far as the client's reaction is concerned.
@@ -35,6 +37,9 @@ public enum UploadFailure: String, Equatable, Sendable, Codable {
     case tooLarge
     /// 415: retrying cannot help.
     case unsupportedMedia
+    /// 403 `account_not_allowed`: the server does not take captures from this account (website#232).
+    /// Sending again cannot help, so the entry ends and its recording is deleted.
+    case accountNotAllowed
     /// A 2xx whose body carried no usable ticket id. Each retry may create another server ticket, so
     /// the automatic loop gives up after `malformedUploadLimit` of these.
     case malformedResponse
@@ -136,6 +141,13 @@ public struct RecognitionEntry: Equatable, Sendable, Codable, Identifiable {
                 next.state = .unrecoverable
                 next.endReason = .rejected
                 next.error = message
+            }
+            if failure == .accountNotAllowed {
+                // Nothing was queued and nothing can be: the recording has no use left on the phone either.
+                next.state = .unrecoverable
+                next.endReason = .notAllowed
+                next.error = nil
+                next.audioFile = nil
             }
 
         case (.processing, .polled(let ticket, let now)):

@@ -148,7 +148,7 @@ public enum FeedbackCatalog {
     ]
 
     public static let servingModes: [FeedbackOption] = [
-        FeedbackOption(code: "item", label: "à l'unité"),
+        FeedbackOption(code: "item", label: "à l’unité"),
         FeedbackOption(code: "weight", label: "au poids"),
         FeedbackOption(code: "volume", label: "au volume"),
         FeedbackOption(code: "measure", label: "à la mesure"),
@@ -180,7 +180,7 @@ public enum FeedbackCatalog {
                 FeedbackErrorDef(
                     code: "other_nutrient",
                     label: "Autre nutriment",
-                    input: .text(placeholder: "ex : vitamine C ~ 12 mg")
+                    input: .text(placeholder: "ex\u{00A0}: vitamine C ~ 12 mg")
                 ),
             ]
         ),
@@ -209,7 +209,7 @@ public enum FeedbackCatalog {
                 FeedbackErrorDef(
                     code: "aliases",
                     label: "Noms alternatifs / synonymes",
-                    input: .text(placeholder: "ex : poivre, poivre moulu")
+                    input: .text(placeholder: "ex\u{00A0}: poivre, poivre moulu")
                 ),
                 FeedbackErrorDef(
                     code: "wrong_ingredient",
@@ -230,13 +230,13 @@ public enum FeedbackCatalog {
                 ),
                 FeedbackErrorDef(
                     code: "serving_unit",
-                    label: "Unité de mesure manquante (ex : pincée)",
+                    label: "Unité de mesure manquante (ex\u{00A0}: pincée)",
                     input: .select(options: servingUnits),
                     hint: .servingUnits
                 ),
                 FeedbackErrorDef(
                     code: "display_unit",
-                    label: "Unité d'affichage",
+                    label: "Unité d’affichage",
                     input: .select(options: displayUnits),
                     hint: .displayUnit
                 ),
@@ -280,5 +280,87 @@ public enum FeedbackCatalog {
                 )
             ]
         ),
+    ]
+
+    // MARK: - English
+    //
+    // The deck's `en` and `placeholderEn` for every French label and placeholder above, keyed by the
+    // French text. Codes are what the server receives; these only change what is shown.
+
+    public static let english: [String: String] = [
+        "Valeurs nutritionnelles": "Nutrition values",
+        "Énergie": "Energy",
+        "Protéines": "Protein",
+        "Lipides": "Fat",
+        "Glucides": "Carbohydrates",
+        "Fibres": "Fibre",
+        "Autre nutriment": "Other nutrient",
+        "ex\u{00A0}: vitamine C ~ 12 mg": "e.g. vitamin C ~ 12 mg",
+        "Identité": "Identity",
+        "Nom (français)": "Name (French)",
+        "nom correct en français": "correct French name",
+        "Nom (anglais)": "Name (English)",
+        "correct English name": "correct English name",
+        "Groupe alimentaire": "Food group",
+        "Noms alternatifs / synonymes": "Other names / synonyms",
+        "ex\u{00A0}: poivre, poivre moulu": "e.g. pepper, ground pepper",
+        "Mauvais ingrédient reconnu": "Wrong food recognised",
+        "le bon ingrédient serait…": "the right food would be…",
+        "Mesures & portions": "Measures & portions",
+        "Poids de référence": "Reference weight",
+        "Unité de mesure manquante (ex\u{00A0}: pincée)": "Missing measure (e.g. pinch)",
+        "Unité d’affichage": "Display unit",
+        "Mode de portion": "Portion mode",
+        "Densité": "Density",
+        "Cuisson": "Cooking",
+        "Rendement après cuisson": "Weight after cooking",
+        "Méthode de cuisson manquante": "Missing cooking method",
+        "Se mange cru / cuit": "Eaten raw / cooked",
+        "Autre / nouvelle information": "Other / new information",
+        "Autre remarque": "Other remark",
+        "décrivez le problème ou la nouvelle information": "describe the problem or the new information",
+        "pincée": "pinch",
+        "cuillère à café": "teaspoon",
+        "cuillère à soupe": "tablespoon",
+        "tasse": "cup",
+        "poignée": "handful",
+        "petite poignée": "small handful",
+        "verre": "glass",
+        "viande": "meat",
+        "poisson": "fish",
+        "fruits de mer": "shellfish",
+        "légume": "vegetable",
+        "céréale": "cereal",
+        "produit laitier": "dairy",
+        "boisson": "drink",
+        "œuf": "egg",
+        "matière grasse": "fat",
+        "fruit": "fruit",
+        "légumineuse": "legume",
+        "fruit à coque / graine": "nut / seed",
+        "épice / herbe": "spice / herb",
+        "édulcorant": "sweetener",
+        "produit de boulangerie": "baked good",
+        "sauce": "sauce",
+        "charcuterie": "cured meat",
+        "plat préparé": "prepared dish",
+        "algue": "seaweed",
+        "alcool": "alcohol",
+        "autre": "other",
+        "cru": "raw",
+        "bouilli": "boiled",
+        "vapeur": "steamed",
+        "grillé": "grilled",
+        "rôti": "roasted",
+        "frit": "fried",
+        "cuit (générique)": "cooked (generic)",
+        "à l’unité": "by the piece",
+        "au poids": "by weight",
+        "au volume": "by volume",
+        "à la mesure": "by the measure",
+        "grammes (g)": "grams (g)",
+        "millilitres (ml)": "millilitres (ml)",
+        "cuit": "cooked",
+        "les deux": "both",
     ]
 }

@@ -12,6 +12,9 @@ import PocketNutritionCore
 /// deck's `app` scope in a future `CONTRACTS_VERSION` bump — the same path the whole `about.*` group
 /// and the barcode-scan strings once took.
 ///
+/// One deliberate difference from the deck: French elisions use the typographic apostrophe ’ even
+/// where the deck still has a straight one. `FrenchApostropheTests` fails on a straight one.
+///
 /// TWO IMPLEMENTATIONS, ONE PROTOCOL, NOT TWO LOOSE ENUMS
 /// Before contract 2.0.0 this was a single `enum Fr` of `static let`s — correct while there was only
 /// one language. Splitting into `FrStrings`/`EnStrings` behind this protocol keeps every property a
@@ -43,6 +46,210 @@ protocol AppStrings: TargetsStrings {
     /// `welcome.privacy` claims no personal data is kept at all, which is false for an app that
     /// persists a diary — this is the corrected line for the apps.
     var journalPrivacy: String { get }
+    /// The empty journal's four ways to log a meal, in the order the issue lists them (website#94). Voice
+    /// and photo say they go through the vault, as a fact rather than a prompt to set one up.
+    var journalWaysTitle: String { get }
+    var journalWaySearch: String { get }
+    var journalWaySearchDetail: String { get }
+    var journalWayVoice: String { get }
+    var journalWayVoiceDetail: String { get }
+    var journalWayPhoto: String { get }
+    var journalWayPhotoDetail: String { get }
+    var journalWayBarcode: String { get }
+    var journalWayBarcodeDetail: String { get }
+
+    // MARK: - Tabs
+    //
+    // contract: tabs.* (2.10.0). The tab bar's four labels, which VoiceOver also reads. Android shows
+    // "Paramètres" for the last one (`platforms.android`); this app keeps "Réglages".
+
+    var tabToday: String { get }
+    var tabJournal: String { get }
+    var tabDishes: String { get }
+    var tabSettings: String { get }
+    /// contract: today.title — the Aujourd'hui tab's navigation title.
+    var todayTitle: String { get }
+    /// contract: dishes.emptyTitle — Mes plats with no dish saved yet.
+    var dishesEmptyTitle: String { get }
+
+    // MARK: - Mes plats
+    //
+    // contract: dishes.* (2.10.0), addScreen.saveDish. The Mes plats tab of the meal-logging rework (topic 4,
+    // step 6): the list, the detail editor and dish mode in the add screen.
+
+    var dishesTitle: String { get }
+    var dishesFilterPlaceholder: String { get }
+    /// contract: dishes.ingredients — "5 ingrédients", the second line of a dish row.
+    func dishesIngredients(_ count: Int) -> String
+    /// contract: dishes.perPortion — "la portion", under a row's kcal.
+    var dishesPerPortion: String { get }
+    /// contract: dishes.kcalPerPortion — "kcal la portion", after the detail's figure.
+    var dishesKcalPerPortion: String { get }
+    var dishesNew: String { get }
+    var dishesEmptyAction: String { get }
+    var dishesRenameA11y: String { get }
+    var dishesServingsLabel: String { get }
+    /// contract: dishes.servings — the servings stepper's value, "1 portion".
+    func dishesServings(_ count: Int) -> String
+    var dishesIngredientsHeader: String { get }
+    var dishesAddIngredient: String { get }
+    var dishesChooseOtherMeal: String { get }
+    var dishesDuplicate: String { get }
+    func dishesDuplicateName(_ name: String) -> String
+    var dishesDelete: String { get }
+    func dishesDeleteConfirm(_ name: String) -> String
+    var dishesDeleteBody: String { get }
+    /// contract: addScreen.saveDish — the tray's button in dish mode.
+    var addSaveDish: String { get }
+    /// contract: dishes.toCheck — badge on a dish food imported by its name only.
+    var dishesToCheck: String { get }
+
+    // MARK: - Shared dish file
+    //
+    // contract: dishFile.* (2.10.0). Mes plats' ••• menu, the `.pndishes` file it writes, and the import
+    // sheet (meal-logging topic 6, step 7).
+
+    /// The list's "•••" button. Client-authored: the deck names the menu's entries, not the button.
+    var dishesMenuA11y: String { get }
+    /// Client-authored: the dish screen's "•••", "Options du plat" (it read "Options du repas").
+    var dishMenuA11y: String { get }
+    var dishFileExport: String { get }
+    /// Also the import sheet's title.
+    var dishFileImport: String { get }
+    /// contract: dishFile.fileName — "Mes plats {date}.pndishes", `{date}` left for `dishFileName`.
+    var dishFileNameTemplate: String { get }
+    func dishFileSummaryDishes(_ count: Int) -> String
+    func dishFileSummaryFavourites(_ count: Int) -> String
+    var dishFileAlreadyHere: String { get }
+    var dishFileRecalculated: String { get }
+    func dishFileImportAction(_ count: Int) -> String
+    var dishFileCancel: String { get }
+    func dishFileImported(_ count: Int) -> String
+    var dishFileErrorNewer: String { get }
+    var dishFileErrorInvalid: String { get }
+    var dishFileErrorEmpty: String { get }
+    var dishFileLabelFallback: String { get }
+
+    // MARK: - Journal, one day at a time
+    //
+    // contract: journalDay.*, mealSlots.*, slotMenu.* (2.10.0), today.notLoggedYet. The Journal tab of the
+    // meal-logging rework (topic 2): a week strip, slot sections with one "+" and the slot menu, one row
+    // per food. Each slot phrase is written out per slot, since the French article changes with the slot.
+
+    /// contract: mealSlots.addTo — the slot header's "+".
+    func mealSlotAddTo(_ slot: MealSlot) -> String
+    /// contract: mealSlots.options — the slot menu button (•••).
+    func mealSlotOptions(_ slot: MealSlot) -> String
+    /// contract: mealSlots.delete — the slot menu's destructive item.
+    func mealSlotDelete(_ slot: MealSlot) -> String
+    /// contract: mealSlots.deleteConfirm — the title of its confirmation.
+    func mealSlotDeleteConfirm(_ slot: MealSlot) -> String
+    /// contract: slotMenu.deleteBody / deleteAction / cancel.
+    var slotMenuDeleteBody: String { get }
+    var slotMenuDeleteAction: String { get }
+    var slotMenuCancel: String { get }
+    /// contract: journalDay.calendarA11y — the calendar button beside the week strip.
+    var journalDayCalendarA11y: String { get }
+    /// contract: journalDay.loggedDayA11y — a week-strip day with a dot; `date` in the long date format.
+    func journalDayLoggedA11y(_ date: String) -> String
+    /// contract: journalDay.macroSummary — whole grams, already formatted.
+    func journalDayMacroSummary(protein: String, carbs: String, fat: String) -> String
+    /// contract: journalDay.slotPickerA11y / slotPickerHint — the add screen's "Déjeuner ⌄" title.
+    func journalSlotPickerA11y(_ slot: MealSlot) -> String
+    var journalSlotPickerHint: String { get }
+    /// contract: today.notLoggedYet — an empty slot: never "0 kcal".
+    var todayNotLoggedYet: String { get }
+
+    // MARK: - One slot view
+    //
+    // contract: slotFoods.* (2.12.0, 2.13.0), website#201. A slot on Aujourd'hui and in the Journal is one list
+    // of foods: a food's sheet, its swipe to delete with an undo snackbar, and an empty slot's copy of yesterday's
+    // same slot. Part C: every add is saved at once, and a food waits for its figures ("calcul…", "à calculer").
+
+    /// contract: slotFoods.editA11y — VoiceOver action on a food row; the other is `journalDelete`.
+    var slotFoodEditA11y: String { get }
+    /// contract: slotFoods.deleteFood — the food sheet's destructive button.
+    var slotFoodDelete: String { get }
+    /// contract: slotFoods.deleted — the undo snackbar after a food is deleted.
+    func slotFoodDeleted(_ food: String) -> String
+    /// contract: slotFoods.undo — the snackbars' action.
+    var slotFoodUndo: String { get }
+    /// contract: slotFoods.computing / saved — after the sheet's P/G/L line.
+    var slotFoodComputing: String { get }
+    var slotFoodSaved: String { get }
+    /// contract: slotFoods.sameAsYesterday — an empty Petit-déjeuner or En-cas on Aujourd'hui.
+    var slotFoodSameAsYesterday: String { get }
+    /// contract: slotFoods.sameAsYesterdayLunch / sameAsLastNight — the two lines of an empty Déjeuner or Dîner
+    /// (website#222).
+    var slotFoodSameAsYesterdayLunch: String { get }
+    var slotFoodSameAsLastNight: String { get }
+    /// contract: slotFoods.added.one / many — the undo snackbar after that copy, or after several foods added.
+    func slotFoodsAdded(_ count: Int) -> String
+    /// contract: slotFoods.addedFood — the undo snackbar after one food is added in the add screen.
+    func slotFoodAdded(_ food: String) -> String
+    /// contract: slotFoods.toCompute — a food saved without its figures, asked again every 30 s.
+    var slotFoodToCompute: String { get }
+    /// contract: slotFoods.retryOffline / retryUnreachable — the retry line's countdown, "Hors ligne · nouvel
+    /// essai dans 24 s" (website#212).
+    func slotFoodRetry(_ reason: PendingReason, seconds: Int) -> String
+    /// contract: slotFoods.retryOfflineA11y / retryUnreachableA11y — the same line for VoiceOver, without the
+    /// countdown.
+    func slotFoodRetryA11y(_ reason: PendingReason) -> String
+    /// contract: slotFoods.trayComputing / trayToCompute — after the add screen's slot total, "+ 1 en calcul…".
+    func slotTrayComputing(_ count: Int) -> String
+    func slotTrayToCompute(_ count: Int) -> String
+    // MARK: - Aujourd'hui
+    //
+    // contract: today.*, dayCard.* (2.10.0). Aujourd'hui in topic 1d's order: the date, one line with the
+    // day's key figure, the four slot rows, then "Bilan du jour". Every number in these is already formatted
+    // with `formatGroupedNumber`; the nutrient line texts and "Voir les N autres" come whole from Core
+    // (`nutrientLine`, `cardLines`), which the vectors pin.
+
+    /// contract: today.headerRemaining — "885 kcal restantes · 1 215 / 2 100".
+    func todayHeaderRemaining(kcal: String, consumed: String, target: String) -> String
+    /// contract: today.headerBeyond — "120 kcal au-delà · 2 220 / 2 100".
+    func todayHeaderBeyond(kcal: String, consumed: String, target: String) -> String
+    /// contract: today.headerConsumed — "1 215 kcal aujourd’hui", targets off.
+    func todayHeaderConsumed(kcal: String) -> String
+    /// contract: today.mealsHeader / summaryHeader — the two section labels.
+    var todayMealsHeader: String { get }
+    var todaySummaryHeader: String { get }
+    /// contract: dayCard.ringRemaining / ringBeyond — the word under the ring's figure.
+    var dayCardRingRemaining: String { get }
+    var dayCardRingBeyond: String { get }
+    /// contract: dayCard.ringA11yRemaining / ringA11yBeyond.
+    func dayCardRingA11yRemaining(kcal: String, target: String) -> String
+    func dayCardRingA11yBeyond(kcal: String, target: String) -> String
+    /// contract: dayCard.consumed / consumedToday.
+    var dayCardConsumed: String { get }
+    var dayCardConsumedToday: String { get }
+    /// contract: dayCard.openDetailA11y — the card, which opens Détail du jour.
+    var dayCardOpenDetailA11y: String { get }
+
+    // MARK: - Nutriments affichés
+    //
+    // contract: nutrientsShown.* (2.10.0). Réglages → Nutriments affichés (topic 1b, decision 11): tick and
+    // reorder the nutrients the day card shows. With daily targets on, this list is the targets' watch list.
+
+    /// contract: nutrientsShown.title — the screen title and the Réglages row that opens it.
+    var nutrientsShownTitle: String { get }
+    /// contract: nutrientsShown.subtitle — kcal is not in the list.
+    var nutrientsShownSubtitle: String { get }
+    /// contract: nutrientsShown.reset — back to the three macros.
+    var nutrientsShownReset: String { get }
+    /// contract: nutrientsShown.sectionChosen — fr `one` at 0 and 1, en `one` at exactly 1.
+    func nutrientsShownChosen(_ count: Int) -> String
+    /// contract: nutrientsShown.capBand — after the sixth ticked row.
+    var nutrientsShownCapBand: String { get }
+    /// contract: nutrientsShown.others — the unticked list.
+    var nutrientsShownOthers: String { get }
+    /// Client-authored, as Android's targets screen: the VoiceOver actions that reorder a ticked row.
+    var nutrientsShownMoveUp: String { get }
+    var nutrientsShownMoveDown: String { get }
+
+    /// A food row's second line: "130 g · rôti". Client-composed from the quantity, its unit and
+    /// `cookingMethod`, lower-cased; raw or no method shows the weight alone.
+    func journalFoodDetail(quantity: Int, unit: String, method: String) -> String
 
     // MARK: - About
     //
@@ -58,27 +265,50 @@ protocol AppStrings: TargetsStrings {
     /// contract: about.privacyNetwork — what keeps `aboutPrivacySummary` from reading as "nothing is
     /// ever sent", which would be false. Do not ship one without the other.
     var aboutPrivacyNetwork: String { get }
+    /// Client-authored: what leaves the phone once a vault account exists (voice recordings, meal photos,
+    /// the encrypted journal copy) and how long a capture is kept. Same wording as Android's
+    /// `ABOUT_PRIVACY_VAULT`; a summary of the hosted policy's "Voice and Photo Capture and the Cloud
+    /// Vault" section, and it must not say more than that section does.
+    var aboutPrivacyVault: String { get }
     var aboutPrivacyLink: String { get }
+    /// Client-authored (website#142): the card that gives the support address, after Privacy. The
+    /// address itself is not copy and lives in `AboutView`. Same words as Android's `ABOUT_CONTACT_*`.
+    var aboutContactTitle: String { get }
+    var aboutContactBody: String { get }
+    /// Shown under the address when no mail app took the link and the address went to the clipboard.
+    var aboutContactCopied: String { get }
     var aboutSourcesTitle: String { get }
-    /// contract: about.sourcesBody — attribution required by the ODbL and the Open Government Licence, not a courtesy credit.
-    var aboutSourcesBody: String { get }
+    /// Client-authored, ahead of the deck's `about.sourcesBody`: one credit per data source, worded as the
+    /// website's reviewed credits are. Not a courtesy: each licence asks for it (see `AboutView`). Like
+    /// every About paragraph marked "Markdown" here, it carries inline links, because the Open Database
+    /// License and the Open Government Licence ask for a link to their text.
+    var aboutSourcesIntro: String { get }
+    /// Markdown, one paragraph per source.
+    var aboutSources: [String] { get }
+    /// The Open Government Licence and the Licence Ouverte both forbid suggesting an endorsement.
+    var aboutSourcesNoEndorsement: String { get }
     var aboutLicenceTitle: String { get }
+    /// Markdown. contract: about.licenceBody, with the licence name made a link.
     var aboutLicenceBody: String { get }
+    /// Markdown, client-authored: the licence of the servers, which are not part of this binary.
+    var aboutLicenceServers: String { get }
     var aboutSourceLink: String { get }
     var aboutThirdPartyTitle: String { get }
-    /// contract: about.thirdPartyNone — true for this target, and checked rather than assumed: see
-    /// `AboutView`'s note on how to verify it before each release.
-    var aboutThirdPartyNone: String { get }
+    /// Client-authored.
+    var aboutThirdPartyIntro: String { get }
+    /// Markdown, client-authored: the attribution CC BY 3.0 US asks for (author, title, source, licence
+    /// link) and the one change made to the list.
+    var aboutWordlistCredit: String { get }
     var aboutClose: String { get }
 
     // MARK: - Settings
     //
     // The language switcher and the server override used to share the About screen with the
     // licence/attribution/privacy obligations above; contract 2.1.0 split them into their own
-    // screen so the journal's menu can offer About and Settings as two distinct entries.
+    // screen so About and Settings are two distinct destinations (now the Réglages tab and its last row).
 
-    /// contract: settings.title — also the label of the "Settings" menu row; About's own row
-    /// reuses `aboutTitle` the same way.
+    /// contract: settings.title — the Réglages tab's navigation title (the tab label is `tabSettings`);
+    /// About's row there reuses `aboutTitle`.
     var settingsTitle: String { get }
 
     // MARK: - Language switcher (Settings screen)
@@ -109,11 +339,6 @@ protocol AppStrings: TargetsStrings {
     /// sandbox's multi-term search; this app adds one food per tap.
     var searchPlaceholder: String { get }
     var searchNoResults: String { get }
-    /// contract: search.multiTermHint. Carries what `search.placeholder` cannot on a phone-width field.
-    var multiTermHint: String { get }
-    /// contract: search.confirmAdd — "Ajouter ({count})". Multi-select confirm.
-    func confirmAdd(count: Int) -> String
-    var searchAlreadyAdded: String { get }
     var searchProductBadge: String { get }
     /// contract: search.recipePrefix.
     var searchRecipePrefix: String { get }
@@ -127,32 +352,23 @@ protocol AppStrings: TargetsStrings {
 
     // MARK: - Meal builder
 
-    var mealHeading: String { get }
     func mealSlotName(_ slot: MealSlot) -> String
-    var mealChangeTime: String { get }
-    var mealTimeTitle: String { get }
-    func journalSameAsYesterday(_ items: String) -> String
-    var dishesTitle: String { get }
     func recentsTitle(_ slot: MealSlot) -> String
-    func dishDetail(ingredients: Int, servings: Int) -> String
-    func recentDetail(grams: Double, method: String) -> String
+    /// A Récents row: "200 mL", "130 g · rôti", in the food's own unit (its portion's, else grams).
+    func recentDetail(quantity: Double, portionUnit: String?, method: String) -> String
     var saveAsDish: String { get }
     var dishNameField: String { get }
     func dishServings(_ count: Int) -> String
     var dishSave: String { get }
     func dishUpdate(_ name: String) -> String
-    var dishMenuA11y: String { get }
+    /// The add screen's "•••" menu (Saisie rapide, Enregistrer comme plat). Client-authored.
+    var mealMenuA11y: String { get }
     func dishPartsUnit(servings: Int, parts: Double) -> String
-    var pin: String { get }
-    var unpin: String { get }
     var deleteDish: String { get }
     func quickAddRow(_ kcal: Int) -> String
     var quickAddNote: String { get }
-    func shortcutAddA11y(_ name: String) -> String
-    var logAgainNow: String { get }
     var scanReport: String { get }
     var scanReportSent: String { get }
-    func journalRepeatYesterdayA11y(_ slot: String) -> String
     var mealEmpty: String { get }
     /// contract: mealBuilder.analysing. Currently unused — kept for the reasons noted on `mealAnalyse`.
     var mealAnalysing: String { get }
@@ -165,15 +381,90 @@ protocol AppStrings: TargetsStrings {
     var mealRemove: String { get }
     /// Accessibility label for the expanded ingredient row's collapse chevron. App-only chrome.
     var collapse: String { get }
-    /// The weight field's decimal-pad keyboard toolbar dismiss button — app-only chrome, the standard
-    /// platform wording rather than the shared deck's generic "Valider".
-    var done: String { get }
+    /// Accessibility labels of the portion stepper's − and + buttons (Android: PORTION_DECREASE_A11Y,
+    /// PORTION_INCREASE_A11Y).
+    var portionDecrease: String { get }
+    var portionIncrease: String { get }
+    /// The open meal row's "OK": closes the row (and the keyboard, if the weight is being typed) and
+    /// keeps what was set in it. App-only chrome; Android: ROW_CONFIRM, ROW_CONFIRM_A11Y.
+    var rowConfirm: String { get }
+    var rowConfirmA11y: String { get }
+    /// Accessibility value of a meal row's header: whether the row is open (Android: ROW_EXPANDED,
+    /// ROW_COLLAPSED, read as the state description).
+    var rowExpanded: String { get }
+    var rowCollapsed: String { get }
     /// contract: mealBuilder.quantity. Currently unused — the portion ladder's own summary line
     /// replaced the bare grams field this labelled. Kept because it is a shared-deck entry.
     var mealQuantity: String { get }
     /// contract: mealBuilder.cooking. The sandbox needs no such label — its method is implied by which
     /// drop-lane a card sits in, and this app has no lanes.
     var mealCooking: String { get }
+
+    // MARK: - Add screen
+    //
+    // contract: addScreen.*, mealSlots.yesterday / usually / trayTitle (2.10.0). The add screen of the
+    // meal-logging rework (topic 3, step 5): tiles, tabs while the field is empty, pills while typing, ★ and
+    // "+" on each result, and the meal tray.
+
+    var addTileBarcode: String { get }
+    var addTilePhoto: String { get }
+    var addTileDictate: String { get }
+    /// contract: addScreen.vaultLine / vaultActivate — under the tiles while no vault is linked.
+    var addVaultLine: String { get }
+    var addVaultActivate: String { get }
+    /// contract: addScreen.lockedA11y — the accessibility value of a locked tile.
+    var addLockedA11y: String { get }
+    var addTabRecents: String { get }
+    var addTabFavourites: String { get }
+    var addTabDishes: String { get }
+    var addPillAll: String { get }
+    var addPillDishes: String { get }
+    var addPillFoods: String { get }
+    /// contract: addScreen.pillProducts — "Vendu en magasin", the third pill (website#211).
+    var addPillProducts: String { get }
+    /// contract: addScreen.seeAllProducts — the last row of Tout's "Vendu en magasin" section (T3).
+    func addSeeAllProducts(_ count: Int) -> String
+    /// contract: addScreen.pillA11y — "Aliments, 8 résultats".
+    func addPillA11y(_ filter: String, count: Int) -> String
+    var addSectionOnPhone: String { get }
+    var addSectionCatalogue: String { get }
+    /// contract: addScreen.yourPortion — "125 g · votre portion" on a favourite.
+    var addYourPortion: String { get }
+    /// contract: addScreen.addA11y / addedA11y — a result's "+", and its tick once added.
+    func addA11y(_ name: String) -> String
+    func addedA11y(_ name: String) -> String
+    /// contract: addScreen.favouriteAdd / favouriteRemove — the ★, empty and filled. Replace "Épingler".
+    var addFavouriteAdd: String { get }
+    var addFavouriteRemove: String { get }
+    /// Client-authored: the Favoris tab before anything is starred.
+    var addFavouritesEmpty: String { get }
+    /// contract: addScreen.menuQuickAdd / quickAddField — the "•••" menu's quick add, and its one field.
+    var addMenuQuickAdd: String { get }
+    /// Client-authored: the field's clear button, distinct from the bar's "Annuler".
+    var addClearSearchA11y: String { get }
+    var addQuickAddField: String { get }
+    /// contract: addScreen.traySummary — the collapsed tray's first line, "Déjeuner · 1 aliment".
+    func addTraySummary(_ slot: MealSlot, count: Int) -> String
+    /// contract: addScreen.trayFoods — under the pulled-up tray's title, "4 aliments".
+    func addTrayFoods(_ count: Int) -> String
+    var addTrayExpandA11y: String { get }
+    var addTrayCollapse: String { get }
+    var addMealTotal: String { get }
+    /// contract: addScreen.close — the add screen's top-left button: every add is already saved.
+    var addClose: String { get }
+    /// contract: addScreen.done — the collapsed tray's button: closes the add screen (website#204).
+    var addDone: String { get }
+    /// contract: addScreen.lastAdded — the accessibility label of the slot bar's strip (website#211).
+    var addLastAdded: String { get }
+    /// contract: addScreen.dishDiscard* — leaving dish mode with foods not saved in the dish (website#197).
+    var dishDiscardTitle: String { get }
+    var dishDiscardBody: String { get }
+    var dishDiscardConfirm: String { get }
+    var dishDiscardKeep: String { get }
+    /// contract: mealSlots.yesterday — the Récents tab's first section, "Hier au déjeuner".
+    func recentsYesterday(_ slot: MealSlot) -> String
+    /// contract: mealSlots.trayTitle — the pulled-up tray's title, "Mon déjeuner".
+    func trayTitle(_ slot: MealSlot) -> String
 
     // MARK: - Cooking methods
     //
@@ -204,8 +495,6 @@ protocol AppStrings: TargetsStrings {
     var resultsTotal: String { get }
     /// contract: results.edit. Currently unused — kept for the same reason as `mealQuantity`.
     var resultsEdit: String { get }
-    /// contract: results.save
-    var resultsSave: String { get }
     /// contract: results.unavailable — shown when `available` is false. Must NOT be replaced by zeros.
     var resultsUnavailable: String { get }
     /// Client-authored: the meal total when no row could be computed — unknown, never "0 kcal".
@@ -313,6 +602,9 @@ protocol AppStrings: TargetsStrings {
 
     /// contract: errors.prefix — "Erreur : {message}" / "Error: {message}".
     func error(_ message: String) -> String
+    /// Client-authored: why a request to the nutrition API failed, worded to follow `error`'s prefix.
+    /// The same wording as the Android app.
+    func apiError(_ failure: ApiError) -> String
     /// contract: errors.retry
     var retry: String { get }
 
@@ -332,11 +624,34 @@ protocol AppStrings: TargetsStrings {
     var recognitionKeyRequiredForNewHost: String { get }
     var recognitionClearFailed: String { get }
 
+    // MARK: - Recognition notice (website#229)
+    //
+    // contract: recognitionNotice.*, scope `app`. The owner's transparency text, shown wherever photo and voice
+    // recognition is turned on or used: in full on the vault activation screen, in the photo and microphone
+    // explainers, in the recognition server setting and in its dialog; as `recognitionNoticeShort` with an info
+    // button where it does not fit. Its path ends on `tabSettings` › `recognitionSettingsTitle`.
+
+    /// contract: recognitionNotice.title
+    var recognitionNoticeTitle: String { get }
+    /// contract: recognitionNotice.body — the owner's wording, word for word.
+    var recognitionNoticeBody: String { get }
+    /// contract: recognitionNotice.short
+    var recognitionNoticeShort: String { get }
+    /// contract: recognitionNotice.moreA11y — the info button's label.
+    var recognitionNoticeMoreA11y: String { get }
+    /// contract: recognitionClosed.body (website#232) — the recognition server does not take this account's
+    /// captures: shown instead of recording or photographing, and on a capture row it refused. Its path ends
+    /// on `tabSettings` › `recognitionSettingsTitle`, like `recognitionNoticeBody`.
+    var recognitionClosedBody: String { get }
+
 
     // MARK: - Cloud vault (client-authored; the vault is not in contracts 2.0.0)
 
     var vaultTitle: String { get }
+    /// The Réglages vault card: what is kept, that it is optional, that no e-mail is needed (Android's copy).
     var vaultIntro: String { get }
+    /// The vault card's button, "Ouvrir" as on Android.
+    var vaultOpen: String { get }
     var vaultServerLabel: String { get }
     var vaultCheckServer: String { get }
     var vaultRegistrationClosed: String { get }
@@ -376,6 +691,8 @@ protocol AppStrings: TargetsStrings {
     func vaultErrTooManyAttempts(_ seconds: Int?) -> String
     var vaultHeroTitle: String { get }
     var vaultBenefitSync: String { get }
+    /// contract: vault.transferHint / transferHintOne and vault.synced / syncedOne: `meals` is `journalMealCount`, the
+    /// journal's meals (one per day and slot), never its record count (website#226).
     func vaultTransferHint(_ meals: Int) -> String
     var vaultSyncing: String { get }
     func vaultSynced(_ meals: Int) -> String
@@ -401,6 +718,13 @@ protocol AppStrings: TargetsStrings {
     var journalVaultCardBody: String { get }
     var journalVaultCardAction: String { get }
     var journalVaultCardLater: String { get }
+    /// The vault screen's line naming the web viewer (`JournalViewer`) for a computer, for an account on the
+    /// official vault; `address` is the viewer's address without its scheme.
+    func vaultViewerOnComputer(_ address: String) -> String
+    /// The button under it, which shares the viewer's link so the person can open it on a computer.
+    var vaultViewerSend: String { get }
+    /// The message shared with the link (`journalViewerShareText`).
+    var vaultViewerShareMessage: String { get }
 
     // Vault account security
     var vaultLockReason: String { get }
@@ -465,7 +789,6 @@ protocol AppStrings: TargetsStrings {
     var vaultFingerprintNotPassphrase: String { get }
 
     // Emergency kit: must be saved before finishing
-    var vaultKitShareOrSave: String { get }
     var vaultKitShared: String { get }
     var vaultKitCannotShowAgain: String { get }
     var vaultKitSaveFirst: String { get }
@@ -489,9 +812,6 @@ protocol AppStrings: TargetsStrings {
 
     var voiceRetryLookup: String { get }
     var voiceStorageUnavailable: String { get }
-    var voiceRecord: String { get }
-    var voiceStop: String { get }
-    var voiceRecording: String { get }
     var voiceMicExplainerTitle: String { get }
     var voiceMicExplainerBody: String { get }
     var voiceMicExplainerContinue: String { get }
@@ -511,9 +831,23 @@ protocol AppStrings: TargetsStrings {
     var voiceOpen: String { get }
     var voiceRefresh: String { get }
     var voiceDismiss: String { get }
-    var dictationStart: String { get }
-    func journalCaptureTitle(_ time: String) -> String
+    /// A capture row's title: what was captured and where its analysis stands, with the time it was taken
+    /// ("Dictée en cours d’analyse · 12:40"). The row is about the processing, not a meal (#195).
+    func journalCaptureTitle(isPhoto: Bool, stage: CaptureRowStage, time: String) -> String
+    /// Deleting a capture from its row (swipe, or the VoiceOver action): the question, why it matters, and the
+    /// confirming button. Android's `VOICE_DELETE_TITLE`, `voiceDeleteBody`, `VOICE_DELETE_CONFIRM`.
+    var voiceDeleteTitle: String { get }
+    func voiceDeleteBody(hasAudio: Bool, ready: Bool) -> String
+    var voiceDeleteConfirm: String { get }
     var photoStart: String { get }
+    /// A tap on Photo or Dicter without a vault: the one sentence that says why, with "Activer"
+    /// (`journalVaultCardAction`).
+    var captureVaultTitle: String { get }
+    var captureVaultBody: String { get }
+    /// Shown before the first meal photo, like `voiceMicExplainerBody` before the first recording: the
+    /// photo leaves the phone for the recognition server, and the person is told so first.
+    var photoExplainerTitle: String { get }
+    var photoExplainerBody: String { get }
     var photoTake: String { get }
     var photoChoose: String { get }
     var photoSaveFailed: String { get }
@@ -521,13 +855,37 @@ protocol AppStrings: TargetsStrings {
     var photoCameraDeniedBody: String { get }
     var photoDescriptionTitle: String { get }
     var dictationAnalyzing: String { get }
-    var dictationSlow: String { get }
+    var dictationAnalyzingDetail: String { get }
     var dictationSavedOffline: String { get }
     var dictationFailed: String { get }
     var dictationNothing: String { get }
     var dictationReview: String { get }
-    func dictationAdded(_ count: Int) -> String
     func dictationSkipped(added: Int, names: String) -> String
+    /// The dictation panel (website#202, contract `dictation`): Dicter opens it, the ring counts up to 60 s, and
+    /// "Arrêter et envoyer" or 60 s stops the clip behind a 5 s "Dictée envoyée · Annuler".
+    func dictationPanelTitle(_ slot: MealSlot) -> String
+    var dictationHint: String { get }
+    /// Replaces `dictationHint` from 50 s, in amber.
+    var dictationHintLimit: String { get }
+    func dictationSeconds(_ seconds: Int) -> String
+    func dictationOfLimit(_ limit: Int) -> String
+    /// Replaces `dictationOfLimit` from 50 s, in amber.
+    func dictationRemaining(_ seconds: Int) -> String
+    /// The ring's accessibility value, read on demand.
+    func dictationTimeA11y(_ seconds: Int, of limit: Int) -> String
+    /// Announced once, at 50 s.
+    func dictationRemainingA11y(_ seconds: Int) -> String
+    var dictationSend: String { get }
+    var dictationErase: String { get }
+    var dictationEraseA11y: String { get }
+    /// "Effacer" from 10 s of recording asks once first.
+    var dictationEraseConfirmTitle: String { get }
+    var dictationEraseConfirmBody: String { get }
+    var dictationEraseKeep: String { get }
+    /// The snackbar after a stop, 5 s with `slotFoodUndo`; the clip is uploaded when it closes.
+    var dictationSent: String { get }
+    /// The snackbar after "Effacer", no undo.
+    var dictationErased: String { get }
     var voiceApiKeyRefused: String { get }
     var voiceExpiredKept: String { get }
     var voiceGoneKept: String { get }
@@ -546,9 +904,24 @@ protocol AppStrings: TargetsStrings {
     var voiceReasonUnknown: String { get }
     var voiceReasonNotBuildable: String { get }
     var voiceReasonLookupFailed: String { get }
-    func voiceElapsed(_ seconds: Int, of limit: Int) -> String
     func voiceReadyItems(_ count: Int) -> String
     func voiceSkippedItem(_ text: String, reason: String) -> String
+}
+
+extension AppStrings {
+    /// What to show for a failed request, in this language: the message `error` then prefixes. An
+    /// `ApiError` is worded by `apiError`. Anything else keeps its own description, which no copy
+    /// exists for.
+    func failureText(_ failure: any Error) -> String {
+        (failure as? ApiError).map(apiError) ?? "\(failure)"
+    }
+
+    /// One line of an empty slot's offer (website#222): "Comme hier midi" or "Comme hier soir" when the slot offers
+    /// yesterday's lunch and dinner, else "J'ai mangé la même chose qu'hier".
+    func slotFoodYesterdayOffer(_ offer: YesterdayOffer) -> String {
+        guard offer.namesSource else { return slotFoodSameAsYesterday }
+        return offer.source == .dinner ? slotFoodSameAsLastNight : slotFoodSameAsYesterdayLunch
+    }
 }
 
 /// Resolves `AppStrings` to whatever `LanguageSettings` says is active right now. Re-resolved on
@@ -571,7 +944,6 @@ protocol TargetsStrings {
     var targetsPreviewBody: String { get }
     var targetsTitle: String { get }
     var targetsSetMine: String { get }
-    var targetsSetMineBody: String { get }
     var targetsEditAnswers: String { get }
     var targetsScreenTitle: String { get }
     var targetsExplanationTitle: String { get }
@@ -608,7 +980,8 @@ protocol TargetsStrings {
     func activityName(_ level: ActivityLevel) -> String
     func activityExample(_ level: ActivityLevel) -> String
     var qPreview: String { get }
-    var qPreviewNeedsTable: String { get }
+    /// Under "Vos objectifs", above the targets the answers give (Android's `previewBody`).
+    var qPreviewBody: String { get }
 
     // Targets screen
     var presetTitle: String { get }
@@ -653,6 +1026,8 @@ protocol TargetsStrings {
     var trendTotal: String { get }
     func nutrientName(_ key: String) -> String
     var saltName: String { get }
+    /// contract: nutrients.saturatedFatShort — on the day card's lines and in Nutriments affichés.
+    var saturatedFatShortName: String { get }
 
     // Explanation
     func valueKindName(_ kind: String) -> String

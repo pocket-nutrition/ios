@@ -22,20 +22,17 @@ struct MealItem: Codable, Identifiable, Hashable, Sendable {
     /// `false` when the server could not compute the item: no nutrition data, and left out of the meal's
     /// totals. Stored only as `false`; absent (every meal saved before the field existed) means available.
     var available: Bool?
+    /// How the row was entered, so the food's sheet opens it as it was (website#133). Absent in meals saved
+    /// before the field existed and on quick-add items: those open as one portion in grams.
+    var portion: ItemPortion?
+    /// The item's own energy and macros, from the API's answer for the meal when it was saved, so the
+    /// Journal shows each food's kcal (meal-logging decision 5). Absent in meals saved before the field,
+    /// on a quick-add item (its energy is `energyKcal`) and on an unavailable one: such a row shows no
+    /// kcal, and is never recomputed behind the person's back.
+    var macros: Macros?
 
     var isQuickAdd: Bool { ingredientId == nil && energyKcal != nil }
     var isAvailable: Bool { available ?? true }
-
-    func asRequest() -> FoodItemRequest {
-        FoodItemRequest(
-            name: label,
-            quantity: quantityG,
-            unit: "g",
-            cookingMethod: cookingMethod,
-            measuredState: measuredState,
-            ingredientId: ingredientId
-        )
-    }
 }
 
 /// The four macros the journal shows. Deliberately not the full thirty-nutrient response: a saved
@@ -88,8 +85,12 @@ struct SavedMeal: Codable, Identifiable, Hashable, Sendable {
     var slot: MealSlot?
     /// Every nutrient the engine returned, summed over the items. Absent in older meals.
     var nutrients: NutrientTotals?
+    /// `true` while the meal's figures are still to be asked from the server (`MealRecordPayload.pending`):
+    /// kept on the phone, held back from the vault until computed. Absent otherwise.
+    var pending: Bool?
 
     var modifiedAt: Date { updatedAt ?? savedAt }
+    var isPending: Bool { pending == true }
     var effectiveSlot: MealSlot { slot ?? mealSlot(for: savedAt) }
 }
 
@@ -146,54 +147,27 @@ final class JournalStore {
         load()
     }
 
-    /// Newest first, the order the journal lists them in.
-    var mealsNewestFirst: [SavedMeal] {
-        meals.sorted { $0.savedAt > $1.savedAt }
-    }
-
-    /// Grouped by calendar day for the section headers, newest day first.
-    var mealsByDay: [(day: Date, meals: [SavedMeal])] {
-        let calendar = Calendar.current
-        let grouped = Dictionary(grouping: mealsNewestFirst) {
-            calendar.startOfDay(for: $0.savedAt)
-        }
-        return grouped
-            .map { (day: $0.key, meals: $0.value) }
-            .sorted { $0.day > $1.day }
-    }
-
-    func save(
-        items: [MealItem], totals: Macros, at date: Date = Date(), slot: MealSlot? = nil,
-        nutrients: NutrientTotals? = nil
-    ) {
-        let meal = SavedMeal(
-            savedAt: date, items: items, totals: totals, updatedAt: Date(),
-            slot: slot ?? mealSlot(for: date), nutrients: nutrients)
-        meals.append(meal)
-        persist()
-        onChange?(.saved(meal.id))
-    }
-
     func delete(_ meal: SavedMeal) {
         meals.removeAll { $0.id == meal.id }
         persist()
         onChange?(.deleted(meal.id))
     }
 
-    /// Replaces an existing entry's items and totals in place, keeping its original `savedAt`.
-    func update(
-        id: UUID, items: [MealItem], totals: Macros, savedAt: Date? = nil, slot: MealSlot? = nil,
-        nutrients: NutrientTotals? = nil
-    ) {
-        guard let index = meals.firstIndex(where: { $0.id == id }) else { return }
-        meals[index].items = items
-        meals[index].totals = totals
-        if let savedAt { meals[index].savedAt = savedAt }
-        if let slot { meals[index].slot = slot }
-        if let nutrients { meals[index].nutrients = nutrients }
-        meals[index].updatedAt = Date()
+    /// Writes one change the person made to the meals (foods added, a food edited, deleted or put
+    /// back, a slot copied from yesterday, figures computed): one write, and `onChange` for every meal it touches.
+    func commit(upserts: [SavedMeal], deletes: Set<UUID>) {
+        guard !upserts.isEmpty || !deletes.isEmpty else { return }
+        meals.removeAll { deletes.contains($0.id) }
+        for meal in upserts {
+            if let index = meals.firstIndex(where: { $0.id == meal.id }) {
+                meals[index] = meal
+            } else {
+                meals.append(meal)
+            }
+        }
         persist()
-        onChange?(.saved(id))
+        upserts.forEach { onChange?(.saved($0.id)) }
+        deletes.forEach { onChange?(.deleted($0)) }
     }
 
     /// Writes what the vault sync brought in: meals new from another device or edited there, and meals

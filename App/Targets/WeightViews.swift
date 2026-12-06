@@ -57,7 +57,7 @@ struct WeightView: View {
         .scrollContentBackground(.hidden)
         .background(PnColor.surfacePaper)
         .navigationTitle(s.weightTitle)
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { isLogging = true } label: { Label(s.weightLog, systemImage: "plus") }
@@ -92,6 +92,7 @@ struct WeightEntrySheet: View {
                         .accessibilityIdentifier("weight-kg")
                 }
                 DatePicker(s.weightDate, selection: $date, in: ...Date(), displayedComponents: .date)
+                    .mondayFirstWeek()
             }
             .navigationTitle(s.weightLog)
             .navigationBarTitleDisplayMode(.inline)

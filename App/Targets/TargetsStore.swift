@@ -73,6 +73,10 @@ final class TargetsStore {
     /// Whether the person has set anything up: a profile, or overrides alone after "Skip".
     var isConfigured: Bool { !profiles.isEmpty || !overrides.isEmpty }
 
+    /// Whether any target is set: a profile, or an override still in force. With the preview flag on, this is
+    /// "targets on" for Nutriments affichés, whose list is then the watch list (Android: `!needsSetup()`).
+    var hasTargets: Bool { !profiles.isEmpty || overrides.contains { !$0.values.isEmpty } }
+
     var today: String { localDay(now()) }
 
     /// The overrides in force today.

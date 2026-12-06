@@ -251,3 +251,33 @@ public func effectiveVaultTimeoutAction(
     if action == .lock && !isBiometricLockEnabled { return nil }
     return action
 }
+
+/// The app's trips to the background, as the session timeout reads them. A time in the background is
+/// used once: a return to the foreground without a new trip to the background (the Face ID prompt, which
+/// only makes the app inactive, or Control Centre) never expires the session again. Android's
+/// `VaultSessionGuard` follows the same rule.
+///
+/// `backgroundedAt` is what the app persists, so a restart can still read the time stored by the
+/// previous process.
+public struct VaultBackgroundTrips: Equatable, Sendable {
+    public private(set) var backgroundedAt: Date?
+    private var isColdLaunch = true
+
+    /// `backgroundedAt`: the time stored by the previous process, nil if none.
+    public init(backgroundedAt: Date?) {
+        self.backgroundedAt = backgroundedAt
+    }
+
+    public mutating func didEnterBackground(at date: Date) {
+        backgroundedAt = date
+    }
+
+    /// Whether this return to the foreground expires the session. Uses up the recorded trip either way.
+    public mutating func didBecomeActive(at now: Date, timeout: VaultSessionTimeout) -> Bool {
+        let coldLaunch = isColdLaunch
+        let trip = backgroundedAt
+        isColdLaunch = false
+        backgroundedAt = nil
+        return isVaultSessionExpired(timeout: timeout, backgroundedAt: trip, now: now, isColdLaunch: coldLaunch)
+    }
+}

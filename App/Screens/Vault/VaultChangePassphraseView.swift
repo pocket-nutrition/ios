@@ -39,7 +39,7 @@ struct VaultChangePassphraseView: View {
                 if let reset {
                     VaultEmergencyKitView(
                         title: t.vaultResetDoneTitle, intro: t.vaultResetDoneBody(reset.revokedDevices),
-                        host: reset.serverURL.host() ?? reset.serverURL.absoluteString, username: reset.username,
+                        host: vaultAddressLabel(reset.serverURL.absoluteString), username: reset.username,
                         shownPassphrase: reset.isGenerated ? reset.passphrase : nil, passphrase: reset.passphrase,
                         recoveryKey: reset.recoveryKey, finishTitle: t.vaultResetFinish,
                         finish: {

@@ -57,6 +57,11 @@ enum ScaleStepDecoding {
                   let grams = VectorCorpus.int(raw["grams"])
             else { return nil }
             return .increment(label: label, emoji: raw["emoji"] as? String, grams: grams)
+        case "pack":
+            guard let label = raw["label"] as? String,
+                  let grams = VectorCorpus.int(raw["grams"])
+            else { return nil }
+            return .pack(label: label, grams: grams)
         default:
             return nil
         }

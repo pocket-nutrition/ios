@@ -97,6 +97,23 @@ public func validatedVaultServerURL(_ raw: String) -> URL? {
     return url
 }
 
+/// The server as the emergency kit writes it: the host with any port other than 443 and any path, so a
+/// self-hosted vault at `https://192.168.1.84:8444` reads "192.168.1.84:8444", not a host that leads
+/// nowhere. The scheme is left out, as for the official vault; the address itself when it has no host.
+public func vaultAddressLabel(_ raw: String) -> String {
+    guard let components = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+          let host = components.percentEncodedHost, !host.isEmpty
+    else { return raw }
+    // An IPv6 literal must keep its brackets, or its colons read as a port.
+    let shownHost = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
+    let port = components.port.map { $0 == vaultHTTPSPort ? "" : ":\($0)" } ?? ""
+    var path = components.percentEncodedPath
+    while path.hasSuffix("/") { path.removeLast() }
+    return shownHost + port + path
+}
+
+private let vaultHTTPSPort = 443
+
 /// `{base}/v1/<segments…>`, appended to whatever path the server URL already has (a self-hosted vault
 /// may live under a prefix such as `https://example.org/vault`).
 public func vaultURL(base: URL, segments: [String], query: [URLQueryItem] = []) -> URL? {

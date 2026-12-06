@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  SPDX-License-Identifier: MPL-2.0
+
+  Only what the generated Info.plist cannot say. Every other key stays an INFOPLIST_KEY_* build setting
+  in project.pbxproj, which Xcode merges into this file (GENERATE_INFOPLIST_FILE is still on).
+
+  UILaunchScreen is a dictionary, and a build setting can only make it empty
+  (INFOPLIST_KEY_UILaunchScreen_Generation, which this file replaces). Its background is the app's paper,
+  the LaunchBackground colour asset, so the system's launch screen hands over to the launch animation
+  (App/Launch/LaunchOverlay.swift) without a white or black flash. The asset's dark variant is the same
+  paper: the app pins itself to light mode (PocketNutritionApp.swift), and so does the overlay.
+
+  The shared dish file (meal-logging step 7, contracts docs/dish-file.md): the app exports the type
+  org.pocketnutrition.dishes (extension .pndishes, media type application/vnd.pocketnutrition.dishes+json,
+  conforming to JSON) and opens it from Files, Mail or AirDrop. Opened files are copied into the app
+  (LSSupportsOpeningDocumentsInPlace NO), read once by Mes plats' import sheet, then removed.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Pocket Nutrition dishes</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.pocketnutrition.dishes</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.pocketnutrition.dishes</string>
+			<key>UTTypeDescription</key>
+			<string>Pocket Nutrition dishes</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>pndishes</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/vnd.pocketnutrition.dishes+json</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+</dict>
+</plist>

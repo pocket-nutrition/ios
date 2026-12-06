@@ -3,6 +3,7 @@
 import Foundation
 import Network
 import Observation
+import UIKit
 import PocketNutritionCore
 import PocketNutritionVault
 
@@ -50,6 +51,13 @@ final class RecognitionCoordinator {
     /// cancelled mid-flight: the ticket it creates would lose its id and the retry would duplicate it.
     private var stopWhenIdle: [String: UUID] = [:]
     private var monitor: NWPathMonitor?
+    /// Dictations stopped behind their 5 s "Dictée envoyée · Annuler" (website#202): never launched, whatever
+    /// restarts the loops, until `release` or the app leaving the front.
+    private var held: Set<String> = []
+    /// Released dictations whose first upload has not been tried yet: leaving the front lets that one request
+    /// go instead of cancelling it, so a clip released just before is not left on the phone.
+    private var mustSend: Set<String> = []
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
     init(
         store: RecognitionEntryStore, makeClient: @escaping () -> RecognitionClient?,
@@ -76,7 +84,12 @@ final class RecognitionCoordinator {
     }
 
     func stop() {
+        // Held clips go now: the app may not come back before the person forgets them.
+        let waiting = held
+        held = []
+        waiting.forEach(sendHeld)
         stopLoops()
+        keepAliveForReleasedUploads()
         monitor?.cancel()
         monitor = nil
     }
@@ -84,7 +97,7 @@ final class RecognitionCoordinator {
     /// Cancels every loop except those in the middle of an upload, which finish that one request first.
     private func stopLoops() {
         for (localId, loop) in loops {
-            if uploadsInFlight.contains(localId) {
+            if uploadsInFlight.contains(localId) || mustSend.contains(localId) {
                 stopWhenIdle[localId] = loop.token
             } else {
                 loop.task.cancel()
@@ -122,10 +135,49 @@ final class RecognitionCoordinator {
         launch(localId, firstTrigger: .screenOpen)
     }
 
+    /// A dictation just recorded but not to be sent yet: it waits for `release`, or is deleted.
+    func hold(_ localId: String) {
+        held.insert(localId)
+    }
+
+    /// The hold is over: send it now. Nothing if it was not held (already sent when the app left the front).
+    func release(_ localId: String) {
+        guard held.remove(localId) != nil else { return }
+        sendHeld(localId)
+    }
+
+    private func sendHeld(_ localId: String) {
+        held.remove(localId)
+        launch(localId, firstTrigger: .screenOpen)
+        if loops[localId] != nil { mustSend.insert(localId) }
+    }
+
+    /// The uploads `stop()` let go on get a background task, ended once they are done (or after 25 s).
+    private func keepAliveForReleasedUploads() {
+        guard !mustSend.isEmpty, backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "dictation-upload") { [weak self] in
+            self?.endBackgroundTask()
+        }
+        Task { [weak self] in
+            for _ in 0..<50 {
+                guard let self, !self.mustSend.isEmpty || !self.uploadsInFlight.isEmpty else { break }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            self?.endBackgroundTask()
+        }
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
     /// Removes the entry and its audio, then asks the server to forget the ticket (best effort). The
     /// server is only asked once the removal is saved, so a failed removal never deletes a ticket whose
     /// entry is still on the phone. An upload still in flight cleans up after itself (see `upload`).
     func delete(_ localId: String) {
+        held.remove(localId)
         drops[localId] = nil
         missingInVault[localId] = nil
         let removed = store.entry(localId)
@@ -148,7 +200,7 @@ final class RecognitionCoordinator {
     // MARK: - Loop
 
     private func launch(_ localId: String, firstTrigger: UploadTrigger) {
-        guard loops[localId] == nil, let client = makeClient(),
+        guard loops[localId] == nil, !held.contains(localId), let client = makeClient(),
               let entry = store.entry(localId),
               entry.state == .pendingUpload || entry.state == .processing || firstTrigger == .manual
         else { return }
@@ -175,6 +227,7 @@ final class RecognitionCoordinator {
             var succeeded: Bool
             if entry.isEligibleForUpload(trigger: trigger) {
                 let outcome = await upload(entry, client: client)
+                mustSend.remove(localId)
                 if stopWhenIdle[localId] == token { stopWhenIdle[localId] = nil; return }
                 switch outcome {
                 case .skipped:
@@ -282,6 +335,13 @@ final class RecognitionCoordinator {
         } catch RecognitionError.malformedUpload {
             store.apply(.uploadFailed(.malformedResponse, message: nil), to: localId)
             return .failed
+        } catch RecognitionError.accountNotAllowed {
+            // The server does not take this account's captures (website#232): the entry ends, its recording
+            // is deleted, and the row says why instead of waiting or failing.
+            drops[localId] = nil
+            isOffline = false
+            store.apply(.uploadFailed(.accountNotAllowed, message: nil), to: localId)
+            return .failed
         } catch let error as RecognitionError {
             // A drop token the server refuses is not the person's mistake: the token was already used
             // (409) or no longer valid (401 on a server with no shared key). Mint a new one and try again.
@@ -370,6 +430,7 @@ final class RecognitionCoordinator {
     private func finish(_ localId: String, token: UUID) {
         guard loops[localId]?.token == token else { return }
         loops[localId] = nil
+        mustSend.remove(localId)
     }
 
     // MARK: - Network path

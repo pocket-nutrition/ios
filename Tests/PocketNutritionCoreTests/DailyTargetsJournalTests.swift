@@ -105,12 +105,61 @@ struct DailyTargetsJournalTests {
         #expect(avg.averagePercent == 75 && avg.daysWithTarget == 2)
     }
 
+    @Test("a logged day that does not know a nutrient stays out of its week percent")
+    func weekSkipsUnknownDay() {
+        let t = [DayTarget(NutrientTarget(nutrientKey: "proteinG", unit: .g, min: 62, max: nil, upperLimit: nil, sources: []), overridden: false)]
+        let days = [
+            WeekDayInput(day: "2026-11-01", targets: t, meals: [MealNutrients(["proteinG": 31])]),
+            WeekDayInput(day: "2026-11-02", targets: t, meals: [MealNutrients(["energyKcal": 500])]),
+        ]
+        let avg = weekAverages(days, keys: ["proteinG"])[0]
+        #expect(avg.daysWithData == 1)
+        #expect(avg.averagePercent == 50)
+    }
+
+    @Test("a nutrient no meal of the day knows is unknown; an empty day and a partly known one are not")
+    func unknownNutrient() {
+        let target = ProgressTarget(nutrientKey: "proteinG", unit: .g, min: 62, max: nil, upperLimit: nil)
+        func protein(_ meals: [MealNutrients]) -> NutrientProgress {
+            dayProgress([target], meals: meals, keys: ["proteinG"])[0]
+        }
+        let unknown = protein([MealNutrients(["energyKcal": 500]), MealNutrients(["energyKcal": 300])])
+        #expect(unknown.isUnknown)
+        #expect(unknown.total == nil)
+        #expect(!protein([]).isUnknown)
+        #expect(!protein([MealNutrients(["proteinG": 31]), MealNutrients(["energyKcal": 300])]).isUnknown)
+    }
+
     @Test("presets list keys in the spec's order; everything is every journal key")
     func presets() {
         #expect(WatchListPreset.standard.keys == ["energyKcal", "proteinG", "carbohydratesG", "fatG", "fiberG", "sugarsG"])
         #expect(WatchListPreset.everything.keys == NutrientTotals.keys)
         #expect(WatchListPreset.allCases.filter(\.isMedical) == [.kidney, .hypertension, .diabetes])
         #expect(saltGrams(sodiumMg: 2000) == 5)
+    }
+
+    @Test("the sodium target is edited as salt in g and stored as sodium in mg, the same rule as Android")
+    func saltEditing() {
+        #expect(saltGrams(sodiumMg: 2400) == 6)
+        #expect(sodiumMg(saltGrams: 5) == 2000)
+        #expect(sodiumMg(saltGrams: 6) == 2400)
+        #expect(sodiumMg(saltGrams: 0.1) == 40)
+        // EFSA's 2 g sodium limit reads 5 g of salt; 2300 mg is 5.75 g and rounds half-up to 5.8.
+        #expect(saltGramsForEditing(sodiumMg: 2000) == 5)
+        #expect(saltGramsForEditing(sodiumMg: 2300) == 5.8)
+        #expect(sodiumMg(saltGrams: saltGramsForEditing(sodiumMg: 2000)) == 2000)
+    }
+
+    @Test("a medical preset leads with the nutrient it is about, which its own list watches")
+    func presetLeadKeys() {
+        #expect(WatchListPreset.hypertension.leadKey == "sodiumMg")
+        #expect(WatchListPreset.kidney.leadKey == "proteinG")
+        #expect(WatchListPreset.diabetes.leadKey == "carbohydratesG")
+        #expect(WatchListPreset.standard.leadKey == nil)
+        for preset in WatchListPreset.allCases {
+            #expect(preset.isMedical == (preset.leadKey != nil))
+            if let lead = preset.leadKey { #expect(preset.keys.contains(lead)) }
+        }
     }
 
     @Test("each target reports the EFSA value kind and age band it came from")

@@ -5,9 +5,13 @@
 /// `emoji` is optional and genuinely absent rather than empty for an unrecognised unit — the corpus
 /// emits no `emoji` key at all in that case, and the distinction matters: a port that substitutes ""
 /// or a placeholder glyph renders a gap where the design expects nothing.
+///
+/// `pack` is a product's whole pack, in the display unit (website#215): it sets the portion, like a
+/// multiplier at `grams / basePortionG`.
 public enum Shortcut: Equatable, Sendable {
     case multiplier(label: String, factor: Double)
     case increment(label: String, emoji: String?, grams: Int)
+    case pack(label: String, grams: Int)
 }
 
 /// The row of at most four quick buttons under the value field.
@@ -20,18 +24,27 @@ public enum Shortcut: Equatable, Sendable {
 ///   whatever order Knowledge returned them. They are deliberately not sorted by weight.
 ///
 /// Two filters decide "usable". The item unit is excluded, because a countable thing is already
-/// covered by the multipliers and offering "1 carotte" beside "1 Part" is the same button twice. And
-/// a unit whose weight rounds below 1 is dropped, because a 0,2 g pinch is a button that adds
-/// nothing. Either filter can empty the list, and when it does the multipliers come back — which is
-/// how the stated invariant holds: **the result always has between 2 and 4 entries.**
+/// covered by the multipliers and offering "1 carotte" beside "1 Part" is the same button twice. A
+/// product's `package` and `serving` units are excluded too: the API's `servingG`, `basePortionG` here,
+/// already is the serving resolved from them (website#215). And a unit whose weight rounds below 1 is
+/// dropped, because a 0,2 g pinch is a button that adds nothing. Either filter can empty the list, and
+/// when it does the multipliers come back — which is how the stated invariant holds: **the result
+/// always has between 2 and 4 entries.**
+///
+/// The pack comes back as a last chip, "Le paquet", when its amount differs from `basePortionG` after
+/// rounding; it takes one of the four places. Without `basePortionG` the pack always gets its chip.
 ///
 /// Pinned by the `shortcut-profile`/`shortcut-profile-en` suites of the shared behavioural corpus.
-public func shortcutProfile(servingUnits: [ServingUnit], displayUnit: String, lang: String) -> [Shortcut] {
+public func shortcutProfile(
+    servingUnits: [ServingUnit], displayUnit: String, basePortionG: Double? = nil, lang: String
+) -> [Shortcut] {
+    let tail = packShortcut(servingUnits: servingUnits, displayUnit: displayUnit, basePortionG: basePortionG, lang: lang)
+        .map { [$0] } ?? []
     let increments = servingUnits
-        .filter { !$0.isItem }
+        .filter { !portionUnits.contains($0.unit) }
         .map { (unit: $0, grams: roundHalfUp(measure($0, displayUnit: displayUnit))) }
         .filter { $0.grams >= 1 }
-        .prefix(maximumIncrements)
+        .prefix(maximumIncrements - tail.count)
         .map {
             Shortcut.increment(
                 label: pickLocalized($0.unit.labels, preferring: lang) ?? $0.unit.unit,
@@ -40,9 +53,24 @@ public func shortcutProfile(servingUnits: [ServingUnit], displayUnit: String, la
             )
         }
 
-    guard !increments.isEmpty else { return baseMultipliers(for: lang) }
+    guard !increments.isEmpty else { return baseMultipliers(for: lang) + tail }
     let onePartLabel = lang == "en" ? "1 Serving" : "1 Part"
-    return [Shortcut.multiplier(label: onePartLabel, factor: 1)] + increments
+    return [Shortcut.multiplier(label: onePartLabel, factor: 1)] + increments + tail
+}
+
+/// Units that are the base portion itself rather than an amount to add to it: the countable item, the
+/// product's pack and the manufacturer's serving.
+private let portionUnits: Set<String> = ["item", "package", "serving"]
+
+/// The "Le paquet" chip: none without a pack, with an empty one, or when the pack is 1 Part already.
+private func packShortcut(
+    servingUnits: [ServingUnit], displayUnit: String, basePortionG: Double?, lang: String
+) -> Shortcut? {
+    guard let pack = servingUnits.first(where: { $0.unit == "package" }) else { return nil }
+    let grams = roundHalfUp(measure(pack, displayUnit: displayUnit))
+    guard grams >= 1 else { return nil }
+    if let basePortionG, grams == roundHalfUp(basePortionG) { return nil }
+    return .pack(label: lang == "en" ? "Whole pack" : "Le paquet", grams: grams)
 }
 
 /// Which of the two weights a unit contributes.

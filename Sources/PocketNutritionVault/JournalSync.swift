@@ -25,13 +25,23 @@ public protocol VaultSyncPayload: Equatable, Sendable {
     var recordId: String { get }
     var recordType: String { get }
     var updatedAt: Double { get }
+    /// Kept on the phone for now: not uploaded until it is ready (a meal whose figures are still to be
+    /// computed). Its changes stay marked, and go up once it is no longer held.
+    var isHeld: Bool { get }
     func encodedRecord() throws -> Data
     /// Nil when the plaintext cannot be trusted: malformed, from a newer format, or naming another record.
     static func decodeRecord(_ plaintext: Data, type: String, expectedId: String) -> Self?
 }
 
+extension VaultSyncPayload {
+    public var isHeld: Bool { false }
+}
+
 extension MealRecordPayload: VaultSyncPayload {
     public static var recordTypes: Set<String> { ["meal"] }
+    /// A `pending` meal waits for its figures on this phone (website#201 part C): another device would show it
+    /// without them, or compute it a second time.
+    public var isHeld: Bool { isPending }
     public var recordId: String { id }
     public var recordType: String { "meal" }
     public func encodedRecord() throws -> Data { try encodeMealRecord(self) }
@@ -191,7 +201,7 @@ public struct VaultRecordSync<Payload: VaultSyncPayload>: Sendable {
         var retry = false
 
         for id in run.local.keys.sorted() {
-            guard let meal = run.local[id], !run.unreadable.contains(id) else { continue }
+            guard let meal = run.local[id], !run.unreadable.contains(id), !meal.isHeld else { continue }
             guard run.dirty.contains(id) || run.revisions[id] == nil else { continue }
             let revision = (run.revisions[id] ?? 0) + 1
             do {

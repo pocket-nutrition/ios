@@ -1,0 +1,28 @@
+Nobody enjoys logging meals. So we made it fast.
+
+Pocket Nutrition is a food journal that gives you calories and macros for what you really ate, from store-bought products to home-cooked dishes.
+
+FAST TO FILL IN
+• Search: type a food and pick it, with its usual portion already set.
+• Barcode: scan a packaged product.
+• Photo: take a picture of your plate and the dish is recognised.
+• Voice: say what you ate.
+• Recent foods for each meal, "Same as yesterday", and your own dishes with a portion stepper.
+• Portions in kitchen terms: half, one portion, double, or grams when you weigh.
+
+COOKING IS COUNTED
+100 g of raw rice is not 100 g of cooked rice. Pocket Nutrition knows how cooking changes the weight and the nutrients of a food: say how it was cooked, whether you weighed it raw or cooked, and the numbers follow.
+
+UP TO 24 NUTRIENTS, FROM PUBLIC SOURCES
+Every meal shows its energy, protein, carbohydrates and fat. Turn on Daily targets (preview) in Settings to follow 24 nutrients over the day: also sugars, saturated fat, fiber, salt and 13 vitamins and minerals. Values come from public scientific databases: Ciqual (ANSES), McCance & Widdowson's CoFID, USDA FoodData Central, and Open Food Facts for packaged products. Found a wrong value? Use "Report an inaccuracy" on the food.
+
+YOUR JOURNAL STAYS ON YOUR PHONE
+• No account needed to search foods and log meals.
+• No ads, no trackers, no analytics.
+• Searches carry no identifier: no device ID, no account, no cookie.
+• Optional encrypted vault: keep a copy of your journal that we cannot read, and read it from a browser. It is required for voice and photo capture. It asks for a username and a passphrase, never an email.
+
+FREE AND OPEN SOURCE
+The app is free software under the Mozilla Public License 2.0, and so are the servers it talks to, under the GNU Affero General Public License v3 or later. You can read the source code, and you can run your own servers.
+
+Pocket Nutrition gives estimates for general information. It is not a medical device and does not replace advice from a doctor or a dietitian.

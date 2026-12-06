@@ -136,6 +136,14 @@ enum NutrientDisplay {
         isSalt(key) ? s.saltName : s.nutrientName(key)
     }
 
+    /// The short name of the day card's lines and of Nutriments affichés: salt for sodium, "AG saturés".
+    static func shortName(_ key: String, _ s: any AppStrings) -> String {
+        key == "saturatedFatG" ? s.saturatedFatShortName : ringName(key, s)
+    }
+
+    /// The unit a line reads in: grams for salt, else the key's own.
+    static func lineUnit(_ key: String) -> String { isSalt(key) ? "g" : TargetUnit(key: key).rawValue }
+
     /// A value in the key's own unit, "62 g", "11.7 mg".
     static func format(_ value: Double, unit: TargetUnit, lang: String) -> String {
         "\(formatNumber(roundTargetValue(value, unit: unit), lang: lang)) \(unit.rawValue)"
@@ -161,13 +169,18 @@ enum NutrientDisplay {
 
     static func isLimit(_ target: DayTarget?) -> Bool { target?.min == nil && target?.max != nil }
 
-    /// "2,200 kcal", "45–60 g", "≤ 50 g".
-    static func targetText(_ target: DayTarget, lang: String) -> String {
-        let f = { (v: Double) in format(v, unit: target.unit, lang: lang) }
+    /// "2,200 kcal", "45–60 g", "≤ 50 g". Sodium reads as salt in grams ("≤ 5 g") unless `asSalt` is false,
+    /// as on Android: the row next to it says "Salt".
+    static func targetText(_ target: DayTarget, lang: String, asSalt: Bool = true) -> String {
+        let salt = asSalt && isSalt(target.nutrientKey)
+        let number = { (v: Double) in
+            formatNumber(salt ? Double(roundHalfUp(saltGrams(sodiumMg: v) * 10)) / 10 : roundTargetValue(v, unit: target.unit), lang: lang)
+        }
+        let f = { (v: Double) in "\(number(v)) \(salt ? "g" : target.unit.rawValue)" }
         switch (target.min, target.max) {
         case (let lo?, let hi?) where lo == hi: return f(lo)
         case (let lo?, let hi?):
-            return "\(formatNumber(roundTargetValue(lo, unit: target.unit), lang: lang))–\(f(hi))"
+            return "\(number(lo))–\(f(hi))"
         case (let lo?, nil): return "≥ \(f(lo))"
         case (nil, let hi?): return "≤ \(f(hi))"
         case (nil, nil): return "—"

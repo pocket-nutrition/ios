@@ -40,6 +40,11 @@ public func recognitionCapturesURL(base: URL) -> URL? {
     recognitionURL(base: base, segments: ["captures"], query: [])
 }
 
+/// `{base}/access?vault_url=…`: whether the drop token's account may send captures (website#232).
+public func recognitionAccessURL(base: URL, vaultURL: String) -> URL? {
+    recognitionURL(base: base, segments: ["access"], query: [URLQueryItem(name: "vault_url", value: vaultURL)])
+}
+
 /// `{base}/captures/{id}`, with `wait` and `known_status` for a long poll.
 public func recognitionCaptureURL(
     base: URL, id: String, wait: Int? = nil, knownStatus: String? = nil

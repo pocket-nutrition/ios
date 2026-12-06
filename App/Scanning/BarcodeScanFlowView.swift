@@ -82,12 +82,17 @@ struct BarcodeScanFlowView: View {
                 ZStack {
                     scannerLayer
                     if stage == .lookingUp {
-                        ProgressView(Strings.active.scanLookingUp)
-                            .tint(.white)
-                            .foregroundStyle(.white)
-                            .padding(20)
-                            .background(PnColor.surfaceInverse.opacity(0.9))
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        // On a light card like this flow's others: the loader's tile is the dark green
+                        // this wait used to sit on, and would vanish into it. The loader says the words
+                        // below it to VoiceOver, so they are read once.
+                        VStack(spacing: 12) {
+                            LogoLoader(size: 48, label: Strings.active.scanLookingUp)
+                            Text(Strings.active.scanLookingUp)
+                                .foregroundStyle(PnColor.inkDefault)
+                                .accessibilityHidden(true)
+                        }
+                        .padding(20)
+                        .pnCard()
                     }
                 }
 
@@ -194,7 +199,7 @@ struct BarcodeScanFlowView: View {
                     stage = .notFound
                 }
             } catch {
-                stage = .failed((error as? ApiError)?.errorDescription ?? "\(error)")
+                stage = .failed(Strings.active.failureText(error))
             }
         }
     }

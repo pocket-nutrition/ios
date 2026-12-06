@@ -78,6 +78,49 @@ struct VaultSecurityTests {
         #expect(!isVaultSessionExpired(timeout: .fiveMinutes, backgroundedAt: nil, now: now, isColdLaunch: false))
     }
 
+    @Test("a trip to the background expires the session once")
+    func tripUsedOnce() {
+        let now = Date(timeIntervalSince1970: 10_000)
+        var trips = VaultBackgroundTrips(backgroundedAt: nil)
+        _ = trips.didBecomeActive(at: now, timeout: .fiveMinutes)  // the launch itself
+        trips.didEnterBackground(at: now)
+        let back = trips.didBecomeActive(at: now, timeout: .immediately)
+        // Back from the Face ID prompt, or Control Centre: active again with no new trip to the background.
+        let afterPrompt = trips.didBecomeActive(at: now.addingTimeInterval(1), timeout: .immediately)
+        #expect(back)
+        #expect(!afterPrompt)
+        #expect(trips.backgroundedAt == nil)
+    }
+
+    @Test("a trip shorter than the delay leaves the session alone, and is used up too")
+    func tripWithinDelay() {
+        let now = Date(timeIntervalSince1970: 10_000)
+        var trips = VaultBackgroundTrips(backgroundedAt: nil)
+        _ = trips.didBecomeActive(at: now, timeout: .never)
+        trips.didEnterBackground(at: now.addingTimeInterval(-240))
+        let short = trips.didBecomeActive(at: now, timeout: .fiveMinutes)
+        let later = trips.didBecomeActive(at: now.addingTimeInterval(600), timeout: .fiveMinutes)
+        trips.didEnterBackground(at: now.addingTimeInterval(-240))
+        let long = trips.didBecomeActive(at: now, timeout: .oneMinute)
+        #expect(!short)
+        #expect(!later)
+        #expect(long)
+    }
+
+    @Test("a restart reads the time stored by the previous process")
+    func restart() {
+        let now = Date(timeIntervalSince1970: 10_000)
+        var timed = VaultBackgroundTrips(backgroundedAt: now)
+        let timedExpired = timed.didBecomeActive(at: now.addingTimeInterval(60), timeout: .oneMinute)
+        var onRestart = VaultBackgroundTrips(backgroundedAt: now)
+        let atLaunch = onRestart.didBecomeActive(at: now.addingTimeInterval(1), timeout: .onRestart)
+        onRestart.didEnterBackground(at: now)
+        let afterTrip = onRestart.didBecomeActive(at: now.addingTimeInterval(60), timeout: .onRestart)
+        #expect(timedExpired)
+        #expect(atLaunch)
+        #expect(!afterTrip)
+    }
+
     @Test("a lock without Face ID does nothing instead of logging out")
     func effectiveAction() {
         #expect(effectiveVaultTimeoutAction(timeout: .oneHour, action: .lock, isBiometricLockEnabled: true) == .lock)

@@ -34,6 +34,11 @@ public struct VaultInbox: Sendable {
     public static let dropTTLSeconds = 3 * 24 * 3600
     /// One retry if the first deposit's answer was lost; the token can do nothing else.
     public static let dropMaxWrites = 2
+    /// A drop minted only to ask the recognition server whether this account may send captures
+    /// (`GET /access`, website#232): never written to, so it lives the vault protocol's minimum TTL and
+    /// allows a single write.
+    public static let accessCheckDropTTLSeconds = 60
+    public static let accessCheckDropMaxWrites = 1
 
     private let session: VaultStoredSession
     private let server: any VaultServing
@@ -53,6 +58,20 @@ public struct VaultInbox: Sendable {
             VaultDropRequest(
                 recordId: recordId, type: VaultProtocol.captureRecordType, keyId: VaultProtocol.inboxKeyId,
                 ttlSeconds: Self.dropTTLSeconds, maxWrites: Self.dropMaxWrites))
+        return VaultDropGrant(
+            vaultURL: session.serverURL.absoluteString, token: token.token, recordId: recordId,
+            inboxPublicKey: session.inboxPublicKey.base64EncodedString())
+    }
+
+    /// A short-lived drop token that only proves the account to the recognition server's access check. It
+    /// reserves a fresh record id that is never written, and expires by itself within a minute.
+    public func prepareAccessCheck() async throws -> VaultDropGrant {
+        let recordId = UUID().uuidString.lowercased()
+        let token = try await server.createDrop(
+            apiKey: session.apiKey,
+            VaultDropRequest(
+                recordId: recordId, type: VaultProtocol.captureRecordType, keyId: VaultProtocol.inboxKeyId,
+                ttlSeconds: Self.accessCheckDropTTLSeconds, maxWrites: Self.accessCheckDropMaxWrites))
         return VaultDropGrant(
             vaultURL: session.serverURL.absoluteString, token: token.token, recordId: recordId,
             inboxPublicKey: session.inboxPublicKey.base64EncodedString())

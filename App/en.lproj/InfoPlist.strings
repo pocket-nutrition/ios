@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* English permission prompts. The French originals are the INFOPLIST_KEY_* build settings in
+   project.pbxproj (development language fr), mirrored in fr.lproj — keep all three in step. */
+
+"NSCameraUsageDescription" = "Pocket Nutrition uses the camera to scan a product's barcode, or to photograph a meal. A meal photo is sent to the recognition server so its foods can be recognised.";
+"NSFaceIDUsageDescription" = "Pocket Nutrition uses Face ID to unlock your vault settings, if you turn it on.";
+"NSMicrophoneUsageDescription" = "Pocket Nutrition records your voice to describe a meal. The recording is sent to the speech recognition server for analysis, and stays on the phone until the result arrives, which is stored in your encrypted vault.";

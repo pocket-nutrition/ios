@@ -4,18 +4,32 @@ import SwiftUI
 import PocketNutritionCore
 import PocketNutritionVault
 
-/// Home screen: the meals kept on this device, newest day first, with the dictations and meal photos that
-/// are not meals yet shown in their day as outlined "meal in progress" rows (see `JournalCaptureRow`).
+/// The meals kept on this device, with the dictations and meal photos that are not meals yet shown in their
+/// day as outlined "meal in progress" rows (see `JournalCaptureRow`).
+///
+/// Two tabs show it (`RootTabView`): Aujourd'hui, today's slots then "Bilan du jour" (`TodayView`, step 3 of
+/// website#191), and Journal, one day at a time (`JournalDayView`, step 4). Both share this view's sheets,
+/// captures and builder.
 ///
 /// This screen has no counterpart in the sandbox — the prototype persists nothing. It exists because
 /// a food diary that forgets is not a diary, and it is the reason the app needs its own privacy copy
 /// rather than the sandbox's "aucune donnée personnelle n'est conservée".
 struct JournalView: View {
 
+    /// Which days the tab shows.
+    enum Scope {
+        /// Aujourd'hui: today only.
+        case today
+        /// Journal: one day at a time, picked from a week strip.
+        case all
+
+        var tab: AppTab { self == .today ? .today : .journal }
+    }
+
+    let scope: Scope
+
     @Environment(JournalStore.self) private var store
     @State private var composerTarget: ComposerTarget?
-    @State private var isShowingAbout = false
-    @State private var isShowingSettings = false
     @Environment(RecognitionEntryStore.self) private var recognitionStore
     @Environment(RecognitionCoordinator.self) private var recognition
     /// A ready capture whose result needs a look before it can become a meal (nothing usable, or a lookup
@@ -24,8 +38,8 @@ struct JournalView: View {
     /// Set while a ready capture's ingredients are being looked up, so a second tap does nothing.
     @State private var openingCaptureId: String?
     @Environment(MealShortcutsStore.self) private var shortcuts
-    /// The meal being saved as a dish, from its long-press menu.
-    @State private var dishSource: SavedMeal?
+    /// A slot's foods being saved as a dish, from the Journal's slot menu.
+    @State private var dishItems: DishItems?
     @State private var isShowingVault = false
     /// Cached: the Keychain is read when the screen appears and when the vault sheet closes, never in `body`.
     @State private var isVaultLinked = VaultInbox.live() != nil
@@ -35,67 +49,60 @@ struct JournalView: View {
     @AppStorage(TargetsFeature.defaultsKey) private var isTargetsEnabled = TargetsFeature.defaultEnabled
     @State private var detailDay: TargetsDay?
     @State private var isShowingQuestionnaire = false
-    @State private var isLoggingWeight = false
+    /// The Journal's day. Today when the tab first shows.
+    @State private var selectedDay = Date()
+    @State private var isPickingDate = false
+    /// Adds, edits, moves, deletes and copies of single foods, with their undo snackbar (website#201).
+    @Environment(SlotFoodEditor.self) private var editor
+    /// The food whose sheet is open.
+    @State private var openFood: FoodRef?
 
     var body: some View {
         NavigationStack {
             Group {
-                if store.meals.isEmpty && recognitionStore.entries.isEmpty {
+                if scope == .today {
+                    today
+                } else if store.meals.isEmpty && recognitionStore.entries.isEmpty {
                     emptyState
                 } else {
-                    mealList
+                    journalDay
                 }
             }
             .background(PnColor.surfacePaper)
-            .navigationTitle(Strings.active.journalTitle)
+            // Both tabs' titles are the bar's serif large title (decision 9; see PocketNutritionApp).
+            .navigationTitle(scope == .today ? Strings.active.todayTitle : Strings.active.tabJournal)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                // About and Settings left this bar for the Réglages tab.
+                if scope == .all {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            isPickingDate = true
+                        } label: {
+                            Label(Strings.active.journalDayCalendarA11y, systemImage: "calendar")
+                        }
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        composerTarget = .new
-                    } label: {
+                    Button(action: addMeal) {
                         Label(Strings.active.journalAdd, systemImage: "plus")
                     }
                 }
-                // A real menu, not a single-purpose button: About (licence/attribution/privacy) and
-                // Settings (language, server override) are two distinct destinations, not one screen
-                // wearing two hats — see AboutView's and SettingsView's own doc comments for why they
-                // were split.
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Button {
-                            isShowingAbout = true
-                        } label: {
-                            Label(Strings.active.aboutTitle, systemImage: "info.circle")
-                        }
-                        Button {
-                            isShowingSettings = true
-                        } label: {
-                            Label(Strings.active.settingsTitle, systemImage: "gearshape")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("Menu")
-                }
             }
+            .sheet(isPresented: $isPickingDate) { datePicker }
             .fullScreenCover(item: $composerTarget) { target in
                 switch target {
-                case .new:
-                    MealBuilderView()
-                case .edit(let meal):
-                    MealBuilderView(editingMeal: meal)
                 case .capture(let entry, let rows):
-                    MealBuilderView(initialItems: rows, sourceCapture: entry)
-                case .slot(let slot):
-                    MealBuilderView(slot: slot)
+                    MealBuilderView(capture: entry, rows: rows)
+                case .slot(let slot, let day):
+                    MealBuilderView(slot: slot, day: day ?? Date())
                 }
             }
-            .sheet(isPresented: $isShowingAbout) {
-                AboutView()
-            }
-            .sheet(item: $dishSource) { meal in
-                SaveDishSheet(items: meal.items) { name, servings in
-                    shortcuts.saveDish(name: name, servings: servings, items: meal.items)
+            .sheet(item: $dishItems) { source in
+                SaveDishSheet(items: source.items) { name, servings in
+                    shortcuts.saveDish(
+                        name: name, servings: servings, items: source.items.compactMap(DishItem.init(item:)),
+                        kcalTotal: source.items.loggedKcalTotal)
                 }
             }
             .sheet(item: $reviewCapture) { entry in
@@ -119,9 +126,8 @@ struct JournalView: View {
             .onAppear {
                 recognition.start()
                 recognition.refreshProcessingOnce()
-            }
-            .sheet(isPresented: $isShowingSettings, onDismiss: { isVaultLinked = VaultInbox.live() != nil }) {
-                SettingsView()
+                // The vault may have been linked from the Réglages tab since this tab last showed.
+                isVaultLinked = VaultInbox.live() != nil
             }
             .sheet(isPresented: $isShowingVault, onDismiss: { isVaultLinked = VaultInbox.live() != nil }) {
                 VaultView()
@@ -130,18 +136,40 @@ struct JournalView: View {
                 DayDetailView(day: day.id, reader: targetsReader)
             }
             .sheet(isPresented: $isShowingQuestionnaire) { QuestionnaireView() }
-            .sheet(isPresented: $isLoggingWeight) { WeightEntrySheet() }
+            .sheet(item: $openFood) { ref in SlotFoodSheet(itemId: ref.id) }
+            .overlay(alignment: .bottom) {
+                if let offer = editor.offer, composerTarget == nil {
+                    UndoSnackbar(offer: offer) { editor.undo() }
+                        .id(offer.id)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: editor.offer?.id)
         }
     }
 
+    private func deleteFood(_ item: MealItem) {
+        Task { await editor.delete(item.id) }
+    }
+
+    /// Centred when it fits, scrolled on a small screen or with large text.
     private var emptyState: some View {
+        ViewThatFits(in: .vertical) {
+            emptyStateContent
+                .frame(maxHeight: .infinity)
+            ScrollView { emptyStateContent }
+        }
+    }
+
+    private var emptyStateContent: some View {
         VStack(spacing: 16) {
-            Text("🥗").font(.system(size: 52))
+            Text("🥗").font(.system(size: 44))
             Text(Strings.active.journalEmpty)
                 .font(.subheadline)
                 .foregroundStyle(PnColor.inkSoft)
                 .multilineTextAlignment(.center)
-            Button(Strings.active.journalAdd) { composerTarget = .new }
+            waysToLog
+            Button(Strings.active.journalAdd, action: addMeal)
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.top, 4)
             if isTargetsEnabled && !targets.isConfigured {
@@ -158,8 +186,47 @@ struct JournalView: View {
                 .multilineTextAlignment(.center)
                 .padding(.top, 8)
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 32)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// The four ways to log a meal, for a first launch: the builder holds all four, but its icons say
+    /// nothing until tapped.
+    private var waysToLog: some View {
+        let t = Strings.active
+        let ways: [(icon: String, title: String, detail: String)] = [
+            ("magnifyingglass", t.journalWaySearch, t.journalWaySearchDetail),
+            ("mic", t.journalWayVoice, t.journalWayVoiceDetail),
+            ("camera", t.journalWayPhoto, t.journalWayPhotoDetail),
+            ("barcode.viewfinder", t.journalWayBarcode, t.journalWayBarcodeDetail),
+        ]
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(t.journalWaysTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(PnColor.brandLeafDeep)
+            ForEach(ways, id: \.icon) { way in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Image(systemName: way.icon)
+                        .foregroundStyle(PnColor.brandLeafDeep)
+                        .frame(width: 22)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(way.title)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(PnColor.inkDefault)
+                        Text(way.detail)
+                            .font(.footnote)
+                            .foregroundStyle(PnColor.inkSoft)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .pnCard()
     }
 
     /// Offered once the person has a first meal, which is when a vault starts to mean something. It can be
@@ -187,235 +254,94 @@ struct JournalView: View {
         .pnCard()
     }
 
-    private var mealList: some View {
-        List {
-            if !isVaultLinked && !isVaultCardDismissed {
-                vaultCard
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-            }
-            if recognitionStore.isBlocked || !recognitionStore.unsavedClips.isEmpty {
-                storageBanner
-                    .listRowBackground(PnColor.surfaceCream)
-            }
-            ForEach(days, id: \.day) { day in
-                let isToday = Calendar.current.isDateInToday(day.day)
-                Section {
-                    if isTargetsEnabled {
-                        targetsRow(for: day.day, isToday: isToday)
-                    }
-                    ForEach(groupBySlot(
-                        day, slotOf: \.effectiveSlot, dateOf: \.savedAt, includeEmptyMainSlots: isToday
-                    ), id: \.slot) { group in
-                        slotHeader(group.slot)
-                        if group.items.isEmpty {
-                            emptySlotRow(group.slot)
-                        }
-                        ForEach(group.items, id: \.id) { item in
-                            row(item)
-                        }
-                        .onDelete { offsets in offsets.map { group.items[$0] }.forEach(delete) }
-                    }
-                } header: {
-                    dayHeader(day)
+    /// Aujourd'hui: the key figure, the four slots, then "Bilan du jour". While the journal is empty, the
+    /// privacy line takes the card's place; the slots' "+" and the bar's "+" open the add screen, whose tiles
+    /// show the ways to log.
+    private var today: some View {
+        TodayView(
+            add: { composerTarget = .slot($0, day: nil) },
+            openFood: { openFood = FoodRef(id: $0.id) },
+            deleteFood: deleteFood,
+            saveDish: { dishItems = DishItems(items: $0) },
+            copyYesterday: { meals, slot in editor.copyYesterday(meals, to: slot) },
+            openingCaptureId: openingCaptureId,
+            openCapture: open,
+            openDayDetail: { detailDay = TargetsDay(id: $0) },
+            header: {
+                if recognitionStore.isBlocked || !recognitionStore.unsavedClips.isEmpty {
+                    storageBanner
+                        .padding(14)
+                        .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.top, 10)
+                }
+            },
+            firstLaunch: {
+                // The four ways to log live in the add screen's tiles now (step 5); the privacy line stays.
+                Text(Strings.active.journalPrivacy)
+                    .font(.caption)
+                    .foregroundStyle(PnColor.inkSoft)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
+            })
+    }
+
+    /// The "+": today's meal builder, on the slot of the current time (changeable in the builder).
+    private func addMeal() {
+        let now = Date()
+        composerTarget = .slot(scope.tab.addMealSlot(at: now) ?? mealSlot(for: now), day: nil)
+    }
+
+    /// The Journal tab: the selected day, slot by slot. The vault card sits above the slots, where the
+    /// journal always offered it.
+    private var journalDay: some View {
+        JournalDayView(
+            selectedDay: $selectedDay,
+            openingCaptureId: openingCaptureId,
+            add: { slot, day in composerTarget = .slot(slot, day: day) },
+            openFood: { openFood = FoodRef(id: $0.id) },
+            deleteFood: deleteFood,
+            openCapture: open,
+            saveDish: { dishItems = DishItems(items: $0) },
+            openDayDetail: { detailDay = TargetsDay(id: $0) },
+            header: {
+                if recognitionStore.isBlocked || !recognitionStore.unsavedClips.isEmpty {
+                    storageBanner
+                        .padding(14)
+                        .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.bottom, 10)
+                }
+                if !isVaultLinked && !isVaultCardDismissed {
+                    vaultCard.padding(.bottom, 6)
+                }
+            },
+            footer: { EmptyView() })
+    }
+
+    /// "Choisir une date": any day up to today, weeks from Monday like the strip; picking one closes the sheet
+    /// on it.
+    private var datePicker: some View {
+        NavigationStack {
+            DatePicker(
+                Strings.active.journalDayCalendarA11y,
+                selection: Binding(get: { selectedDay }, set: { selectedDay = $0; isPickingDate = false }),
+                in: ...Date(), displayedComponents: [.date]
+            )
+            .datePickerStyle(.graphical)
+            .mondayFirstWeek(locale: Locale(identifier: LanguageSettings.shared.effective == "en" ? "en_US" : "fr_FR"))
+            .padding()
+            .navigationTitle(Strings.active.journalDayCalendarA11y)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(Strings.active.slotMenuCancel) { isPickingDate = false }
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
+        .presentationDetents([.medium, .large])
     }
 
     private var targetsReader: TargetsReader {
         TargetsReader(journal: store, targets: targets, reference: reference)
-    }
-
-    /// The day's watch-list rings (spec 05 §6), tappable for the day detail. Days with no target keep their
-    /// totals only, exactly as before. Today also offers "Set my targets" (until something is set up) and
-    /// "Log weight".
-    @ViewBuilder
-    private func targetsRow(for date: Date, isToday: Bool) -> some View {
-        let day = localDay(date)
-        let outcome = targetsReader.outcome(on: day)
-        let t = Strings.active
-        if outcome != .none || isToday {
-            VStack(alignment: .leading, spacing: 10) {
-                if outcome == .needsTable {
-                    Text(t.targetsNeedConnection).font(.caption).foregroundStyle(PnColor.inkSoft)
-                } else if outcome != .none {
-                    Button {
-                        detailDay = TargetsDay(id: day)
-                    } label: {
-                        DayRingsRow(day: day, reader: targetsReader, keys: targets.watchList.keys)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("day-rings-\(day)")
-                }
-                if isToday && !targets.isConfigured {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label(t.targetsSetMine, systemImage: "target")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(PnColor.brandLeafDeep)
-                        Text(t.targetsSetMineBody).font(.footnote).foregroundStyle(PnColor.inkSoft)
-                        Button(t.targetsSetMine) { isShowingQuestionnaire = true }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .accessibilityIdentifier("set-my-targets")
-                    }
-                }
-                if isToday && targets.isConfigured {
-                    Button {
-                        isLoggingWeight = true
-                    } label: {
-                        Label(t.weightLog, systemImage: "scalemass")
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(PnColor.brandLeafDeep)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("log-weight")
-                }
-            }
-            .padding(.vertical, 6)
-            .listRowBackground(PnColor.surfaceCard)
-            .task { await reference.refreshIfStale() }
-        }
-    }
-
-    private var timeline: [JournalTimelineDay<SavedMeal>] {
-        journalTimeline(meals: store.meals, dateOf: \.savedAt, captures: recognitionStore.entries)
-    }
-
-    /// The timeline, with today always present (even before anything is logged) so its empty meals
-    /// can be offered.
-    private var days: [JournalTimelineDay<SavedMeal>] {
-        let all = timeline
-        if let first = all.first, Calendar.current.isDateInToday(first.day) { return all }
-        return [JournalTimelineDay(day: Calendar.current.startOfDay(for: Date()), items: [])] + all
-    }
-
-    private func dayHeader(_ day: JournalTimelineDay<SavedMeal>) -> some View {
-        let kcal = day.items.reduce(0.0) { sum, item in
-            if case .meal(let meal) = item { return sum + meal.totals.energyKcal }
-            return sum
-        }
-        return HStack {
-            Text(Self.dayFormatter(lang: LanguageSettings.shared.effective).string(from: day.day))
-            Spacer()
-            if kcal > 0 { Text("\(roundHalfUp(kcal)) kcal") }
-        }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(PnColor.inkSoft)
-    }
-
-    private func slotHeader(_ slot: MealSlot) -> some View {
-        Text(Strings.active.mealSlotName(slot).uppercased())
-            .font(.caption2.weight(.semibold))
-            .tracking(0.6)
-            .foregroundStyle(PnColor.inkSoft)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 10, leading: 20, bottom: 2, trailing: 16))
-            .listRowSeparator(.hidden)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    /// Today's main meal with nothing logged: one tap to compose it, and one tap to repeat yesterday's.
-    private func emptySlotRow(_ slot: MealSlot) -> some View {
-        HStack(spacing: 12) {
-            Button {
-                composerTarget = .slot(slot)
-            } label: {
-                // The whole row left of the repeat button is the tap target, not just the label.
-                Label(Strings.active.mealSlotName(slot), systemImage: "plus")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.brandLeafDeep)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            if let previous = yesterdaysMeal(in: slot) {
-                Button {
-                    repeatMeal(previous, in: slot)
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(Strings.active.journalSameAsYesterday(previous.items.map(\.label).joined(separator: " · ")))
-                            .lineLimit(1)
-                        Image(systemName: "arrow.counterclockwise")
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(PnColor.inkSoft)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Strings.active.journalRepeatYesterdayA11y(Strings.active.mealSlotName(slot)))
-            }
-        }
-        .padding(.vertical, 4)
-        .listRowBackground(Color.clear.pnPendingCard(cornerRadius: 10).padding(.horizontal, 2).padding(.vertical, 2))
-    }
-
-    /// The latest meal eaten in this slot yesterday, if any.
-    private func yesterdaysMeal(in slot: MealSlot) -> SavedMeal? {
-        guard let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date()) else { return nil }
-        return store.meals
-            .filter { Calendar.current.isDate($0.savedAt, inSameDayAs: yesterday) && $0.effectiveSlot == slot }
-            .max { $0.savedAt < $1.savedAt }
-    }
-
-    /// Logs the same meal today, in the same slot: now if this is the current part of the day, else at the
-    /// slot's usual time. Same items and quantities, so the same nutrition.
-    private func repeatMeal(_ meal: SavedMeal, in slot: MealSlot) {
-        let now = Date()
-        let date = mealSlot(for: now) == slot ? now : defaultDate(for: slot, on: now)
-        let items = meal.items.map { item -> MealItem in
-            var copy = item
-            copy.id = UUID()
-            return copy
-        }
-        store.save(items: items, totals: meal.totals, at: date, slot: slot, nutrients: meal.nutrients)
-    }
-
-    @ViewBuilder
-    private func row(_ item: JournalTimelineItem<SavedMeal>) -> some View {
-        switch item {
-        case .meal(let meal):
-            Button {
-                composerTarget = .edit(meal)
-            } label: {
-                MealRow(meal: meal)
-            }
-            .buttonStyle(.plain)
-            .listRowBackground(PnColor.surfaceCard)
-            .contextMenu {
-                Button {
-                    repeatMeal(meal, in: mealSlot(for: Date()))
-                } label: {
-                    Label(Strings.active.logAgainNow, systemImage: "arrow.counterclockwise")
-                }
-                Button {
-                    dishSource = meal
-                } label: {
-                    Label(Strings.active.saveAsDish, systemImage: "square.and.arrow.down")
-                }
-                .disabled(!meal.items.contains { !$0.isQuickAdd })
-            }
-        case .capture(let entry):
-            Button {
-                open(entry)
-            } label: {
-                JournalCaptureRow(entry: entry, isOffline: recognition.isOffline)
-                    .opacity(openingCaptureId == entry.localId ? 0.5 : 1)
-            }
-            .buttonStyle(.plain)
-            .disabled(openingCaptureId != nil)
-            .listRowBackground(
-                Color.clear.pnPendingCard(cornerRadius: 10).padding(.horizontal, 2).padding(.vertical, 2)
-            )
-        }
-    }
-
-    private func delete(_ item: JournalTimelineItem<SavedMeal>) {
-        switch item {
-        case .meal(let meal): store.delete(meal)
-        case .capture(let entry): recognition.delete(entry.localId)
-        }
     }
 
     /// What a tap on a capture does, by state. A ready one goes straight to the meal builder with its best
@@ -454,110 +380,50 @@ struct JournalView: View {
             .font(.footnote.weight(.semibold))
         }
     }
-
-    /// A date formatter *is* the right tool here, unlike for numbers. The corpus pins number rendering
-    /// because a thousands separator changes the value a user reads; a date header has no such
-    /// contract and the platform's own formatting for the active language is what a user expects.
-    ///
-    /// A function, not a `static let`, because the active language can change at runtime — a cached
-    /// formatter built once at first access would keep rendering in whichever language was active
-    /// then.
-    private static func dayFormatter(lang: String) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: lang == "en" ? "en_US" : "fr_FR")
-        formatter.setLocalizedDateFormatFromTemplate("EEEE d MMMM")
-        return formatter
-    }
 }
 
-/// What the meal builder's `fullScreenCover` is showing: a blank compose, or an existing entry to edit.
+/// What the add screen's `fullScreenCover` is showing: a slot of a day, or a capture whose foods go into its
+/// slot. A saved food is edited in its own sheet (`SlotFoodSheet`), never by reopening its whole meal.
 ///
 /// A single presented item rather than two booleans, so the cover can never end up representing both at
 /// once — a state a pair of `Bool`s would have allowed by construction.
 private enum ComposerTarget: Identifiable {
-    case new
-    case edit(SavedMeal)
-    /// A dictation or photo made into a new meal: its rows pre-fill the builder, which dates the meal at
-    /// the capture and deletes the capture once saved.
+    /// A dictation or photo made into foods: the add screen opens on the capture's slot and day, adds its rows
+    /// at once (dated at the capture), then deletes the capture.
     case capture(RecognitionEntry, [MealIngredient])
-    /// "+ Breakfast" in today's journal: a new meal already filed under that slot.
-    case slot(MealSlot)
+    /// A slot's "+" on Aujourd'hui, a slot's "+" in the Journal (on its selected day), or the navigation
+    /// bar's "+" on the slot of the current time: the add screen on that slot of that day. `day` nil is today.
+    case slot(MealSlot, day: Date?)
 
-    /// Fixed rather than freshly generated, since `.new` carries no identity of its own: a random UUID
+    /// Fixed rather than freshly generated, since a slot carries no identity of its own: a random UUID
     /// re-computed on every access would look like a *different* item to SwiftUI on each diff, which is
-    /// exactly the identity churn `Identifiable` exists to avoid.
+    /// exactly the identity churn `Identifiable` exists to avoid. `newId` is the fallback for a capture
+    /// whose id is not a UUID.
     private static let newId = UUID()
     private static let slotIds = Dictionary(uniqueKeysWithValues: MealSlot.allCases.map { ($0, UUID()) })
 
     var id: UUID {
         switch self {
-        case .new: Self.newId
-        case .edit(let meal): meal.id
         case .capture(let entry, _): UUID(uuidString: entry.localId) ?? Self.newId
-        case .slot(let slot): Self.slotIds[slot] ?? Self.newId
+        case .slot(let slot, _): Self.slotIds[slot] ?? Self.newId
         }
     }
+}
+
+/// A food of a slot as a sheet item: its sheet follows the food by its id.
+private struct FoodRef: Identifiable {
+    let id: UUID
+}
+
+/// A slot's foods as a sheet item, for "Enregistrer comme plat".
+private struct DishItems: Identifiable {
+    let id = UUID()
+    let items: [MealItem]
 }
 
 /// A journal day as a sheet item ("YYYY-MM-DD").
 private struct TargetsDay: Identifiable {
     let id: String
-}
-
-extension JournalTimelineItem<SavedMeal> {
-    /// Meals and captures share one list; their ids never collide (a capture id is prefixed).
-    var id: String {
-        switch self {
-        case .meal(let meal): meal.id.uuidString
-        case .capture(let entry): "capture-" + entry.localId
-        }
-    }
-}
-
-/// One saved meal: what was eaten, and the four macros.
-private struct MealRow: View {
-    let meal: SavedMeal
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(meal.items.map(\.label).joined(separator: " · "))
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.inkDefault)
-                .lineLimit(2)
-
-            // An item the server could not compute is named, never shown as 0 kcal: the totals below
-            // already leave it out (see `MealItem.available`).
-            ForEach(meal.items.filter { !$0.isAvailable }) { item in
-                Label("\(item.label) · \(Strings.active.resultsUnavailable)", systemImage: "exclamationmark.triangle")
-                    .font(.caption)
-                    .foregroundStyle(PnColor.onSoftBad)
-                    .lineLimit(2)
-            }
-
-            // Nothing in the meal could be computed: no totals to show, rather than a row of zeros.
-            if meal.items.isEmpty || meal.items.contains(where: \.isAvailable) {
-                HStack(spacing: 12) {
-                    // roundHalfUp rather than Int(): the corpus rule, so the phone and the web never
-                    // disagree about which side of a .5 a number lands on.
-                    Text("\(roundHalfUp(meal.totals.energyKcal)) kcal")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(PnColor.brandLeafDeep)
-                    let s = Strings.active
-                    macro(s.nutrientProteinAbbr, meal.totals.proteinG)
-                    macro(s.nutrientCarbsAbbr, meal.totals.carbohydratesG)
-                    macro(s.nutrientFatAbbr, meal.totals.fatG)
-                }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    /// contract: nutrients.proteinAbbr / carbsAbbr / fatAbbr.
-    private func macro(_ abbreviation: String, _ grams: Double) -> some View {
-        Text("\(abbreviation) \(formatNumber((grams * 10).rounded() / 10, lang: LanguageSettings.shared.effective)) g")
-            .font(.caption)
-            .foregroundStyle(PnColor.inkSoft)
-    }
 }
 
 /// The one filled button style in the app, from the design tokens rather than SwiftUI defaults.
@@ -650,5 +516,21 @@ struct PrimaryButtonStyle: ButtonStyle {
             // there either, but it is the deck's own line token and it does make the shape visible.
             .overlay(shape.stroke(PnColor.inkLine, lineWidth: isEnabled ? 0 : 1))
             .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+/// The secondary action, the deck's `.btn-ghost`: a leaf-deep label in a 1.5 pt leaf-deep outline on no fill,
+/// the same shape and height as `PrimaryButtonStyle` so the two stack as one family.
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(PnColor.brandLeafDeep)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .contentShape(shape)
+            .overlay(shape.strokeBorder(PnColor.brandLeafDeep, lineWidth: 1.5))
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

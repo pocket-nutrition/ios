@@ -6,8 +6,9 @@ import PocketNutritionCore
 /// A dictation or meal photo that is not a meal yet, shown in the journal at the time it was taken.
 ///
 /// Drawn as an outline (dashed border, no fill) beside the solid cards of saved meals: the same place in
-/// the day, visibly not finished. Its one line of status says what happens next, and the trailing label
-/// names the action a tap performs, if any.
+/// the day, visibly not finished. Its title says what is being processed and how far it got ("Dictée en
+/// cours d’analyse · 12:40"), its one line of status what happens next, and the trailing label names the
+/// action a tap performs, if any.
 struct JournalCaptureRow: View {
     let entry: RecognitionEntry
     let isOffline: Bool
@@ -20,7 +21,8 @@ struct JournalCaptureRow: View {
                 .foregroundStyle(PnColor.brandLeafDeep)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 4) {
-                Text(s.journalCaptureTitle(Self.time(entry.createdAt)))
+                Text(s.journalCaptureTitle(
+                    isPhoto: entry.isPhoto == true, stage: entry.rowStage, time: Self.time(entry.createdAt)))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(PnColor.inkDefault)
                 Text(statusText)
@@ -28,6 +30,8 @@ struct JournalCaptureRow: View {
                     .foregroundStyle(entry.state == .needsRetry || entry.state == .unrecoverable
                         ? PnColor.statusBad : PnColor.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
+                    // While processing, the loader says it to VoiceOver instead, so it is read once.
+                    .accessibilityHidden(entry.state == .processing)
             }
             Spacer(minLength: 0)
             trailing
@@ -42,7 +46,7 @@ struct JournalCaptureRow: View {
         let s = Strings.active
         switch entry.state {
         case .processing:
-            ProgressView().controlSize(.small)
+            LogoLoader(size: 48, label: statusText)
         case .ready:
             actionLabel(s.voiceOpen)
         case .pendingUpload:
@@ -87,7 +91,8 @@ struct JournalCaptureRow: View {
             default: return s.voiceFailedKept
             }
         case .unrecoverable:
-            return s.voiceUnrecoverable
+            // Refused by the server's allow-list (website#232): the row says why, not just "failed".
+            return entry.endReason == .notAllowed ? s.recognitionClosedBody : s.voiceUnrecoverable
         }
     }
 

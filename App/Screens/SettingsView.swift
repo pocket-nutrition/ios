@@ -4,11 +4,13 @@ import SwiftUI
 import PocketNutritionCore
 
 /// Language and the backend server — the two every-day-adjustable knobs, split out of `AboutView`
-/// so the journal's menu can offer About and Settings as two distinct entries instead of one screen
-/// that mixed licence/attribution obligations with things a user actually comes back to change.
+/// so that About and Settings are two distinct destinations instead of one screen that mixed
+/// licence/attribution obligations with things a user actually comes back to change.
+///
+/// The Réglages tab (`RootTabView`). About is its last row, pushed rather than presented: both used to
+/// be sheets behind the journal's "⋯" menu.
 struct SettingsView: View {
 
-    @Environment(\.dismiss) private var dismiss
     @State private var showVault = false
 
     /// `nil` selects "Automatique"/"Automatic" — see `LanguageSettings.override`.
@@ -18,7 +20,7 @@ struct SettingsView: View {
     @State private var serverURLInput: String = ApiSettings.customRawValue ?? ""
     @State private var serverURLInvalid = false
 
-    // Voice recognition server: separate from the API-server override above, which is left alone.
+    // Recognition server (photo and voice): separate from the API-server override above, which is left alone.
     @State private var recognitionURLInput: String = RecognitionSettings.rawURL ?? ""
     @State private var recognitionKeyInput = ""
     @State private var hasRecognitionKey = RecognitionSettings.hasApiKey()
@@ -32,22 +34,57 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     languageSection
+                    nutrientsShownRow
+                    vaultSection
                     targetsSection
                     serverSection
                     recognitionSection
-                    vaultSection
+                    aboutRow
                 }
                 .padding(20)
             }
             .background(PnColor.surfacePaper)
             .navigationTitle(Strings.active.settingsTitle)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(Strings.active.aboutClose) { dismiss() }
-                }
-            }
         }
+    }
+
+    /// Nutriments affichés: which nutrients the day card shows, and in which order.
+    private var nutrientsShownRow: some View {
+        navigationRow(Strings.active.nutrientsShownTitle, systemImage: "checklist") { NutrientsShownView() }
+            .accessibilityIdentifier("settings-nutrients-shown")
+    }
+
+    /// Licence, sources and privacy: one row, as the last thing on the screen.
+    private var aboutRow: some View {
+        navigationRow(Strings.active.aboutTitle, systemImage: "info.circle") { AboutView() }
+            .accessibilityIdentifier("settings-about")
+    }
+
+    private func navigationRow<Destination: View>(
+        _ title: String, systemImage: String, @ViewBuilder destination: () -> Destination
+    ) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(PnColor.brandLeafDeep)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(PnColor.inkSoft)
+                    .accessibilityHidden(true)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .pnCard()
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Sections
@@ -128,12 +165,14 @@ struct SettingsView: View {
         }
     }
 
-    /// The voice-recognition server: address plus API key (masked, stored in the Keychain). The body
-    /// says plainly where the recording goes and how long it stays on the phone.
+    /// The recognition server, for photos and voice: address plus API key (masked, stored in the Keychain).
+    /// The body says plainly where photos and recordings go and how long it stays on the phone, then the recognition notice
+    /// says what the project's own server is (website#229).
     private var recognitionSection: some View {
         let t = Strings.active
         return section(t.recognitionSettingsTitle) {
             paragraph(t.recognitionSettingsBody)
+            paragraph(t.recognitionNoticeBody)
 
             TextField(t.recognitionServerLabel, text: $recognitionURLInput)
                 .textFieldStyle(.roundedBorder)
@@ -166,11 +205,12 @@ struct SettingsView: View {
     }
 
     /// Entry point to the cloud vault: its own screen, since it is an account flow and not a single field.
+    /// It sits above the server fields: the one account feature, and the one that unlocks voice and photo.
     private var vaultSection: some View {
         let t = Strings.active
         return section(t.vaultTitle) {
             paragraph(t.vaultIntro)
-            Button(t.vaultTitle) { showVault = true }
+            Button(t.vaultOpen) { showVault = true }
                 .buttonStyle(PrimaryButtonStyle())
         }
         .sheet(isPresented: $showVault) { VaultView() }

@@ -15,28 +15,48 @@
                                         (libsodium), used for the vault's cryptography. It makes no network
                                         requests, collects nothing, and ships no manifest of its own.
 
-    NSPrivacyCollectedDataTypes  three entries, all for OPTIONAL features:
+    NSPrivacyCollectedDataTypes  what leaves the phone AND is kept longer than it takes to answer the
+                                 request (Apple's "collect"). Must match the App privacy table in
+                                 fastlane/README.md and the privacy policy. [J] marks an answer that is
+                                 the owner's judgement call; the table says what each alternative needs.
 
-      AudioData   The voice recording sent for analysis when the person uses voice capture. It is kept by
-                  the recognition service in memory only until it is processed (at most 48 hours), then
-                  discarded. Not linked to an identity, not used for tracking.
-      PhotosorVideos  The meal photo sent for analysis when the person photographs a meal (camera or
-                  library). Re-encoded on the phone first: no location or camera metadata, longest side
-                  1024 px. Same handling as the voice recording: kept in memory only until processed (at
-                  most 48 hours), then discarded. Not linked to an identity, not used for tracking.
-      UserID      The username of the cloud vault account, which voice capture requires. No email is
-                  asked for or stored. Linked (it is the account), not used for tracking.
+      Health      The vault records: the meal journal and the daily-targets profile once a vault account is
+                  linked, and the voice and photo results. Encrypted on the phone; the server only holds
+                  ciphertext it cannot read. Declared anyway, to be safe (owner, 2026-12-05, #139). Linked.
+      CoarseLocation  The country Cloudflare attaches to a request, kept in the proxy logs for 30 days. Never
+                  used as a location; declared to be safe (owner, 2026-12-05, #139). Linked.
+      UserID      The vault account's username, which voice and photo capture require. Linked (it is the
+                  account).
+      OtherUserContent  "Report an inaccuracy" (POST /feedback): the food name, the flagged fields and
+                  suggested values, the free text and the cooking context. Stored with the date and the
+                  User-Agent, publicly listed by the API under the food. Not linked: no account, device
+                  or IP is stored with it. [J] the category: Customer Support would also fit.
+      SearchHistory  [J] The search text and barcode numbers are in the request URL, which the proxy logs
+                  with the IP address for 30 days. Declared as linked because Apple counts personal data
+                  under privacy law (an IP address is) as linked. Drop the query string or the IP from
+                  those logs and this entry goes away.
+      OtherDiagnosticData  [J] The same proxy logs (time, IP address, country, URL), kept 30 days for
+                  technical diagnostics, the use Apple asks IP addresses to be declared under. Linked for
+                  the same reason.
 
-                  NOT declared: the vault records, which are the voice results AND the whole meal journal
-                  once a vault account is linked. They are encrypted on the phone and the server only ever
-                  holds ciphertext it cannot read, and the passphrase never leaves the device. Whether Apple
-                  counts that as "collected" (and as which category: the journal is food and health data)
-                  is for App Store Connect's questionnaire to settle, and is the first thing to recheck; the
-                  entries above are what the app transmits in a form the service can read.
+                  NOT declared:
+                  - PhotosorVideos and AudioData: the meal photo (re-encoded on the phone, no metadata) and
+                    the voice recording are kept in memory by the recognition service only until they are
+                    processed, and the workers delete them after each stage, so no copy outlives the
+                    request (checked in code 2026-12-05, #224, #139). The project's recognition service is
+                    not open to the public: it refuses every vault account that is not on its allow-list
+                    (the project's own accounts) or its demo list (App Review, served by an in-cluster stub
+                    that keeps nothing), before anything is queued (website#232). So no user's recording
+                    reaches the worker Mac whose speech tool logs transcripts (#230). Recheck both if the
+                    service opens to users. Unchecked in App Store Connect by the owner on 2026-12-05.
+                  - the meal analysed (POST /nutrition): the body is not logged; only a failing request's
+                    error log may name the food.
+                  - the device label ("iPhone") and access-key hash the vault keeps per linked device: part
+                    of the account, not a device identifier.
 
-      Everything else stays on the device: the food journal is a JSON file in Application Support (plus,
-      with a vault account, its encrypted copy in the vault), and the nutrition requests (GET /ingredients/search, GET /ingredients/barcode, POST /nutrition) send a
-      food name, a barcode number, a weight and a cooking method, with no identifier.
+      Everything else stays on the device: the food journal is a JSON file in Application Support, and
+      the nutrition requests (GET /ingredients/search, GET /ingredients/barcode, POST /nutrition,
+      GET /reference-intakes) carry no identifier.
 
     NSPrivacyAccessedAPITypes    two required-reason categories, each used and nothing more:
 
@@ -63,9 +83,9 @@
     <array>
         <dict>
             <key>NSPrivacyCollectedDataType</key>
-            <string>NSPrivacyCollectedDataTypeAudioData</string>
+            <string>NSPrivacyCollectedDataTypeHealth</string>
             <key>NSPrivacyCollectedDataTypeLinked</key>
-            <false/>
+            <true/>
             <key>NSPrivacyCollectedDataTypeTracking</key>
             <false/>
             <key>NSPrivacyCollectedDataTypePurposes</key>
@@ -75,9 +95,9 @@
         </dict>
         <dict>
             <key>NSPrivacyCollectedDataType</key>
-            <string>NSPrivacyCollectedDataTypePhotosorVideos</string>
+            <string>NSPrivacyCollectedDataTypeCoarseLocation</string>
             <key>NSPrivacyCollectedDataTypeLinked</key>
-            <false/>
+            <true/>
             <key>NSPrivacyCollectedDataTypeTracking</key>
             <false/>
             <key>NSPrivacyCollectedDataTypePurposes</key>
@@ -88,6 +108,42 @@
         <dict>
             <key>NSPrivacyCollectedDataType</key>
             <string>NSPrivacyCollectedDataTypeUserID</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeSearchHistory</string>
+            <key>NSPrivacyCollectedDataTypeLinked</key>
+            <true/>
+            <key>NSPrivacyCollectedDataTypeTracking</key>
+            <false/>
+            <key>NSPrivacyCollectedDataTypePurposes</key>
+            <array>
+                <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+            </array>
+        </dict>
+        <dict>
+            <key>NSPrivacyCollectedDataType</key>
+            <string>NSPrivacyCollectedDataTypeOtherDiagnosticData</string>
             <key>NSPrivacyCollectedDataTypeLinked</key>
             <true/>
             <key>NSPrivacyCollectedDataTypeTracking</key>

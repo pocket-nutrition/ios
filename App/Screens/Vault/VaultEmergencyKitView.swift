@@ -90,7 +90,7 @@ struct VaultEmergencyKitView: View {
                     Label(copied ? t.vaultRecoveryCopied : t.vaultRecoveryCopy, systemImage: copied ? "checkmark" : "doc.on.doc")
                 }
                 Button { showShare = true } label: {
-                    Label(shared ? t.vaultKitShared : t.vaultKitShareOrSave, systemImage: shared ? "checkmark" : "square.and.arrow.up")
+                    Label(shared ? t.vaultKitShared : t.vaultKitShare, systemImage: shared ? "checkmark" : "square.and.arrow.up")
                 }
             }
             .font(.subheadline.weight(.medium))

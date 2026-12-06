@@ -24,6 +24,7 @@ struct SaveDishSheet: View {
             Form {
                 TextField(t.dishNameField, text: $name)
                     .textInputAutocapitalization(.sentences)
+                    .accessibilityIdentifier("dish-name-field")
                 Stepper(t.dishServings(servings), value: $servings, in: 1...12)
                 Section {
                     Text(items.filter { !$0.isQuickAdd }.map(\.label).joined(separator: " · "))
@@ -34,6 +35,15 @@ struct SaveDishSheet: View {
             .navigationTitle(t.saveAsDish)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // On two lines if need be: on one, "Enregistrer comme plat" was cut to "Enregistrer…" between
+                // the two buttons of a 375 pt wide phone.
+                ToolbarItem(placement: .principal) {
+                    Text(t.saveAsDish)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .cancellationAction) { Button(t.searchCancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(t.dishSave) {
@@ -45,49 +55,6 @@ struct SaveDishSheet: View {
             }
         }
         .presentationDetents([.medium])
-    }
-}
-
-/// One line of the empty-search suggestions: a dish or a past food, with a one-tap add.
-struct ShortcutRow: View {
-    let title: String
-    let detail: String
-    let isPinned: Bool
-    let onAdd: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            if isPinned {
-                Image(systemName: "star.fill").font(.caption).foregroundStyle(PnColor.brandLeaf)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline).foregroundStyle(PnColor.inkDefault).lineLimit(1)
-                Text(detail).font(.caption).foregroundStyle(PnColor.inkSoft).lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            Button(action: onAdd) {
-                Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(PnColor.brandLeafDeep)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(Strings.active.shortcutAddA11y(title))
-        }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onAdd)
-    }
-}
-
-/// A quick-add row in the meal: an energy figure typed by the person, with no ingredient behind it.
-struct QuickAddMealRow: View {
-    let kcal: Double
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "bolt.fill").font(.caption).foregroundStyle(PnColor.inkSoft)
-            Text("\(roundHalfUp(kcal)) kcal").font(.subheadline.weight(.medium)).foregroundStyle(PnColor.inkDefault)
-            Spacer()
-            Text(Strings.active.quickAddNote).font(.caption).foregroundStyle(PnColor.inkSoft)
-        }
-        .padding(.vertical, 6)
     }
 }
 
@@ -138,7 +105,7 @@ struct DishGroupHeader: View {
                     .foregroundStyle(PnColor.inkSoft)
             }
             if !isExpanded {
-                Text(summary).font(.caption).foregroundStyle(PnColor.inkSoft).lineLimit(2)
+                Text(figures: summary).font(.caption).foregroundStyle(PnColor.inkSoft).lineLimit(2)
             }
         }
         .padding(.vertical, 4)

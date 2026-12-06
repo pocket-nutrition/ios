@@ -14,33 +14,190 @@ struct EnStrings: AppStrings {
     let journalAdd = "Add a meal"
     let journalDelete = "Delete"
     let journalPrivacy = "Your meals are stored on this device. With a vault account, an encrypted copy is kept there too."
+    let journalWaysTitle = "Four ways to add a meal"
+    let journalWaySearch = "Search"
+    let journalWaySearchDetail = "Type a food, or several at once."
+    let journalWayVoice = "Dictate"
+    let journalWayVoiceDetail = "Say what you ate; this goes through your vault."
+    let journalWayPhoto = "Photograph"
+    let journalWayPhotoDetail = "Take a photo of your plate; this also goes through your vault."
+    let journalWayBarcode = "Scan a barcode"
+    let journalWayBarcodeDetail = "Point the camera at a packaged product’s code."
+
+    let tabToday = "Today"
+    let tabJournal = "Journal"
+    let tabDishes = "My dishes"
+    let tabSettings = "Settings"
+    let todayTitle = "Today"
+    let dishesEmptyTitle = "No dishes yet"
+
+    let dishesTitle = "My dishes"
+    let dishesFilterPlaceholder = "Search my dishes"
+    func dishesIngredients(_ count: Int) -> String { "\(count) ingredient\(count == 1 ? "" : "s")" }
+    let dishesPerPortion = "per portion"
+    let dishesKcalPerPortion = "kcal per portion"
+    let dishesNew = "New dish"
+    let dishesEmptyAction = "Create a dish"
+    let dishesRenameA11y = "Rename the dish"
+    let dishesServingsLabel = "Makes"
+    func dishesServings(_ count: Int) -> String { "\(count) portion\(count == 1 ? "" : "s")" }
+    let dishesIngredientsHeader = "Ingredients"
+    let dishesAddIngredient = "Add an ingredient"
+    let dishesChooseOtherMeal = "Choose another meal"
+    let dishesDuplicate = "Duplicate"
+    func dishesDuplicateName(_ name: String) -> String { "\(name) (copy)" }
+    let dishesDelete = "Delete"
+    func dishesDeleteConfirm(_ name: String) -> String { "Delete “\(name)”?" }
+    let dishesDeleteBody = "The dish is removed from this phone. Meals already logged do not change."
+    let addSaveDish = "Save the dish"
+    let dishesToCheck = "Check this"
+
+    let dishesMenuA11y = "My dishes options"
+    let dishMenuA11y = "Dish options"
+    let dishFileExport = "Export my dishes"
+    let dishFileImport = "Import dishes"
+    let dishFileNameTemplate = "My dishes {date}.pndishes"
+    func dishFileSummaryDishes(_ count: Int) -> String { count == 1 ? "1 dish" : "\(count) dishes" }
+    func dishFileSummaryFavourites(_ count: Int) -> String { count == 1 ? "1 favorite" : "\(count) favorites" }
+    let dishFileAlreadyHere = "Already in your dishes"
+    let dishFileRecalculated = "Calories will be recalculated on import."
+    func dishFileImportAction(_ count: Int) -> String { count == 1 ? "Import 1 dish" : "Import \(count) dishes" }
+    let dishFileCancel = "Cancel"
+    func dishFileImported(_ count: Int) -> String { count == 1 ? "1 dish imported" : "\(count) dishes imported" }
+    let dishFileErrorNewer = "This file comes from a newer version of the app. Update the app to import it."
+    let dishFileErrorInvalid = "This file is not a readable dishes file."
+    let dishFileErrorEmpty = "This file contains no dishes."
+    let dishFileLabelFallback = "Food not found in the catalog, matched by its name: check it."
+
+    func mealSlotAddTo(_ slot: MealSlot) -> String {
+        switch slot {
+        case .breakfast: "Add to breakfast"
+        case .lunch: "Add to lunch"
+        case .snack: "Add as a snack"
+        case .dinner: "Add to dinner"
+        }
+    }
+    func mealSlotOptions(_ slot: MealSlot) -> String { "\(mealSlotName(slot)) options" }
+    func mealSlotDelete(_ slot: MealSlot) -> String { "Delete \(mealSlotName(slot).lowercased())" }
+    func mealSlotDeleteConfirm(_ slot: MealSlot) -> String { "Delete \(mealSlotName(slot).lowercased())?" }
+    let slotMenuDeleteBody = "Every food logged at this meal will be removed from the journal."
+    let slotMenuDeleteAction = "Delete"
+    let slotMenuCancel = "Cancel"
+    let journalDayCalendarA11y = "Pick a date"
+    func journalDayLoggedA11y(_ date: String) -> String { "\(date), meals logged" }
+    func journalDayMacroSummary(protein: String, carbs: String, fat: String) -> String {
+        "P\u{00A0}\(protein)\u{00A0}g · C\u{00A0}\(carbs)\u{00A0}g · F\u{00A0}\(fat)\u{00A0}g"
+    }
+    func journalSlotPickerA11y(_ slot: MealSlot) -> String { "Meal: \(mealSlotName(slot))" }
+    let journalSlotPickerHint = "Change meal"
+    let todayNotLoggedYet = "Nothing logged yet"
+    let slotFoodEditA11y = "Edit"
+    let slotFoodDelete = "Delete food"
+    func slotFoodDeleted(_ food: String) -> String { "“\(food)” deleted" }
+    let slotFoodUndo = "Undo"
+    let slotFoodComputing = "calculating…"
+    let slotFoodSaved = "saved"
+    let slotFoodSameAsYesterday = "I ate the same as yesterday"
+    let slotFoodSameAsYesterdayLunch = "Same as yesterday lunch"
+    let slotFoodSameAsLastNight = "Same as last night"
+    func slotFoodsAdded(_ count: Int) -> String { count == 1 ? "1 food added" : "\(count) foods added" }
+    func slotFoodAdded(_ food: String) -> String { "“\(food)” added" }
+    let slotFoodToCompute = "to calculate"
+    func slotFoodRetry(_ reason: PendingReason, seconds: Int) -> String {
+        switch reason {
+        case .offline: "Offline · retrying in \(seconds) s"
+        case .unreachable: "Server unreachable · retrying in \(seconds) s"
+        }
+    }
+    func slotFoodRetryA11y(_ reason: PendingReason) -> String {
+        switch reason {
+        case .offline: "Offline, retrying in less than 30 seconds"
+        case .unreachable: "Server unreachable, retrying in less than 30 seconds"
+        }
+    }
+    func slotTrayComputing(_ count: Int) -> String { "+ \(count) calculating…" }
+    func slotTrayToCompute(_ count: Int) -> String { "+ \(count) to calculate" }
+
+    func todayHeaderRemaining(kcal: String, consumed: String, target: String) -> String {
+        "\(kcal)\u{00A0}kcal left · \(consumed) / \(target)"
+    }
+    func todayHeaderBeyond(kcal: String, consumed: String, target: String) -> String {
+        "\(kcal)\u{00A0}kcal over · \(consumed) / \(target)"
+    }
+    func todayHeaderConsumed(kcal: String) -> String { "\(kcal)\u{00A0}kcal today" }
+    let todayMealsHeader = "Today’s meals"
+    let todaySummaryHeader = "Day summary"
+    let dayCardRingRemaining = "left"
+    let dayCardRingBeyond = "over"
+    func dayCardRingA11yRemaining(kcal: String, target: String) -> String { "\(kcal) kcal left of \(target)" }
+    func dayCardRingA11yBeyond(kcal: String, target: String) -> String { "\(kcal) kcal over the \(target) target" }
+    let dayCardConsumed = "Eaten"
+    let dayCardConsumedToday = "Eaten today"
+    let dayCardOpenDetailA11y = "Open the day detail"
+    let nutrientsShownTitle = "Nutrients shown"
+    let nutrientsShownSubtitle = "Calories always stay at the top of the card."
+    let nutrientsShownReset = "Default"
+    func nutrientsShownChosen(_ count: Int) -> String { "On Today · \(count) chosen" }
+    let nutrientsShownCapBand = "Beyond six: in the Day detail"
+    let nutrientsShownOthers = "Other nutrients"
+    let nutrientsShownMoveUp = "Move up"
+    let nutrientsShownMoveDown = "Move down"
+    func journalFoodDetail(quantity: Int, unit: String, method: String) -> String {
+        "\(quantity) \(unit)" + (method.isEmpty || method == "raw" ? "" : " · \(cookingMethod(method).lowercased())")
+    }
 
     let aboutTitle = "About"
     func aboutVersion(_ version: String) -> String { "Version \(version)" }
     let aboutPrivacyTitle = "Privacy"
     let aboutPrivacySummary =
         "Your journal is stored on this device. A cloud vault account is optional (a username, no email): "
-        + "it keeps an encrypted copy of your journal and is needed for voice capture. No ads, no trackers."
+        + "it keeps an encrypted copy of your journal and is needed for voice and photo capture. "
+        + "No ads, no trackers."
     let aboutPrivacyNetwork =
         "A search sends the text you typed. An analysis sends the foods, quantities and cooking "
-        + "methods. No identifier accompanies these requests. A voice recording is sent for analysis and "
-        + "kept only until it is processed, at most 48 hours; the result is delivered to your own vault, "
-        + "encrypted so that only your devices can read it. The same goes for the encrypted copy of your journal, which the server cannot read. "
-        + "Your passphrase never leaves this phone."
+        + "methods. No identifier accompanies these requests."
+    let aboutPrivacyVault =
+        "A voice recording or a meal photo is sent for analysis. A photo is sent without its location "
+        + "or other metadata. The recognition server keeps the recording or photo only until it is "
+        + "processed, at most 48 hours. This phone keeps a copy until the result arrives, at most "
+        + "7 days after sending. The result is delivered to your own vault, encrypted so that only "
+        + "your devices can read it. The same goes for the encrypted copy of your journal, which the "
+        + "vault server cannot read. Your passphrase never leaves this phone."
     let aboutPrivacyLink = "Read the privacy policy"
+    let aboutContactTitle = "Contact us"
+    let aboutContactBody = "A question, or something that does not work as it should? Write to us."
+    let aboutContactCopied = "No mail app opened: the address is copied."
     let aboutSourcesTitle = "Data sources"
-    let aboutSourcesBody =
-        "Nutritional values: Ciqual 2025 (ANSES, Licence Ouverte), McCance & Widdowson's CoFID 2021 "
-        + "(contains public sector information licensed under the Open Government Licence v3.0), "
-        + "USDA FoodData Central and USDA cooking yields tables (public domain). "
-        + "Products, brands and photos: Open Food Facts, under the ODbL licence."
+    let aboutSourcesIntro = "The values shown in this app come from open data."
+    let aboutSources = [
+        "**Ciqual**: [Anses, Ciqual French food composition table](https://ciqual.anses.fr), 2025.",
+        "**McCance and Widdowson**: the [Composition of Foods Integrated Dataset](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid) (2021) "
+            + "contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).",
+        "**USDA**: U.S. Department of Agriculture, Agricultural Research Service, [FoodData Central](https://fdc.nal.usda.gov), "
+            + "and the USDA table of cooking yields. Public domain.",
+        "**Open Food Facts**: packaged products, brands and barcodes. Contains information from "
+            + "[Open Food Facts](https://world.openfoodfacts.org), which is made available here under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/) "
+            + "(ODbL). Product photos: Open Food Facts, under the "
+            + "[Creative Commons Attribution-ShareAlike 3.0](https://creativecommons.org/licenses/by-sa/3.0/) licence (CC BY-SA).",
+        "**EFSA**: dietary reference values behind the daily targets, from the European Food Safety "
+            + "Authority (EFSA), [DRV Finder](https://multimedia.efsa.europa.eu/drvs/index.htm).",
+    ]
+    let aboutSourcesNoEndorsement = "None of these sources endorses Pocket Nutrition."
     let aboutLicenceTitle = "Licence"
     let aboutLicenceBody =
-        "This app is free software, released under the Mozilla Public License 2.0. "
+        "This app is free software, released under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). "
         + "You may view, modify and redistribute its source code."
+    let aboutLicenceServers =
+        "The servers it talks to are free software too, under the "
+        + "[GNU Affero General Public License v3 or later](https://www.gnu.org/licenses/agpl-3.0.html): their source code is at "
+        + "[github.com/pocket-nutrition](https://github.com/pocket-nutrition), and you can run your own."
     let aboutSourceLink = "View the source code"
     let aboutThirdPartyTitle = "Third-party components"
-    let aboutThirdPartyNone = "No external dependencies."
+    let aboutThirdPartyIntro = "This app includes the components below. Their notices are reproduced as their licences ask."
+    let aboutWordlistCredit =
+        "**EFF Long Wordlist**: © Electronic Frontier Foundation, [eff.org/dice](https://www.eff.org/dice), under the "
+        + "[Creative Commons Attribution 3.0 United States](https://creativecommons.org/licenses/by/3.0/us/) licence. It suggests passphrases; "
+        + "the dice numbers are left out."
     let aboutClose = "Close"
 
     let settingsTitle = "Settings"
@@ -59,9 +216,6 @@ struct EnStrings: AppStrings {
 
     let searchPlaceholder = "Search for a food…"
     let searchNoResults = "No results"
-    let multiTermHint = "Several foods at once: “rice chicken apple”"
-    func confirmAdd(count: Int) -> String { "Add (\(count))" }
-    let searchAlreadyAdded = "Already added"
     let searchProductBadge = "Product"
     let searchRecipePrefix = "Recipe: %@"
     let searchRecipeComponentCount = "%d ingredients"
@@ -70,7 +224,6 @@ struct EnStrings: AppStrings {
     let searchSectionProducts = "Branded products"
     let searchCancel = "Cancel"
 
-    let mealHeading = "Build your meal"
     func mealSlotName(_ slot: MealSlot) -> String {
         switch slot {
         case .breakfast: "Breakfast"
@@ -79,10 +232,6 @@ struct EnStrings: AppStrings {
         case .snack: "Snack"
         }
     }
-    let mealChangeTime = "Change time…"
-    let mealTimeTitle = "Meal time"
-    func journalSameAsYesterday(_ items: String) -> String { "Same as yesterday: \(items)" }
-    let dishesTitle = "My dishes"
     func recentsTitle(_ slot: MealSlot) -> String {
         switch slot {
         case .breakfast: "Often at breakfast"
@@ -91,25 +240,17 @@ struct EnStrings: AppStrings {
         case .snack: "Often as a snack"
         }
     }
-    func dishDetail(ingredients: Int, servings: Int) -> String {
-        "\(ingredients) ingredient\(ingredients == 1 ? "" : "s")" + (servings > 1 ? " · makes \(servings)" : "")
-    }
-    func recentDetail(grams: Double, method: String) -> String { "\(roundHalfUp(grams)) g" + (method.isEmpty || method == "raw" ? "" : " · \(cookingMethod(method).lowercased())") }
+    func recentDetail(quantity: Double, portionUnit: String?, method: String) -> String { recentQuantityText(quantity, portionUnit: portionUnit) + (method.isEmpty || method == "raw" ? "" : " · \(cookingMethod(method).lowercased())") }
     let saveAsDish = "Save as dish"
     let dishNameField = "Dish name"
     func dishServings(_ count: Int) -> String { "Makes \(count) portion\(count == 1 ? "" : "s")" }
     let dishSave = "Save"
     func dishUpdate(_ name: String) -> String { "Update “\(name)”" }
-    let dishMenuA11y = "Dish options"
+    let mealMenuA11y = "Meal options"
     func dishPartsUnit(servings: Int, parts: Double) -> String { servings > 1 ? "of \(servings) portions" : "×" }
-    let pin = "Pin"
-    let unpin = "Unpin"
     let deleteDish = "Delete dish"
     func quickAddRow(_ kcal: Int) -> String { "Add \(kcal) kcal" }
     let quickAddNote = "Entered manually"
-    func shortcutAddA11y(_ name: String) -> String { "Add \(name)" }
-    let logAgainNow = "Log again now"
-    func journalRepeatYesterdayA11y(_ slot: String) -> String { "Repeat yesterday's \(slot.lowercased())" }
     let mealEmpty = "Search for a food above to get started"
     let mealAnalysing = "Analyzing…"
     func mealAnalyse(count: Int) -> String {
@@ -117,9 +258,69 @@ struct EnStrings: AppStrings {
     }
     let mealRemove = "Remove"
     let collapse = "Collapse"
-    let done = "Done"
+    let portionDecrease = "Decrease the quantity"
+    let portionIncrease = "Increase the quantity"
+    let rowConfirm = "OK"
+    let rowConfirmA11y = "OK, close the food"
+    let rowExpanded = "Expanded"
+    let rowCollapsed = "Collapsed"
     let mealQuantity = "Quantity"
     let mealCooking = "Cooking"
+
+    let addTileBarcode = "Barcode"
+    let addTilePhoto = "Photo"
+    let addTileDictate = "Dictate"
+    let addVaultLine = "Photo and dictation go through your vault."
+    let addVaultActivate = "Turn on"
+    let addLockedA11y = "Needs the vault"
+    let addTabRecents = "Recent"
+    let addTabFavourites = "Favorites"
+    let addTabDishes = "My dishes"
+    let addPillAll = "All"
+    let addPillDishes = "My dishes"
+    let addPillFoods = "Foods"
+    let addPillProducts = "Store-bought"
+    func addSeeAllProducts(_ count: Int) -> String { "See all \(count) products" }
+    func addPillA11y(_ filter: String, count: Int) -> String { "\(filter), \(count) result\(count == 1 ? "" : "s")" }
+    let addSectionOnPhone = "On this phone"
+    let addSectionCatalogue = "Catalog"
+    let addYourPortion = "your portion"
+    func addA11y(_ name: String) -> String { "Add \(name)" }
+    func addedA11y(_ name: String) -> String { "\(name) added" }
+    let addFavouriteAdd = "Add to favorites"
+    let addFavouriteRemove = "Remove from favorites"
+    let addFavouritesEmpty = "Tap ★ on a food to find it here."
+    let addMenuQuickAdd = "Quick add"
+    let addClearSearchA11y = "Clear the search"
+    let addQuickAddField = "Energy (kcal)"
+    func addTraySummary(_ slot: MealSlot, count: Int) -> String { "\(mealSlotName(slot)) · \(addTrayFoods(count))" }
+    func addTrayFoods(_ count: Int) -> String { "\(count) food\(count == 1 ? "" : "s")" }
+    let addTrayExpandA11y = "Show the meal"
+    let addTrayCollapse = "Collapse"
+    let addMealTotal = "Meal total"
+    let addClose = "Close"
+    let addDone = "Done"
+    let addLastAdded = "Last added"
+    let dishDiscardTitle = "Discard this dish?"
+    let dishDiscardBody = "The foods you added will not be saved."
+    let dishDiscardConfirm = "Discard"
+    let dishDiscardKeep = "Keep editing"
+    func recentsYesterday(_ slot: MealSlot) -> String {
+        switch slot {
+        case .breakfast: "Yesterday at breakfast"
+        case .lunch: "Yesterday at lunch"
+        case .dinner: "Yesterday at dinner"
+        case .snack: "Yesterday as a snack"
+        }
+    }
+    func trayTitle(_ slot: MealSlot) -> String {
+        switch slot {
+        case .breakfast: "My breakfast"
+        case .lunch: "My lunch"
+        case .dinner: "My dinner"
+        case .snack: "My snack"
+        }
+    }
 
     func cookingMethod(_ id: String) -> String {
         switch id {
@@ -143,7 +344,6 @@ struct EnStrings: AppStrings {
 
     let resultsTotal = "Meal total"
     let resultsEdit = "Edit the meal"
-    let resultsSave = "Save this meal"
     let resultsUnavailable = "Data unavailable for this food."
     let resultsTotalUnknown = "— kcal"
     func resultsRowSummary(quantity: Double, unit: String, method: String, state: String) -> String {
@@ -253,12 +453,22 @@ struct EnStrings: AppStrings {
     }
 
     func error(_ message: String) -> String { "Error: \(message)" }
+    func apiError(_ failure: ApiError) -> String {
+        switch failure {
+        case .offline: "no internet connection"
+        case .timedOut: "the server is not responding"
+        case .unreachable: "the server cannot be reached"
+        case .badStatus(let code): "the server returned status \(code)"
+        case .malformedResponse: "unreadable response from the server"
+        }
+    }
     let retry = "Retry"
 
-    // MARK: - Voice capture (client-authored; the recognition endpoint is not in contracts 2.0.0)
+    // MARK: - Photo and voice capture (the recognition endpoint is not in contracts 2.0.0)
 
-    let recognitionSettingsTitle = "Voice recognition server"
-    let recognitionSettingsBody = "Voice capture sends the recording of your voice to the server set here, to turn it into a list of foods. The recording stays on the phone until the result has been received (7 days at most), then it is deleted. Only use a server you trust."
+    // The title and body are the deck's recognitionServer (contracts 2.23.0); RecognitionNoticeTests keeps them equal.
+    let recognitionSettingsTitle = "Recognition server"
+    let recognitionSettingsBody = "Meal photos and voice recordings are sent to the server set here, which finds the foods in them. They stay on the phone until the result has been received (7 days at most), then they are deleted. Only use a server you trust."
     let recognitionServerLabel = "Server address"
     let recognitionKeyLabel = "API key"
     let recognitionKeySavedPlaceholder = "Key saved — leave empty to keep it"
@@ -271,11 +481,21 @@ struct EnStrings: AppStrings {
     let recognitionKeyRequiredForNewHost = "The server changed: enter the API key again for this server."
     let recognitionClearFailed = "Could not remove the key from the device Keychain."
 
+    let recognitionNoticeTitle = "Photo and voice recognition"
+    let recognitionNoticeBody = "Photo and voice recognition is an experimental service, "
+        + "provided free by the project with limited capacity. "
+        + "It may be slowed down or interrupted. You can use another compatible server in Settings\u{00A0}› "
+        + "Recognition server."
+    let recognitionNoticeShort = "Experimental, free service with limited capacity."
+    let recognitionNoticeMoreA11y = "More about this service"
+    let recognitionClosedBody = "Photo and voice recognition is not open yet. "
+        + "You can use your own server in Settings\u{00A0}› Recognition server."
 
     // MARK: - Cloud vault (client-authored)
 
     let vaultTitle = "Cloud vault"
-    let vaultIntro = "Keep your data in the cloud and across your devices. It is encrypted before it leaves your phone: the server can never read it."
+    let vaultIntro = "Keep an encrypted copy of your journal and targets, and use them on your other devices. Optional, no email."
+    let vaultOpen = "Open"
     let vaultServerLabel = "Server address"
     let vaultCheckServer = "Check server"
     let vaultRegistrationClosed = "This server is not accepting new accounts. You can only log in to it."
@@ -286,7 +506,7 @@ struct EnStrings: AppStrings {
     let vaultCreateAccount = "Create account"
     let vaultLogin = "Log in"
     let vaultRecoveryTitle = "Your emergency kit"
-    let vaultRecoveryBody = "This is how you get back into your vault on a new phone or if you forget your passphrase. We cannot recover any of it. Send it to yourself or save it in your password manager, not only on this phone."
+    let vaultRecoveryBody = "You need your passphrase to log in to your vault on a new phone. If you forget it, only a device that is still logged in can set a new one: we cannot recover it for you. Send this kit to yourself or save it in your password manager, not only on this phone."
     let vaultRecoveryCopy = "Copy kit"
     let vaultRecoveryCopied = "Kit copied"
     let vaultRecoveryContinue = "Finish creating the account"
@@ -315,9 +535,11 @@ struct EnStrings: AppStrings {
     func vaultErrTooManyAttempts(_ seconds: Int?) -> String { seconds.map { "Too many attempts. Try again in \(max(1, ($0 + 59) / 60)) min." } ?? "Too many attempts. Try again later." }
     let vaultHeroTitle = "Your private vault"
     let vaultBenefitSync = "Your whole journal is saved there and stays in step on all your devices."
-    func vaultTransferHint(_ meals: Int) -> String { "Your \(meals) meal\(meals == 1 ? "" : "s") will be saved to the vault right away." }
+    func vaultTransferHint(_ meals: Int) -> String {
+        meals == 1 ? "Your meal will be saved to the vault right away." : "Your \(meals) meals will be saved to the vault right away."
+    }
     let vaultSyncing = "Syncing your journal…"
-    func vaultSynced(_ meals: Int) -> String { "Journal synced: \(meals) meal\(meals == 1 ? "" : "s")" }
+    func vaultSynced(_ meals: Int) -> String { meals == 1 ? "Journal synced: 1 meal" : "Journal synced: \(meals) meals" }
     let vaultSyncOffline = "Offline. Your meals will sync as soon as the vault can be reached."
     let vaultSyncFull = "Your vault is full. Free some space to keep syncing."
     let vaultSyncFailed = "The sync ran into a problem. It will try again."
@@ -332,7 +554,7 @@ struct EnStrings: AppStrings {
     let vaultOwnPassphrase = "Choose my own passphrase"
     let vaultGeneratePassphrase = "Generate one for me instead"
     let vaultRecoveryKeyLabel = "Recovery key"
-    let vaultKitShare = "Send to myself"
+    let vaultKitShare = "Send or save…"
     func vaultKitText(host: String, username: String, passphrase: String?, recoveryKey: String) -> String {
         var lines = ["Pocket Nutrition vault: emergency kit", "Server: \(host)", "Username: \(username)"]
         if let passphrase { lines.append("Passphrase: \(passphrase)") }
@@ -347,6 +569,9 @@ struct EnStrings: AppStrings {
     let journalVaultCardBody = "Save your journal in an encrypted vault that only you can open, and dictate your meals."
     let journalVaultCardAction = "Activate"
     let journalVaultCardLater = "Not now"
+    func vaultViewerOnComputer(_ address: String) -> String { "On a computer, read your journal at \(address)" }
+    let vaultViewerSend = "Send the link"
+    let vaultViewerShareMessage = "My Pocket Nutrition journal, to open on a computer:"
 
     // Vault account security
     let vaultLockReason = "Unlock your vault settings"
@@ -428,10 +653,9 @@ struct EnStrings: AppStrings {
 
     let vaultFingerprintNotPassphrase = "This is not your passphrase: it only checks that another device has the same keys."
 
-    let vaultKitShareOrSave = "Share or save…"
-    let vaultKitShared = "Kit shared"
-    let vaultKitCannotShowAgain = "Your passphrase cannot be shown again. Without it or the recovery key, a new device cannot be linked."
-    let vaultKitSaveFirst = "Copy the kit or share it somewhere safe first."
+    let vaultKitShared = "Kit saved"
+    let vaultKitCannotShowAgain = "The passphrase cannot be shown again; without it a new device cannot be linked. The recovery key does not replace it."
+    let vaultKitSaveFirst = "First copy the kit, or send or save it somewhere safe."
     func vaultKitWordPrompt(_ position: Int) -> String { "Type word \(position) of your passphrase" }
     let vaultKitWholePrompt = "Type your passphrase"
     let vaultKitWordWrong = "That does not match. Check your saved kit."
@@ -440,9 +664,9 @@ struct EnStrings: AppStrings {
     let vaultPassphraseChoiceOwn = "Choose my own"
     let vaultResetIntro = "You do not need your current passphrase: this phone is linked and holds your keys, so it can set a new one even if you forgot it. Here is what will happen:"
     let vaultResetEffects = [
-        "A new recovery key is created and shown once, with your new passphrase, in a new emergency kit.",
+        "A new emergency kit is created and shown once, with your new passphrase.",
         "Your other linked devices and the web viewer are logged out. They must log in again with the new passphrase.",
-        "Your old recovery key stops working.",
+        "Your old kit stops working.",
         "This phone stays linked and your journal is kept as it is.",
     ]
     let vaultResetTwoFactorHint = "Two-factor login is on: enter a code from your authenticator app or a recovery code."
@@ -459,11 +683,8 @@ struct EnStrings: AppStrings {
 
     let voiceRetryLookup = "Retry lookup"
     let voiceStorageUnavailable = "Storage unavailable — your recordings are kept on the phone. Try again."
-    let voiceRecord = "Record a meal"
-    let voiceStop = "Stop and send"
-    let voiceRecording = "Recording…"
     let voiceMicExplainerTitle = "Microphone access"
-    let voiceMicExplainerBody = "Pocket Nutrition records a few seconds of your voice to describe a meal. The recording is sent to your voice recognition server and stays on the phone until the result has been received (7 days at most), then it is deleted."
+    let voiceMicExplainerBody = "Pocket Nutrition records a few seconds of your voice to describe a meal. The recording is sent to your recognition server and stays on the phone until the result has been received (7 days at most), then it is deleted."
     let voiceMicExplainerContinue = "Continue"
     let voiceMicDeniedTitle = "Microphone is off"
     let voiceMicDeniedBody = "Microphone access is denied. Allow it in the iPhone Settings to record a meal."
@@ -481,9 +702,26 @@ struct EnStrings: AppStrings {
     let voiceOpen = "Open"
     let voiceRefresh = "Refresh"
     let voiceDismiss = "Dismiss"
-    let dictationStart = "Dictate a meal"
-    func journalCaptureTitle(_ time: String) -> String { "Meal in progress · \(time)" }
+    func journalCaptureTitle(isPhoto: Bool, stage: CaptureRowStage, time: String) -> String {
+        let kind = isPhoto ? "Photo" : "Dictation"
+        switch stage {
+        case .analysing: return "\(kind) being analysed\u{00A0}·\u{00A0}\(time)"
+        case .analysed: return "\(kind) analysed\u{00A0}·\u{00A0}\(time)"
+        case .failed: return "\(kind) not analysed\u{00A0}·\u{00A0}\(time)"
+        }
+    }
+    let voiceDeleteTitle = "Delete this capture?"
+    func voiceDeleteBody(hasAudio: Bool, ready: Bool) -> String {
+        if ready { return "The result will be removed from this phone. This cannot be undone." }
+        if hasAudio { return "The recording may not have been analysed yet: it will be removed from this phone. This cannot be undone." }
+        return "This cannot be undone."
+    }
+    let voiceDeleteConfirm = "Delete"
     let photoStart = "Photograph a meal"
+    let captureVaultTitle = "Vault needed"
+    let captureVaultBody = "Dictated and photographed meals come back to you through your encrypted vault: activate it to use them."
+    let photoExplainerTitle = "Meal photo"
+    let photoExplainerBody = "Pocket Nutrition sends the photo of your meal to your recognition server, which finds the foods in it. The photo is sent without its location or other metadata, and stays on the phone until the result has been received (7 days at most), then it is deleted."
     let photoTake = "Take a photo"
     let photoChoose = "Choose from library"
     let photoSaveFailed = "The photo could not be saved."
@@ -491,13 +729,30 @@ struct EnStrings: AppStrings {
     let photoCameraDeniedBody = "Allow camera access for Pocket Nutrition in Settings to photograph a meal. You can still choose a photo from your library."
     let photoDescriptionTitle = "What was seen"
     let dictationAnalyzing = "Analysing your meal…"
-    let dictationSlow = "This is taking a while. You can keep going or leave: the result will wait for you in your journal."
+    let dictationAnalyzingDetail = "This may take a while. You can keep going or leave: the result will wait for you in your journal."
     let dictationSavedOffline = "Saved. It will be sent as soon as you are back online."
     let dictationFailed = "Your meal could not be analysed."
     let dictationNothing = "Nothing could be added."
     let dictationReview = "Review"
-    func dictationAdded(_ count: Int) -> String { "Added \(count) ingredient\(count == 1 ? "" : "s")." }
     func dictationSkipped(added: Int, names: String) -> String { "Added \(added). Could not add: \(names)." }
+    func dictationPanelTitle(_ slot: MealSlot) -> String { "Dictation · \(mealSlotName(slot))" }
+    let dictationHint = "Say the foods, the amounts and how they were cooked."
+    let dictationHintLimit = "At 60 s, the recording stops and is sent."
+    func dictationSeconds(_ seconds: Int) -> String { "\(seconds) s" }
+    func dictationOfLimit(_ limit: Int) -> String { "of \(limit) s" }
+    func dictationRemaining(_ seconds: Int) -> String { "\(seconds) s left" }
+    func dictationTimeA11y(_ seconds: Int, of limit: Int) -> String {
+        "\(seconds) second\(seconds == 1 ? "" : "s") of \(limit)"
+    }
+    func dictationRemainingA11y(_ seconds: Int) -> String { "\(seconds) seconds left" }
+    let dictationSend = "Stop and send"
+    let dictationErase = "Erase"
+    let dictationEraseA11y = "Erase the dictation"
+    let dictationEraseConfirmTitle = "Erase the dictation?"
+    let dictationEraseConfirmBody = "What you have said so far will not be sent."
+    let dictationEraseKeep = "Keep recording"
+    let dictationSent = "Dictation sent"
+    let dictationErased = "Dictation erased"
     let voiceApiKeyRefused = "API key refused"
     let voiceExpiredKept = "Expired — the recording is still on your phone"
     let voiceGoneKept = "Result not found on the server — the recording is still on your phone"
@@ -516,7 +771,6 @@ struct EnStrings: AppStrings {
     let voiceReasonUnknown = "food not found in the catalogue"
     let voiceReasonNotBuildable = "not enough data (weight or cooking method unknown)"
     let voiceReasonLookupFailed = "lookup failed (network)"
-    func voiceElapsed(_ seconds: Int, of limit: Int) -> String { "\(seconds) s / \(limit) s" }
     func voiceReadyItems(_ count: Int) -> String { "Ready — \(count) item\(count == 1 ? "" : "s")" }
     func voiceSkippedItem(_ text: String, reason: String) -> String { "“\(text)”: \(reason)" }
 }
@@ -527,13 +781,13 @@ extension EnStrings {
     var targetsPreviewToggle: String { "Daily targets (preview)" }
     var targetsPreviewBody: String {
         "Daily targets calculated from EFSA's reference values, on this phone. "
-            + "Your profile and weight are never sent to the server."
+            + "Your profile, targets and weight are stored on this phone. With a vault account, "
+            + "an encrypted copy is kept there too, which the server cannot read."
     }
     var targetsTitle: String { "Daily targets" }
     var targetsSetMine: String { "Set my targets" }
-    var targetsSetMineBody: String { "Optional: a few questions give targets from EFSA's reference values." }
     var targetsEditAnswers: String { "Edit my answers" }
-    var targetsScreenTitle: String { "Nutrients and targets" }
+    var targetsScreenTitle: String { "My targets" }
     var targetsExplanationTitle: String { "How is this calculated" }
     var targetsNeedConnection: String { "Targets need a connection the first time." }
     var targetsNotMedicalAdvice: String { "Information, not medical advice." }
@@ -553,7 +807,7 @@ extension EnStrings {
     var qSave: String { "Save" }
     func qStep(_ index: Int, of total: Int) -> String { "Step \(index) of \(total)" }
     var qBirthYear: String { "Birth year" }
-    var qBody: String { "Height and weight" }
+    var qBody: String { "Weight and height" }
     var qHeight: String { "Height (cm)" }
     var qWeight: String { "Weight (kg)" }
     var qHeightNote: String { "Height is kept for later: EFSA's values use only weight." }
@@ -614,7 +868,7 @@ extension EnStrings {
         }
     }
     var qPreview: String { "Your targets" }
-    var qPreviewNeedsTable: String { "The preview needs a connection. Your answers are saved anyway." }
+    var qPreviewBody: String { "From EFSA's reference values. You can change any of them later." }
 
     var presetTitle: String { "Preset" }
     func presetName(_ preset: String) -> String {
@@ -668,7 +922,7 @@ extension EnStrings {
     var readWeekly: String { "Reads better over a week: see the week" }
     var unknownValue: String { "unknown" }
     var targetLabel: String { "Target" }
-    var weekTitle: String { "This week" }
+    var weekTitle: String { "Last 7 days" }
     func weekDaysWithData(_ count: Int) -> String { count == 1 ? "1 day with data" : "\(count) days with data" }
     var trendsTitle: String { "Trends" }
     func trendRange(_ days: Int) -> String { "\(days) d" }
@@ -704,12 +958,14 @@ extension EnStrings {
         }
     }
     var saltName: String { "Salt" }
+    var saturatedFatShortName: String { "Sat. fat" }
 
     func valueKindName(_ kind: String) -> String {
         switch kind {
         case "pri": "PRI, population reference intake"
         case "ai": "AI, adequate intake"
         case "ri": "RI, reference intake range"
+        case "ssi": "SSI, safe and sufficient intake"
         case "ul": "UL, tolerable upper intake level"
         case "ar_kcal", "ar": "AR, average requirement"
         default: kind

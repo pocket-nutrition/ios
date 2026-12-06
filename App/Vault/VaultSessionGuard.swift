@@ -37,7 +37,15 @@ final class VaultSessionGuard {
     private(set) var timeoutLogouts = 0
 
     @ObservationIgnored private let journalSync: JournalSyncCoordinator
-    @ObservationIgnored private var isColdLaunch = true
+    @ObservationIgnored private var trips: VaultBackgroundTrips {
+        didSet {
+            if let at = trips.backgroundedAt {
+                UserDefaults.standard.set(at.timeIntervalSince1970, forKey: Key.backgroundedAt)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Key.backgroundedAt)
+            }
+        }
+    }
 
     init(journalSync: JournalSyncCoordinator) {
         self.journalSync = journalSync
@@ -45,6 +53,8 @@ final class VaultSessionGuard {
         timeout = defaults.string(forKey: Key.timeout).flatMap(VaultSessionTimeout.init(rawValue:)) ?? .never
         isBiometricLockEnabled = defaults.bool(forKey: Key.biometric)
         action = defaults.string(forKey: Key.action).flatMap(VaultTimeoutAction.init(rawValue:)) ?? .logOut
+        let stored = defaults.double(forKey: Key.backgroundedAt)
+        trips = VaultBackgroundTrips(backgroundedAt: stored > 0 ? Date(timeIntervalSince1970: stored) : nil)
     }
 
     /// The actions this phone can offer: locking needs Face ID turned on.
@@ -55,16 +65,14 @@ final class VaultSessionGuard {
     // MARK: - App lifecycle
 
     func appDidEnterBackground() {
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Key.backgroundedAt)
+        trips.didEnterBackground(at: Date())
     }
 
+    /// A trip to the background is used once (`VaultBackgroundTrips`): coming back from the Face ID prompt
+    /// makes the app active again without a new trip, and must not lock the screen it just unlocked.
     func appDidBecomeActive() async {
-        let coldLaunch = isColdLaunch
-        isColdLaunch = false
-        guard isLinked else { return }
-        let stored = UserDefaults.standard.double(forKey: Key.backgroundedAt)
-        let backgroundedAt = stored > 0 ? Date(timeIntervalSince1970: stored) : nil
-        guard isVaultSessionExpired(timeout: timeout, backgroundedAt: backgroundedAt, now: Date(), isColdLaunch: coldLaunch),
+        let expired = trips.didBecomeActive(at: Date(), timeout: timeout)
+        guard isLinked, expired,
               let effective = effectiveVaultTimeoutAction(
                   timeout: timeout, action: action, isBiometricLockEnabled: isBiometricLockEnabled)
         else { return }

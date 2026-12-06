@@ -13,17 +13,13 @@ extension SavedMeal {
             id: recordId,
             savedAt: savedAt.timeIntervalSince1970,
             updatedAt: modifiedAt.timeIntervalSince1970,
-            items: items.map {
-                .init(
-                    id: $0.id.uuidString.lowercased(), ingredientId: $0.ingredientId, label: $0.label,
-                    quantityG: $0.quantityG, cookingMethod: $0.cookingMethod, measuredState: $0.measuredState,
-                    energyKcal: $0.energyKcal, available: $0.available)
-            },
+            items: items.map(\.record),
             totals: .init(
                 energyKcal: totals.energyKcal, proteinG: totals.proteinG,
                 carbohydratesG: totals.carbohydratesG, fatG: totals.fatG),
             slot: effectiveSlot.rawValue,
-            nutrients: nutrients)
+            nutrients: nutrients,
+            pending: pending)
     }
 
     /// Nil when the record's ids are not UUIDs: not something this app wrote, so not something to show.
@@ -36,7 +32,12 @@ extension SavedMeal {
                 MealItem(
                     id: itemId, ingredientId: item.ingredientId, label: item.label, quantityG: item.quantityG,
                     cookingMethod: item.cookingMethod, measuredState: item.measuredState,
-                    energyKcal: item.energyKcal, available: item.available))
+                    energyKcal: item.energyKcal, available: item.available, portion: item.portion,
+                    macros: item.macros.map {
+                        Macros(
+                            energyKcal: $0.energyKcal, proteinG: $0.proteinG, carbohydratesG: $0.carbohydratesG,
+                            fatG: $0.fatG)
+                    }))
         }
         self.init(
             id: id, savedAt: Date(timeIntervalSince1970: record.savedAt), items: items,
@@ -45,6 +46,25 @@ extension SavedMeal {
                 carbohydratesG: record.totals.carbohydratesG, fatG: record.totals.fatG),
             updatedAt: Date(timeIntervalSince1970: record.updatedAt),
             slot: record.slot.flatMap(MealSlot.init(rawValue:)),
-            nutrients: record.nutrients)
+            nutrients: record.nutrients,
+            pending: record.pending)
+    }
+}
+
+extension MealItem {
+
+    /// The record's id for this food, as `SavedMeal.record` writes it.
+    var recordId: String { id.uuidString.lowercased() }
+
+    /// One item of the meal's vault record.
+    var record: MealRecordPayload.Item {
+        .init(
+            id: recordId, ingredientId: ingredientId, label: label, quantityG: quantityG,
+            cookingMethod: cookingMethod, measuredState: measuredState, energyKcal: energyKcal,
+            available: available, portion: portion,
+            macros: macros.map {
+                .init(
+                    energyKcal: $0.energyKcal, proteinG: $0.proteinG, carbohydratesG: $0.carbohydratesG, fatG: $0.fatG)
+            })
     }
 }
