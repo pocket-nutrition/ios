@@ -9,7 +9,7 @@ import PocketNutritionCore
 // WHY THE BUILDER USES MealIngredient AND THE JOURNAL DOES NOT
 // `MealIngredient` carries the whole portion model — base portion, serving units, serving mode, yield
 // factors — because `buildAnchors`, `shortcutProfile` and `describeQuantity` all need it. A *saved*
-// food is a record of what was eaten, but its sheet has to open it as it was entered (website#133), so the
+// food is a record of what was eaten, but its sheet has to open it as it was entered, so the
 // item keeps the portion part of the row as an `ItemPortion`: unit, ladder position, serving units and yield
 // factors. The add screen and the food sheet work in `MealIngredient` and convert as each food is saved; the
 // on-disk schema stays at version 1, the field being optional.
@@ -131,7 +131,7 @@ extension IngredientSuggestion {
     /// defaults the method to "grilled" — a visible, correctable guess rather than the retired generic
     /// "cuit (générique)" bucket, which is no longer a value this app ever produces.
     ///
-    /// "1 Part" is the API's `servingG` as sent, for a product too (website#215).
+    /// "1 Part" is the API's `servingG` as sent, for a product too.
     func asMealRow(id: String) -> MealIngredient {
         if let row = buildMealIngredient(AddItem(suggestion: self), id: id) {
             return row.lockedToRawIfIndustrial(isProduct: isProduct)

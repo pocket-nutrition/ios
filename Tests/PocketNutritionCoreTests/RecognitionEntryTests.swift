@@ -339,6 +339,41 @@ struct RecognitionHardeningTests {
         #expect(!recognitionHostChanged(from: "https://a.example.org", to: "https://a.example.org/x", hasStoredKey: true))
     }
 
+    @Test("a new host with a stored key and an empty key field drops the key, never sends it")
+    func keyDroppedOnHostChange() {
+        #expect(recognitionKeyOnSave(
+            from: "https://a.example.org", to: "https://b.example.org", typedKey: "", hasStoredKey: true) == .drop)
+        #expect(recognitionKeyOnSave(
+            from: "https://a.example.org", to: "https://b.example.org", typedKey: "  ", hasStoredKey: true) == .drop)
+        // A key with no host on record (it survived a reinstall) is not trusted for the address being saved.
+        #expect(recognitionKeyOnSave(
+            from: nil, to: "https://b.example.org", typedKey: "", hasStoredKey: true) == .drop)
+    }
+
+    @Test("a new host without a stored key saves without asking for one")
+    func keylessHostChangeSaves() {
+        #expect(recognitionKeyOnSave(
+            from: "https://a.example.org", to: "https://b.example.org", typedKey: "", hasStoredKey: false) == .keep)
+        #expect(recognitionKeyOnSave(
+            from: nil, to: "https://b.example.org", typedKey: "", hasStoredKey: false) == .keep)
+    }
+
+    @Test("the same host keeps the stored key when the field is left empty")
+    func sameHostKeepsKey() {
+        #expect(recognitionKeyOnSave(
+            from: "https://a.example.org", to: "https://A.example.org:8443/v2", typedKey: "", hasStoredKey: true) == .keep)
+    }
+
+    @Test("a typed key is stored for the address being saved, same host or not")
+    func typedKeyReplaces() {
+        #expect(recognitionKeyOnSave(
+            from: "https://a.example.org", to: "https://b.example.org", typedKey: "k-123", hasStoredKey: true) == .replace)
+        #expect(recognitionKeyOnSave(
+            from: "https://a.example.org", to: "https://a.example.org", typedKey: "k-123", hasStoredKey: true) == .replace)
+        #expect(recognitionKeyOnSave(
+            from: nil, to: "https://b.example.org", typedKey: "k-123", hasStoredKey: false) == .replace)
+    }
+
     @Test("decoding reports dropped entries and keeps their audio names")
     func decodeReport() throws {
         let good = try StoredEntries.encode([entry()])

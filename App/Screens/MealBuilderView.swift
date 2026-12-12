@@ -5,17 +5,17 @@ import SwiftUI
 import PocketNutritionCore
 import PocketNutritionVault
 
-/// The add screen (meal-logging topic 3; website#201 part C): add foods to one slot of one day, each saved at
+/// The add screen (meal-logging topic 3): add foods to one slot of one day, each saved at
 /// once.
 ///
 /// Top to bottom: the title "Déjeuner ⌄" (the slot), the search field, then
 /// - with the field empty, the three capture tiles (Code-barres · Photo · Dicter) and the tabs Récents ·
 ///   Favoris · Mes plats, all data on the phone;
 /// - while typing, the pills Tout · Aliments · Vendu en magasin · Mes plats with their counts; under Tout,
-///   "Sur ce téléphone" on top, then the foods, then two products and "Voir les N produits ›" (website#211).
+///   "Sur ce téléphone" on top, then the foods, then two products and "Voir les N produits ›".
 /// Every row has a ★ and a "+" that saves the food into the slot at once with its usual portion; a ticked row
 /// opens the food's sheet. At the bottom, the slot itself, live (`+SlotTray`): the last add with "Annuler" and
-/// its portion (`AddStripView`, website#211), what the slot holds now, its total, and pulled up, the same rows
+/// its portion (`AddStripView`), what the slot holds now, its total, and pulled up, the same rows
 /// as Aujourd'hui and the Journal. Nothing waits for a save, so the top-left button only closes.
 ///
 /// Dish mode (meal-logging step 6, composing a dish in Mes plats) is a draft instead: the foods gather in a
@@ -24,7 +24,7 @@ import PocketNutritionVault
 /// The screen is split by concern, each file an extension of this view over the same state:
 /// `+Search` (the field, the search and adding), `+Lists` (tabs, pills, sections), `+Capture` (tiles,
 /// dictation, photo, barcode), `+SlotTray` (the live slot), `+DishTray` and `+Totals` (dish mode). Dicter opens
-/// `DictationPanel` over the whole screen while it records (website#202).
+/// `DictationPanel` over the whole screen while it records.
 struct MealBuilderView: View {
 
     @Environment(JournalStore.self) var store
@@ -74,11 +74,11 @@ struct MealBuilderView: View {
     /// Dishes added from Mes plats, for their tick.
     @State var appliedDishIds: Set<UUID> = []
     /// The food whose sheet is open, from the live tray.
-    @State var openFood: TrayFood?
+    @State var editSlotFood: TrayFood?
     @State var hasAddedCapture = false
     @State var isSavingSlotDish = false
     @State var isQuickAdding = false
-    /// The last add, shown at the top of the slot bar until the next add or a new search (website#211), and the
+    /// The last add, shown at the top of the slot bar until the next add or a new search, and the
     /// patch its "Annuler" takes back.
     @State var strip = AddStrip()
     @State var lastAddPatch: JournalPatch?
@@ -173,7 +173,7 @@ struct MealBuilderView: View {
                     .padding(.top, 4)
                     .padding(.bottom, 24)
                 }
-                // `.immediately`, not `.interactively` (website#210): the latter only lets the keyboard follow a
+                // `.immediately`, not `.interactively`: the latter only lets the keyboard follow a
                 // drag that reaches it, so scrolling the results never closed it, and on a 375 pt phone the
                 // keyboard hides most of them. Any scroll means "let me see the list".
                 .scrollDismissesKeyboard(.immediately)
@@ -198,7 +198,7 @@ struct MealBuilderView: View {
                 }
             }
             .sheet(isPresented: $isQuickAdding) { QuickAddSheet { addQuickAdd($0, fromQuery: false) } }
-            .sheet(item: $openFood) { food in SlotFoodSheet(itemId: food.id) }
+            .sheet(item: $editSlotFood) { food in SlotFoodSheet(itemId: food.id) }
             .alert(Strings.active.dishDiscardTitle, isPresented: $isConfirmingDiscard) {
                 Button(Strings.active.dishDiscardConfirm, role: .destructive) { dismiss() }
                 Button(Strings.active.dishDiscardKeep, role: .cancel) {}
@@ -237,6 +237,9 @@ struct MealBuilderView: View {
                 recognition.start()
                 refreshVaultLink()
             }
+            // Keyed on the vault link, which `onAppear` reads: the read waits until the screen knows whether
+            // recognition is in use, and a vault linked from here counts too.
+            .task(id: isVaultLinked) { await refreshServerNoticesIfDue() }
             .onDisappear { dictation.leave(store: recognitionStore, coordinator: recognition) }
             // Nobody is left to tap "Annuler": a recording stops and is kept, a held clip goes now.
             .onChange(of: scenePhase) { _, phase in
@@ -272,7 +275,7 @@ struct MealBuilderView: View {
             if mode.isDish {
                 Button(Strings.active.searchCancel, action: cancelDish)
             } else {
-                // Every add is already saved: nothing to cancel (website#201 part C).
+                // Every add is already saved: nothing to cancel.
                 Button(Strings.active.addClose) { dismiss() }
                     .accessibilityIdentifier("add-close")
             }
@@ -291,8 +294,8 @@ struct MealBuilderView: View {
     }
 
     /// The snackbars (a delete, a failure, a dictation), above the collapsed tray; an add has none here, its
-    /// "Annuler" is in the tray's strip (website#211). While the search field has the keyboard the tray steps
-    /// aside, so a small phone shows more results; a snackbar stays, just above the keyboard (website#206).
+    /// "Annuler" is in the tray's strip. While the search field has the keyboard the tray steps
+    /// aside, so a small phone shows more results; a snackbar stays, just above the keyboard.
     @ViewBuilder
     private var bottomBar: some View {
         VStack(spacing: 0) {
@@ -355,7 +358,7 @@ struct MealBuilderView: View {
     }
 
     /// Foods go in: into the slot at once (one action, one "Annuler"), or into the dish being composed. The
-    /// keyboard goes down (website#210): the person sees the slot bar with the add's strip (website#211), and
+    /// keyboard goes down: the person sees the slot bar with the add's strip, and
     /// the query stays for the next food; typing in the field again brings the keyboard back.
     func put(_ rows: [MealIngredient]) {
         guard !rows.isEmpty else { return }
@@ -380,7 +383,7 @@ struct MealBuilderView: View {
         strip.dismiss()
     }
 
-    /// The strip's "OK" (website#223): the strip closes and the bar's summary with "Terminé" comes back. Its changes
+    /// The strip's "OK": the strip closes and the bar's summary with "Terminé" comes back. Its changes
     /// are saved already.
     func closeStrip() {
         isStripWeightFocused = false
@@ -388,7 +391,7 @@ struct MealBuilderView: View {
         strip.dismiss()
     }
 
-    /// A tap on a ticked row (website#211): the food's sheet, for the slot's latest food with that ingredient; in
+    /// A tap on a ticked row: the food's sheet, for the slot's latest food with that ingredient; in
     /// dish mode, the tray opens on its row.
     func openAdded(ingredientId: String) {
         isQueryFocused = false
@@ -400,7 +403,7 @@ struct MealBuilderView: View {
             let foods = slotFoods
             guard let index = foodToOpen(ingredientId: ingredientId, slotIngredientIds: foods.map(\.ingredientId))
             else { return }
-            openFood = TrayFood(id: foods[index].id)
+            editSlotFood = TrayFood(id: foods[index].id)
         }
     }
 
@@ -457,7 +460,7 @@ struct MealBuilderView: View {
         return DishNutrition.kcalTotal(foods)
     }
 
-    /// Foods that leaving would drop: a new dish holding some, or a dish whose foods changed (website#197).
+    /// Foods that leaving would drop: a new dish holding some, or a dish whose foods changed.
     var hasUnsavedDish: Bool {
         mode.isDish && !hasSaved && dishItems != openedDishItems
     }

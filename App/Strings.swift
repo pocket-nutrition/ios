@@ -46,7 +46,7 @@ protocol AppStrings: TargetsStrings {
     /// `welcome.privacy` claims no personal data is kept at all, which is false for an app that
     /// persists a diary — this is the corrected line for the apps.
     var journalPrivacy: String { get }
-    /// The empty journal's four ways to log a meal, in the order the issue lists them (website#94). Voice
+    /// The empty journal's four ways to log a meal, in the order the issue lists them. Voice
     /// and photo say they go through the vault, as a fact rather than a prompt to set one up.
     var journalWaysTitle: String { get }
     var journalWaySearch: String { get }
@@ -162,7 +162,7 @@ protocol AppStrings: TargetsStrings {
 
     // MARK: - One slot view
     //
-    // contract: slotFoods.* (2.12.0, 2.13.0), website#201. A slot on Aujourd'hui and in the Journal is one list
+    // contract: slotFoods.* (2.12.0, 2.13.0). A slot on Aujourd'hui and in the Journal is one list
     // of foods: a food's sheet, its swipe to delete with an undo snackbar, and an empty slot's copy of yesterday's
     // same slot. Part C: every add is saved at once, and a food waits for its figures ("calcul…", "à calculer").
 
@@ -179,8 +179,7 @@ protocol AppStrings: TargetsStrings {
     var slotFoodSaved: String { get }
     /// contract: slotFoods.sameAsYesterday — an empty Petit-déjeuner or En-cas on Aujourd'hui.
     var slotFoodSameAsYesterday: String { get }
-    /// contract: slotFoods.sameAsYesterdayLunch / sameAsLastNight — the two lines of an empty Déjeuner or Dîner
-    /// (website#222).
+    /// contract: slotFoods.sameAsYesterdayLunch / sameAsLastNight — the two lines of an empty Déjeuner or Dîner.
     var slotFoodSameAsYesterdayLunch: String { get }
     var slotFoodSameAsLastNight: String { get }
     /// contract: slotFoods.added.one / many — the undo snackbar after that copy, or after several foods added.
@@ -190,7 +189,7 @@ protocol AppStrings: TargetsStrings {
     /// contract: slotFoods.toCompute — a food saved without its figures, asked again every 30 s.
     var slotFoodToCompute: String { get }
     /// contract: slotFoods.retryOffline / retryUnreachable — the retry line's countdown, "Hors ligne · nouvel
-    /// essai dans 24 s" (website#212).
+    /// essai dans 24 s".
     func slotFoodRetry(_ reason: PendingReason, seconds: Int) -> String
     /// contract: slotFoods.retryOfflineA11y / retryUnreachableA11y — the same line for VoiceOver, without the
     /// countdown.
@@ -271,7 +270,7 @@ protocol AppStrings: TargetsStrings {
     /// Vault" section, and it must not say more than that section does.
     var aboutPrivacyVault: String { get }
     var aboutPrivacyLink: String { get }
-    /// Client-authored (website#142): the card that gives the support address, after Privacy. The
+    /// Client-authored: the card that gives the support address, after Privacy. The
     /// address itself is not copy and lives in `AboutView`. Same words as Android's `ABOUT_CONTACT_*`.
     var aboutContactTitle: String { get }
     var aboutContactBody: String { get }
@@ -321,17 +320,6 @@ protocol AppStrings: TargetsStrings {
     var aboutLanguageAuto: String { get }
     var aboutLanguageFr: String { get }
     var aboutLanguageEn: String { get }
-
-    // MARK: - Server override (Settings screen)
-    //
-    // Client-authored, not yet in contract/data/strings/fr.json — the sandbox has no equivalent
-    // screen, so there is no wording to transcribe from.
-
-    var aboutServerTitle: String { get }
-    var aboutServerBody: String { get }
-    var aboutServerApply: String { get }
-    var aboutServerReset: String { get }
-    var aboutServerInvalid: String { get }
 
     // MARK: - Search
 
@@ -420,7 +408,7 @@ protocol AppStrings: TargetsStrings {
     var addPillAll: String { get }
     var addPillDishes: String { get }
     var addPillFoods: String { get }
-    /// contract: addScreen.pillProducts — "Vendu en magasin", the third pill (website#211).
+    /// contract: addScreen.pillProducts — "Vendu en magasin", the third pill.
     var addPillProducts: String { get }
     /// contract: addScreen.seeAllProducts — the last row of Tout's "Vendu en magasin" section (T3).
     func addSeeAllProducts(_ count: Int) -> String
@@ -452,11 +440,11 @@ protocol AppStrings: TargetsStrings {
     var addMealTotal: String { get }
     /// contract: addScreen.close — the add screen's top-left button: every add is already saved.
     var addClose: String { get }
-    /// contract: addScreen.done — the collapsed tray's button: closes the add screen (website#204).
+    /// contract: addScreen.done — the collapsed tray's button: closes the add screen.
     var addDone: String { get }
-    /// contract: addScreen.lastAdded — the accessibility label of the slot bar's strip (website#211).
+    /// contract: addScreen.lastAdded — the accessibility label of the slot bar's strip.
     var addLastAdded: String { get }
-    /// contract: addScreen.dishDiscard* — leaving dish mode with foods not saved in the dish (website#197).
+    /// contract: addScreen.dishDiscard* — leaving dish mode with foods not saved in the dish.
     var dishDiscardTitle: String { get }
     var dishDiscardBody: String { get }
     var dishDiscardConfirm: String { get }
@@ -610,43 +598,116 @@ protocol AppStrings: TargetsStrings {
 
     // MARK: - Voice capture (client-authored; the recognition endpoint is not in contracts 2.0.0)
 
-    var recognitionSettingsTitle: String { get }
-    var recognitionSettingsBody: String { get }
-    var recognitionServerLabel: String { get }
-    var recognitionKeyLabel: String { get }
-    var recognitionKeySavedPlaceholder: String { get }
-    var recognitionSave: String { get }
-    var recognitionClear: String { get }
-    var recognitionInvalidURL: String { get }
-    var recognitionMissingKey: String { get }
-    var recognitionSaveFailed: String { get }
+    /// After a save on the recognition screen; and when its "Revenir au serveur officiel" could not remove the key.
     var recognitionSaved: String { get }
-    var recognitionKeyRequiredForNewHost: String { get }
     var recognitionClearFailed: String { get }
 
-    // MARK: - Recognition notice (website#229)
+    // MARK: - Servers (Settings › Serveurs)
     //
-    // contract: recognitionNotice.*, scope `app`. The owner's transparency text, shown wherever photo and voice
-    // recognition is turned on or used: in full on the vault activation screen, in the photo and microphone
-    // explainers, in the recognition server setting and in its dialog; as `recognitionNoticeShort` with an info
-    // button where it does not fit. Its path ends on `tabSettings` › `recognitionSettingsTitle`.
+    // contract: servers.*, scope `app` (contracts 2.26.0). One "Serveurs" card at the root of Settings opens the
+    // list of servers (nutrition data, vault, recognition), and the nutrition and recognition screens. Several of
+    // these were app-only strings until that contract. RecognitionNoticeTests keeps them equal to the deck.
+
+    /// contract: servers.title
+    var serversTitle: String { get }
+    /// contract: servers.summaryOfficial / summaryCustom / summaryWhat
+    var serversSummaryOfficial: String { get }
+    var serversSummaryCustom: String { get }
+    var serversSummaryWhat: String { get }
+    /// contract: servers.nutritionTitle / nutritionSubtitle / nutritionBody
+    var serversNutritionTitle: String { get }
+    var serversNutritionSubtitle: String { get }
+    var serversNutritionBody: String { get }
+    /// contract: servers.recognitionTitle / recognitionSubtitle
+    var serversRecognitionTitle: String { get }
+    var serversRecognitionSubtitle: String { get }
+    /// contract: servers.vaultSubtitle — under `vaultTitle` in the list.
+    var serversVaultSubtitle: String { get }
+    /// contract: servers.statusOfficial / statusCustom / statusVaultOff / statusVaultOn / statusVaultLocked. The
+    /// recognition row without a vault reuses `addLockedA11y`.
+    var serversStatusOfficial: String { get }
+    var serversStatusCustom: String { get }
+    var serversStatusVaultOff: String { get }
+    var serversStatusVaultOn: String { get }
+    var serversStatusVaultLocked: String { get }
+    /// contract: servers.activateVault — under `addVaultLine` at the top of the recognition screen.
+    var serversActivateVault: String { get }
+    /// contract: servers.howTitle / howStep1 / howStep2 / howStep3
+    var serversHowTitle: String { get }
+    var serversHowStep1: String { get }
+    var serversHowStep2: String { get }
+    var serversHowStep3: String { get }
+    /// contract: servers.cardFrom — "{server}" is the host of the recognition address, as in `serverNoticeFromTemplate`.
+    var serversCardFromTemplate: String { get }
+    /// contract: servers.otherServer / otherServerHint / otherServerHintNutrition
+    var serversOtherServer: String { get }
+    var serversOtherServerHint: String { get }
+    var serversOtherServerHintNutrition: String { get }
+    /// contract: servers.ownServerTrustHint
+    var serversOwnServerTrustHint: String { get }
+    /// contract: servers.addressLabel / apiKeyLabel / keyKeepHint
+    var serversAddressLabel: String { get }
+    var serversApiKeyLabel: String { get }
+    var serversKeyKeepHint: String { get }
+    /// contract: servers.save / useAddress / backToOfficial
+    var serversSave: String { get }
+    var serversUseAddress: String { get }
+    var serversBackToOfficial: String { get }
+    /// contract: servers.addressInvalid (recognition, https only) / addressInvalidNutrition
+    var serversAddressInvalid: String { get }
+    var serversAddressInvalidNutrition: String { get }
+    /// contract: servers.keySaveFailed. servers.keyRequiredForNewHost is not used since contract 2.26.1: a save to
+    /// another host drops the stored key instead of asking for it (`recognitionKeyOnSave`).
+    var serversKeySaveFailed: String { get }
+
+    // MARK: - Recognition notice
+    //
+    // contract: recognitionNotice.title, scope `app`. Titles the `recognitionClosedBody` dialog. The notice's
+    // body, short line and info button were deprecated in contracts 2.25.0: what a server is now comes from
+    // that server, as its messages (`serverNotice*`) and its card (`recognitionServerAbout*`).
 
     /// contract: recognitionNotice.title
     var recognitionNoticeTitle: String { get }
-    /// contract: recognitionNotice.body — the owner's wording, word for word.
-    var recognitionNoticeBody: String { get }
-    /// contract: recognitionNotice.short
-    var recognitionNoticeShort: String { get }
-    /// contract: recognitionNotice.moreA11y — the info button's label.
-    var recognitionNoticeMoreA11y: String { get }
-    /// contract: recognitionClosed.body (website#232) — the recognition server does not take this account's
+    /// contract: recognitionClosed.body — the recognition server does not take this account's
     /// captures: shown instead of recording or photographing, and on a capture row it refused. Its path ends
-    /// on `tabSettings` › `recognitionSettingsTitle`, like `recognitionNoticeBody`.
+    /// on `tabSettings` › `serversTitle` › `serversRecognitionTitle`.
     var recognitionClosedBody: String { get }
+
+    // MARK: - Server messages and server card
+    //
+    // contract: serverNotice.*, openLink.* and recognitionServer.{aboutTitle,privacyPolicy,version}, scope
+    // `app`. Only these labels are the app's: a message's title, body and link, and the card's fields, come
+    // from the recognition server. Templates keep the deck's placeholders, filled by the functions below.
+
+    /// contract: serverNotice.from — "{server}" is the host of the address set in Settings.
+    var serverNoticeFromTemplate: String { get }
+    /// contract: serverNotice.readMore
+    var serverNoticeReadMore: String { get }
+    /// contract: serverNotice.showLess
+    var serverNoticeShowLess: String { get }
+    /// contract: serverNotice.dismiss
+    var serverNoticeDismiss: String { get }
+    /// contract: serverNotice.learnMore
+    var serverNoticeLearnMore: String { get }
+    /// contract: openLink.title
+    var openLinkTitle: String { get }
+    /// contract: openLink.body — "{server}" as in `serverNoticeFromTemplate`; the full address follows it.
+    var openLinkBodyTemplate: String { get }
+    /// contract: openLink.cancel
+    var openLinkCancel: String { get }
+    /// contract: openLink.open
+    var openLinkOpen: String { get }
+    /// contract: recognitionServer.aboutTitle
+    var recognitionServerAboutTitle: String { get }
+    /// contract: recognitionServer.privacyPolicy
+    var recognitionServerPrivacyPolicy: String { get }
+    /// contract: recognitionServer.version — "{version}" is the server's own version, as it gives it.
+    var recognitionServerVersionTemplate: String { get }
 
 
     // MARK: - Cloud vault (client-authored; the vault is not in contracts 2.0.0)
 
+    /// contract: vault.title (contracts 2.26.0) — the vault screen, its Settings card and its row in Serveurs.
     var vaultTitle: String { get }
     /// The Réglages vault card: what is kept, that it is optional, that no e-mail is needed (Android's copy).
     var vaultIntro: String { get }
@@ -692,7 +753,7 @@ protocol AppStrings: TargetsStrings {
     var vaultHeroTitle: String { get }
     var vaultBenefitSync: String { get }
     /// contract: vault.transferHint / transferHintOne and vault.synced / syncedOne: `meals` is `journalMealCount`, the
-    /// journal's meals (one per day and slot), never its record count (website#226).
+    /// journal's meals (one per day and slot), never its record count.
     func vaultTransferHint(_ meals: Int) -> String
     var vaultSyncing: String { get }
     func vaultSynced(_ meals: Int) -> String
@@ -832,7 +893,7 @@ protocol AppStrings: TargetsStrings {
     var voiceRefresh: String { get }
     var voiceDismiss: String { get }
     /// A capture row's title: what was captured and where its analysis stands, with the time it was taken
-    /// ("Dictée en cours d’analyse · 12:40"). The row is about the processing, not a meal (#195).
+    /// ("Dictée en cours d’analyse · 12:40"). The row is about the processing, not a meal.
     func journalCaptureTitle(isPhoto: Bool, stage: CaptureRowStage, time: String) -> String
     /// Deleting a capture from its row (swipe, or the VoiceOver action): the question, why it matters, and the
     /// confirming button. Android's `VOICE_DELETE_TITLE`, `voiceDeleteBody`, `VOICE_DELETE_CONFIRM`.
@@ -861,7 +922,7 @@ protocol AppStrings: TargetsStrings {
     var dictationNothing: String { get }
     var dictationReview: String { get }
     func dictationSkipped(added: Int, names: String) -> String
-    /// The dictation panel (website#202, contract `dictation`): Dicter opens it, the ring counts up to 60 s, and
+    /// The dictation panel (contract `dictation`): Dicter opens it, the ring counts up to 60 s, and
     /// "Arrêter et envoyer" or 60 s stops the clip behind a 5 s "Dictée envoyée · Annuler".
     func dictationPanelTitle(_ slot: MealSlot) -> String
     var dictationHint: String { get }
@@ -916,11 +977,31 @@ extension AppStrings {
         (failure as? ApiError).map(apiError) ?? "\(failure)"
     }
 
-    /// One line of an empty slot's offer (website#222): "Comme hier midi" or "Comme hier soir" when the slot offers
+    /// One line of an empty slot's offer: "Comme hier midi" or "Comme hier soir" when the slot offers
     /// yesterday's lunch and dinner, else "J'ai mangé la même chose qu'hier".
     func slotFoodYesterdayOffer(_ offer: YesterdayOffer) -> String {
         guard offer.namesSource else { return slotFoodSameAsYesterday }
         return offer.source == .dinner ? slotFoodSameAsLastNight : slotFoodSameAsYesterdayLunch
+    }
+
+    /// "Message de recognition.pocketnutrition.org".
+    func serverNoticeFrom(_ host: String) -> String {
+        serverNoticeFromTemplate.replacingOccurrences(of: "{server}", with: host)
+    }
+
+    /// The link confirmation's text, naming the server the link came from.
+    func openLinkBody(_ host: String) -> String {
+        openLinkBodyTemplate.replacingOccurrences(of: "{server}", with: host)
+    }
+
+    /// "Présenté par recognition.pocketnutrition.org".
+    func serversCardFrom(_ host: String) -> String {
+        serversCardFromTemplate.replacingOccurrences(of: "{server}", with: host)
+    }
+
+    /// "Version 2026.12.3".
+    func recognitionServerVersion(_ version: String) -> String {
+        recognitionServerVersionTemplate.replacingOccurrences(of: "{version}", with: version)
     }
 }
 

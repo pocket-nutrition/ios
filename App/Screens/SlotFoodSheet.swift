@@ -3,9 +3,9 @@
 import SwiftUI
 import PocketNutritionCore
 
-/// One food of a slot, opened from Aujourd'hui, the Journal or the add screen's tray (website#201): its name and
+/// One food of a slot, opened from Aujourd'hui, the Journal or the add screen's tray: its name and
 /// kcal, the cooking pill and the portion ladder, the P/G/L line with where its figures stand, "OK", "Signaler",
-/// and "Supprimer l'aliment". It has no slot control (website#221).
+/// and "Supprimer l'aliment". It has no slot control.
 ///
 /// Every change is saved at once (`SlotFoodEditor`): after a short pause the food is saved and asked from the
 /// server. "OK" only closes. The sheet follows the food by its id, so it stays on it when it is split out of an
@@ -101,7 +101,7 @@ struct SlotFoodSheet: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
-    /// "Signaler", the sheet's secondary action between "OK" and "Supprimer l'aliment" (website#205): it opens
+    /// "Signaler", the sheet's secondary action between "OK" and "Supprimer l'aliment": it opens
     /// "Signaler une imprécision", as the add screen's rows offered it before a slot's foods moved to this sheet.
     private var reportButton: some View {
         Button {

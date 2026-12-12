@@ -5,7 +5,7 @@ import PocketNutritionCore
 
 /// What the add screen lists, by state (meal-logging decision 12): the phone's data while the field is
 /// empty (tabs Récents · Favoris · Mes plats), the catalogue and the matching dishes while typing (pills
-/// Tout · Aliments · Vendu en magasin · Mes plats, website#211).
+/// Tout · Aliments · Vendu en magasin · Mes plats).
 extension MealBuilderView {
 
     // MARK: - Field empty
@@ -80,8 +80,7 @@ extension MealBuilderView {
         // A dish keeps foods, never a typed energy figure.
         if !mode.isDish, let kcal = parseQuickAddKcal(query) {
             AddSection(title: nil) {
-                // Its title already says "Ajouter 350 kcal": the "+" reads it as it is, not "Ajouter Ajouter…"
-                // (website#208).
+                // Its title already says "Ajouter 350 kcal": the "+" reads it as it is, not "Ajouter Ajouter…".
                 AddRow(
                     thumbnail: .symbol("bolt.fill"), title: t.quickAddRow(kcal), detail: t.quickAddNote,
                     isAdded: false, addA11yLabel: t.quickAddRow(kcal), onAdd: { addQuickAdd(kcal, fromQuery: true) })
@@ -127,7 +126,7 @@ extension MealBuilderView {
         shortcuts.starredFoods.filter { dishNameMatches(name: $0.label, query: query) }
     }
 
-    /// Tout's catalogue in two sections (T3, website#211, `tout-sections`): "Aliments", then "Vendu en magasin"
+    /// Tout's catalogue in two sections (T3, `tout-sections`): "Aliments", then "Vendu en magasin"
     /// with the first two products and "Voir les N produits ›", which selects that pill. An empty one is hidden.
     @ViewBuilder
     private func toutCatalogue(_ catalogue: [IngredientSuggestion]) -> some View {
@@ -192,7 +191,7 @@ extension MealBuilderView {
 
     /// Tout · Aliments · Vendu en magasin · Mes plats, each with its count. A pill at 0 stays in place, dimmed,
     /// so the pills never move while typing. The row's right edge fades into the page, so a pill that runs past
-    /// it reads as "scrolls" rather than as cut (website#211).
+    /// it reads as "scrolls" rather than as cut.
     private func pills(_ counts: SearchFilterCounts) -> some View {
         let t = Strings.active
         return ScrollView(.horizontal, showsIndicators: false) {
@@ -206,7 +205,7 @@ extension MealBuilderView {
                     }
                     pillButton(name: name, count: counts.count(candidate), isSelected: pill == candidate) {
                         pill = candidate
-                        // A filter is chosen to look at the results: the keyboard goes, the query stays (website#210).
+                        // A filter is chosen to look at the results: the keyboard goes, the query stays.
                         isQueryFocused = false
                     }
                 }

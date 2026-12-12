@@ -3,7 +3,7 @@
 import SwiftUI
 import PocketNutritionCore
 
-/// The last add, at the top of the add screen's slot bar (website#211, variant D+1):
+/// The last add, at the top of the add screen's slot bar (variant D+1):
 ///
 /// ```
 /// Pizza margherita · 480 kcal          Annuler
@@ -12,7 +12,7 @@ import PocketNutritionCore
 /// [               OK               ]
 /// ```
 ///
-/// While it is open it stands in for the bar's summary and "Terminé" (website#223). Its "OK" only closes it, since
+/// While it is open it stands in for the bar's summary and "Terminé". Its "OK" only closes it, since
 /// every change is already saved; so do the next add, a new search, and its food leaving the slot (`AddStrip`).
 ///
 /// The ladder and the weight row are the food sheet's `PortionLadder`, unchanged, and every change goes to the same
@@ -23,7 +23,7 @@ import PocketNutritionCore
 /// above the keyboard.
 ///
 /// A food added without its figures (offline, or the server out of reach) shows the retry line under the first
-/// line (website#212), as under its slot.
+/// line, as under its slot.
 ///
 /// Several foods added at once (a recipe, a dish, a dictation) show the first line only, with their summed kcal:
 /// a portion ladder means nothing for several foods, whose sheets are a tap away in the tray. So does a quick

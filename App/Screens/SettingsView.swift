@@ -3,7 +3,7 @@
 import SwiftUI
 import PocketNutritionCore
 
-/// Language and the backend server — the two every-day-adjustable knobs, split out of `AboutView`
+/// Language, the vault, targets and the servers — the knobs a user comes back to, split out of `AboutView`
 /// so that About and Settings are two distinct destinations instead of one screen that mixed
 /// licence/attribution obligations with things a user actually comes back to change.
 ///
@@ -16,16 +16,8 @@ struct SettingsView: View {
     /// `nil` selects "Automatique"/"Automatic" — see `LanguageSettings.override`.
     @State private var languageSelection: String? = LanguageSettings.shared.override
 
-    /// Prefilled with whatever was last saved, valid or not — see `ApiSettings.customRawValue`.
-    @State private var serverURLInput: String = ApiSettings.customRawValue ?? ""
-    @State private var serverURLInvalid = false
-
-    // Recognition server (photo and voice): separate from the API-server override above, which is left alone.
-    @State private var recognitionURLInput: String = RecognitionSettings.rawURL ?? ""
-    @State private var recognitionKeyInput = ""
-    @State private var hasRecognitionKey = RecognitionSettings.hasApiKey()
-    @State private var recognitionMessage: String?
-    @State private var recognitionMessageIsError = false
+    /// The Serveurs card's first line, read again whenever Settings shows (a server may have changed below).
+    @State private var serversSummary = ServerSettingsReading.summaryStatus
 
     @AppStorage(TargetsFeature.defaultsKey) private var isTargetsEnabled = TargetsFeature.defaultEnabled
 
@@ -37,14 +29,14 @@ struct SettingsView: View {
                     nutrientsShownRow
                     vaultSection
                     targetsSection
-                    serverSection
-                    recognitionSection
+                    serversCard
                     aboutRow
                 }
                 .padding(20)
             }
             .background(PnColor.surfacePaper)
             .navigationTitle(Strings.active.settingsTitle)
+            .onAppear { serversSummary = ServerSettingsReading.summaryStatus }
         }
     }
 
@@ -89,8 +81,7 @@ struct SettingsView: View {
 
     // MARK: - Sections
 
-    /// Automatique/Français/English — an every-user setting, unlike `serverSection`'s contributor-only
-    /// escape hatch, which is why this sits above it.
+    /// Automatique/Français/English — an every-user setting, which is why it comes first.
     private var languageSection: some View {
         section(Strings.active.aboutLanguageTitle) {
             Picker(Strings.active.aboutLanguageTitle, selection: $languageSelection) {
@@ -127,85 +118,47 @@ struct SettingsView: View {
         }
     }
 
-    /// A contributor-facing escape hatch: point the app at a self-hosted server instead of the
-    /// official one. Not something the average user needs, which is why it is the last section here.
-    private var serverSection: some View {
-        section(Strings.active.aboutServerTitle) {
-            paragraph(Strings.active.aboutServerBody)
-
-            HStack(spacing: 8) {
-                // The current server doubles as the placeholder: greyed out and gone the moment an
-                // override exists, rather than restated in a line of its own above the field.
-                TextField(ApiSettings.baseURL.absoluteString, text: $serverURLInput)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .font(.footnote)
-
-                // An icon next to the field it acts on, not a second full-width text button below —
-                // "reset" reads faster as a glyph beside the value it clears than as a sentence.
-                Button {
-                    resetServerURL()
-                } label: {
-                    Image(systemName: "arrow.uturn.backward.circle")
-                }
-                .foregroundStyle(PnColor.inkSoft)
-                .accessibilityLabel(Strings.active.aboutServerReset)
-            }
-
-            if serverURLInvalid {
-                Text(Strings.active.aboutServerInvalid)
-                    .font(.footnote)
-                    .foregroundStyle(PnColor.statusBad)
-            }
-
-            Button(Strings.active.aboutServerApply) { applyServerURL() }
-                .buttonStyle(PrimaryButtonStyle())
-        }
-    }
-
-    /// The recognition server, for photos and voice: address plus API key (masked, stored in the Keychain).
-    /// The body says plainly where photos and recordings go and how long it stays on the phone, then the recognition notice
-    /// says what the project's own server is (website#229).
-    private var recognitionSection: some View {
+    /// Serveurs: one card for the three servers the app talks to, saying whether they are all the official
+    /// ones and what they are for. Their addresses and states are one level down (`ServersView`).
+    private var serversCard: some View {
         let t = Strings.active
-        return section(t.recognitionSettingsTitle) {
-            paragraph(t.recognitionSettingsBody)
-            paragraph(t.recognitionNoticeBody)
-
-            TextField(t.recognitionServerLabel, text: $recognitionURLInput)
-                .textFieldStyle(.roundedBorder)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
-                .font(.footnote)
-
-            SecureField(
-                hasRecognitionKey ? t.recognitionKeySavedPlaceholder : t.recognitionKeyLabel,
-                text: $recognitionKeyInput
-            )
-            .textFieldStyle(.roundedBorder)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .font(.footnote)
-
-            if let recognitionMessage {
-                Text(recognitionMessage)
+        return NavigationLink {
+            ServersView()
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    ServerIconBadge(systemImage: "server.rack")
+                    Text(t.serversTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(PnColor.inkDefault)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(PnColor.inkSoft)
+                        .accessibilityHidden(true)
+                }
+                Text(serversSummary == .official ? t.serversSummaryOfficial : t.serversSummaryCustom)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(PnColor.inkDefault)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(t.serversSummaryWhat)
                     .font(.footnote)
-                    .foregroundStyle(recognitionMessageIsError ? PnColor.statusBad : PnColor.inkSoft)
+                    .foregroundStyle(PnColor.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-
-            Button(t.recognitionSave) { saveRecognition() }
-                .buttonStyle(PrimaryButtonStyle())
-            Button(t.recognitionClear) { clearRecognition() }
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.inkSoft)
+            .multilineTextAlignment(.leading)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .pnCard()
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settings-servers")
     }
 
     /// Entry point to the cloud vault: its own screen, since it is an account flow and not a single field.
-    /// It sits above the server fields: the one account feature, and the one that unlocks voice and photo.
+    /// It sits above the Serveurs card: the one account feature, and the one that unlocks voice and photo.
     private var vaultSection: some View {
         let t = Strings.active
         return section(t.vaultTitle) {
@@ -214,54 +167,6 @@ struct SettingsView: View {
                 .buttonStyle(PrimaryButtonStyle())
         }
         .sheet(isPresented: $showVault) { VaultView() }
-    }
-
-    private func saveRecognition() {
-        let t = Strings.active
-        do {
-            try RecognitionSettings.save(urlText: recognitionURLInput, apiKey: recognitionKeyInput)
-            recognitionKeyInput = ""
-            hasRecognitionKey = true
-            recognitionMessage = t.recognitionSaved
-            recognitionMessageIsError = false
-        } catch {
-            recognitionMessageIsError = true
-            switch error {
-            case .invalidURL: recognitionMessage = t.recognitionInvalidURL
-            case .keychain: recognitionMessage = t.recognitionSaveFailed
-            case .keyRequiredForNewHost: recognitionMessage = t.recognitionKeyRequiredForNewHost
-            }
-        }
-    }
-
-    private func clearRecognition() {
-        recognitionKeyInput = ""
-        guard RecognitionSettings.clear() else {
-            recognitionMessage = Strings.active.recognitionClearFailed
-            recognitionMessageIsError = true
-            return
-        }
-        recognitionURLInput = ""
-        hasRecognitionKey = false
-        recognitionMessage = nil
-    }
-
-    // MARK: - Server override actions
-
-    private func applyServerURL() {
-        let accepted = ApiSettings.setCustomBaseURL(serverURLInput)
-        serverURLInvalid = !accepted
-        // A successful reset (empty input) clears the field back to its "no override" state, same
-        // as tapping the explicit reset button below.
-        if accepted && serverURLInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            serverURLInput = ""
-        }
-    }
-
-    private func resetServerURL() {
-        ApiSettings.reset()
-        serverURLInput = ""
-        serverURLInvalid = false
     }
 
     // MARK: - Building blocks

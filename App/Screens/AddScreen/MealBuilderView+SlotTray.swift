@@ -3,10 +3,10 @@
 import SwiftUI
 import PocketNutritionCore
 
-/// The slot, live, at the bottom of the add screen (website#201 part C, the owner's "live view of the slot"):
+/// The slot, live, at the bottom of the add screen (the owner's "live view of the slot"):
 /// what the slot of that day holds now, including what was just added. Nothing waits for a save.
 ///
-/// Collapsed: the last add's strip (`AddStripView`, website#211) alone while it is open (website#223); once its
+/// Collapsed: the last add's strip (`AddStripView`) alone while it is open; once its
 /// "OK" closes it, "Déjeuner · 3 aliments ⌃", the slot's kcal and P/G/L, and "+ 1 en calcul…" (or "+ 1 à
 /// calculer" offline) for foods still waiting for their figures, which the total leaves out; "Terminé" on the
 /// right closes the screen. Pulled up: "Mon déjeuner", the slot's rows as Aujourd'hui and the Journal show them
@@ -89,7 +89,7 @@ extension MealBuilderView {
             .accessibilityElement(children: .combine)
             .accessibilityHint(t.addTrayExpandA11y)
             .accessibilityIdentifier("tray-figure")
-            // Everything is saved already: "Terminé" only says so and closes, as "Fermer" does (website#204).
+            // Everything is saved already: "Terminé" only says so and closes, as "Fermer" does.
             Button { dismiss() } label: {
                 Text(t.addDone).lineLimit(1).padding(.horizontal, 20)
             }
@@ -118,7 +118,7 @@ extension MealBuilderView {
                         .foregroundStyle(PnColor.inkSoft)
                 }
             }
-            // Typed calorie figures and foods still "en calcul…": no macros known, never "P 0 g" (website#207).
+            // Typed calorie figures and foods still "en calcul…": no macros known, never "P 0 g".
             if let sums, sums.meals > 0, showsMacros {
                 SlotMacroLine(sums: sums)
             }
@@ -173,7 +173,7 @@ extension MealBuilderView {
                     ScrollView {
                         SlotFoodList(
                             foods: slotFoods,
-                            openFood: { openFood = TrayFood(id: $0.id) },
+                            editSlotFood: { editSlotFood = TrayFood(id: $0.id) },
                             deleteFood: { food in Task { await editor.delete(food.id) } })
                             .padding(16)
                     }

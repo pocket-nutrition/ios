@@ -8,7 +8,7 @@ import PocketNutritionCore
 ///
 /// The figures follow the `day-slot-totals` rule (each rounded once from its own sum) and print through
 /// `formatGroupedNumber`. No time is shown (decision 13): a meal's time stays stored, for order and the
-/// vault record. Each slot is `SlotSection`, the same as on Aujourd'hui (website#201): a food moves to
+/// vault record. Each slot is `SlotSection`, the same as on Aujourd'hui: a food moves to
 /// another slot from its own sheet.
 ///
 /// `JournalView` owns the sheets and the builder; this view reports taps through its closures.
@@ -19,7 +19,7 @@ struct JournalDayView<Header: View, Footer: View>: View {
     /// A slot's "+", for the selected day.
     let add: (MealSlot, Date) -> Void
     /// A food's row: its sheet.
-    let openFood: (MealItem) -> Void
+    let editSlotFood: (MealItem) -> Void
     let deleteFood: (MealItem) -> Void
     let openCapture: (RecognitionEntry) -> Void
     /// The slot menu's "Enregistrer comme plat", with every food of the slot.
@@ -59,7 +59,7 @@ struct JournalDayView<Header: View, Footer: View>: View {
                         captures: day.captures(in: slot),
                         openingCaptureId: openingCaptureId,
                         actions: SlotActions(
-                            add: { add(slot, selectedDay) }, openCapture: openCapture, openFood: openFood,
+                            add: { add(slot, selectedDay) }, openCapture: openCapture, editSlotFood: editSlotFood,
                             deleteFood: deleteFood, saveDish: saveDish,
                             deleteSlot: { day.meals(in: slot).forEach(store.delete) }))
                 }

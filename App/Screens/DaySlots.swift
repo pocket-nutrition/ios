@@ -36,7 +36,7 @@ struct DayMeals {
     /// The day's meals as vault records, the shape Core's slot functions work on.
     var records: [MealRecordPayload] { meals.map(\.record) }
 
-    /// The slot's foods as one list (`slotFoods`, website#201): meals oldest first, each meal's foods in order.
+    /// The slot's foods as one list (`slotFoods`): meals oldest first, each meal's foods in order.
     func foods(in slot: MealSlot) -> [MealItem] {
         let items = Dictionary(meals.flatMap(\.items).map { ($0.recordId, $0) }, uniquingKeysWith: { first, _ in first })
         return slotFoods(records, slot: slot, calendar: calendar).compactMap { items[$0.item.id] }
@@ -51,7 +51,7 @@ struct DayMeals {
     var energyKcal: Double { meals.reduce(0) { $0 + $1.totals.energyKcal } }
 
     /// Whether the slot prints its P/G/L line (`showsMacros`): typed calorie figures and foods still awaiting
-    /// theirs have no macros to show, never "P 0 g" (website#207).
+    /// theirs have no macros to show, never "P 0 g".
     func showsMacros(in slot: MealSlot) -> Bool {
         PocketNutritionCore.showsMacros(slotFoods(records, slot: slot, calendar: calendar))
     }

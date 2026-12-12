@@ -49,7 +49,7 @@ struct PortionLadder: View {
     /// both ends the typing and closes the row, where a separate "Terminé" used to do only the first.
     var isValueFieldFocused: FocusState<Bool>.Binding
 
-    /// The add screen's strip (website#211) has no row "OK" under it: given this, an "OK" sits right of the
+    /// The add screen's strip has no row "OK" under it: given this, an "OK" sits right of the
     /// field while typing, and ends the typing. Nil in the food sheet, whose own "OK" is right below.
     var onDone: (() -> Void)?
 
@@ -116,7 +116,7 @@ struct PortionLadder: View {
         .animation(.easeInOut(duration: 0.2), value: isValueFieldFocused.wrappedValue)
         .onChange(of: isValueFieldFocused.wrappedValue) { _, focused in
             onEditingChange(focused)
-            // The value comes selected, so typing replaces it rather than adding digits to it (website#211). The
+            // The value comes selected, so typing replaces it rather than adding digits to it. The
             // field is the first responder once the focus has landed, hence the next turn of the run loop.
             if focused {
                 DispatchQueue.main.async {
@@ -204,7 +204,7 @@ struct PortionLadder: View {
                         row = selectPortion(row, factor: factor)
                     }
                 case .pack(let label, let grams):
-                    // The whole pack (website#215): a point on the ladder, at the factor that turns the
+                    // The whole pack: a point on the ladder, at the factor that turns the
                     // base portion into the pack, so it taps and lights up like a multiplier.
                     let factor = row.basePortionG > 0 ? Double(grams) / row.basePortionG : nil
                     shortcutButton(label, active: factor.map { isPortionActive(row, factor: $0) } ?? false) {

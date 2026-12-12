@@ -91,7 +91,7 @@ struct JournalCaptureRow: View {
             default: return s.voiceFailedKept
             }
         case .unrecoverable:
-            // Refused by the server's allow-list (website#232): the row says why, not just "failed".
+            // Refused by the server's allow-list: the row says why, not just "failed".
             return entry.endReason == .notAllowed ? s.recognitionClosedBody : s.voiceUnrecoverable
         }
     }

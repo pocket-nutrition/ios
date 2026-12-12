@@ -64,7 +64,7 @@ struct SearchFilterVectorTests {
         }
     }
 
-    @Test("the pills read Tout, Aliments, Vendu en magasin, Mes plats (website#211)")
+    @Test("the pills read Tout, Aliments, Vendu en magasin, Mes plats")
     func pillOrder() {
         #expect(SearchPill.allCases == [.all, .foods, .products, .dishes])
     }

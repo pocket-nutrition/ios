@@ -22,9 +22,9 @@
 
       Health      The vault records: the meal journal and the daily-targets profile once a vault account is
                   linked, and the voice and photo results. Encrypted on the phone; the server only holds
-                  ciphertext it cannot read. Declared anyway, to be safe (owner, 2026-12-05, #139). Linked.
+                  ciphertext it cannot read. Declared anyway, to be safe (owner, 2026-12-05). Linked.
       CoarseLocation  The country Cloudflare attaches to a request, kept in the proxy logs for 30 days. Never
-                  used as a location; declared to be safe (owner, 2026-12-05, #139). Linked.
+                  used as a location; declared to be safe (owner, 2026-12-05). Linked.
       UserID      The vault account's username, which voice and photo capture require. Linked (it is the
                   account).
       OtherUserContent  "Report an inaccuracy" (POST /feedback): the food name, the flagged fields and
@@ -43,11 +43,11 @@
                   - PhotosorVideos and AudioData: the meal photo (re-encoded on the phone, no metadata) and
                     the voice recording are kept in memory by the recognition service only until they are
                     processed, and the workers delete them after each stage, so no copy outlives the
-                    request (checked in code 2026-12-05, #224, #139). The project's recognition service is
+                    request (checked in code 2026-12-05). The project's recognition service is
                     not open to the public: it refuses every vault account that is not on its allow-list
                     (the project's own accounts) or its demo list (App Review, served by an in-cluster stub
-                    that keeps nothing), before anything is queued (website#232). So no user's recording
-                    reaches the worker Mac whose speech tool logs transcripts (#230). Recheck both if the
+                    that keeps nothing), before anything is queued. So no user's recording
+                    reaches the worker Mac whose speech tool logs transcripts. Recheck both if the
                     service opens to users. Unchecked in App Store Connect by the owner on 2026-12-05.
                   - the meal analysed (POST /nutrition): the body is not logged; only a failing request's
                     error log may name the food.

@@ -2,7 +2,7 @@
 
 import Foundation
 
-// When pending foods are asked again (website#212): every 30 s while the app is in front, one attempt at a time.
+// When pending foods are asked again: every 30 s while the app is in front, one attempt at a time.
 // Android has the same rules with the same test cases (`PendingRetry.kt`, `PendingRetryTest`).
 
 /// The retry schedule of the foods saved without their figures. Pure: the caller passes the time and runs the

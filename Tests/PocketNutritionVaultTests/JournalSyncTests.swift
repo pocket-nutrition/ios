@@ -18,17 +18,20 @@ final class MealsVault: VaultServing, @unchecked Sendable {
     var full = false
     /// Another device writing between this phone's pull and its push.
     var beforePut: (() -> Void)?
+    /// Another device writing between this phone's pull and its delete.
+    var beforeDelete: (() -> Void)?
 
     func store(
         id: String, type: String = "meal", revision: Int, keyId: String = "user", ciphertext: String,
-        deleted: Bool = false
+        deleted: Bool = false, updatedAt: String? = nil
     ) {
         lock.withLock {
             seq += 1
-            let json: [String: Any] = [
+            var json: [String: Any] = [
                 "id": id, "type": type, "scope_id": NSNull(), "revision": revision, "key_id": keyId,
                 "ciphertext": ciphertext, "deleted": deleted, "seq": seq,
             ]
+            if let updatedAt { json["updated_at"] = updatedAt }
             records[id] = try! JSONDecoder().decode(
                 VaultRecord.self, from: JSONSerialization.data(withJSONObject: json))
         }
@@ -40,10 +43,12 @@ final class MealsVault: VaultServing, @unchecked Sendable {
         let page = Array(newer.prefix(pageSize))
         let body: [String: Any] = [
             "records": page.map { r in
-                [
+                var json: [String: Any] = [
                     "id": r.id, "type": r.type, "scope_id": NSNull(), "revision": r.revision, "key_id": r.keyId,
                     "ciphertext": r.ciphertext, "deleted": r.deleted, "seq": r.seq,
-                ] as [String: Any]
+                ]
+                if let updatedAt = r.updatedAt { json["updated_at"] = updatedAt }
+                return json
             },
             "cursor": page.last?.seq ?? since, "has_more": newer.count > page.count,
         ]
@@ -65,6 +70,10 @@ final class MealsVault: VaultServing, @unchecked Sendable {
 
     func deleteRecord(apiKey: String, id: String, revision: Int) async throws {
         if offline { throw VaultError.offline }
+        if let hook = beforeDelete {
+            beforeDelete = nil
+            hook()
+        }
         guard let current = lock.withLock({ records[id]?.revision }) else { throw VaultError.outcome(.other(404)) }
         guard revision == current + 1 else { throw VaultError.outcome(.revisionConflict) }
         let type = lock.withLock { records[id]?.type ?? "meal" }

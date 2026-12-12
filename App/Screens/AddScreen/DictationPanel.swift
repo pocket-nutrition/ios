@@ -3,7 +3,7 @@
 import SwiftUI
 import PocketNutritionCore
 
-/// The dictation panel (website#202, variant B): what Dicter opens while it records, inset at the bottom of the
+/// The dictation panel (variant B): what Dicter opens while it records, inset at the bottom of the
 /// add screen over a scrim. "Dictée · Dîner", one hint, a ring with the seconds out of 60, the input level, one
 /// wide "Arrêter et envoyer" and "Effacer" under it. A swipe does nothing: the panel ends with a button, 60 s,
 /// or the screen being left (which stops and keeps the clip).
@@ -79,8 +79,6 @@ struct DictationPanel: View {
                 .foregroundStyle(isNearLimit ? PnColor.onSoftWarn : PnColor.inkSoft)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            // What the clip goes to, in short; its "i" opens the full notice while the recording goes on (website#229).
-            RecognitionNoticeButton(showsShortLine: true)
         }
     }
 }

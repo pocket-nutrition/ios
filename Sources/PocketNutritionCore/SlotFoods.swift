@@ -2,7 +2,7 @@
 
 import Foundation
 
-// One slot view (website#201): a slot of a day is one list of foods, whatever saved meal each food came from.
+// One slot view: a slot of a day is one list of foods, whatever saved meal each food came from.
 // These functions map what the person does to a food (add, edit, delete, undo) and the copy of yesterday's
 // foods ("J'ai mangé la même chose qu'hier", "Comme hier midi", "Comme hier soir") back to the meal records the
 // journal stores, without changing the record's shape (`MealRecordPayload` v2, per-food `macros` and the local
@@ -34,7 +34,7 @@ public func recordSlot(_ meal: MealRecordPayload, calendar: Calendar = .current)
         ?? mealSlot(for: Date(timeIntervalSince1970: meal.savedAt), calendar: calendar)
 }
 
-/// How many meals `meals` hold: one per local day and slot with at least one record (website#226). Since every food
+/// How many meals `meals` hold: one per local day and slot with at least one record. Since every food
 /// is saved as its own record, the record count is a food count; an older record holding several foods is one meal.
 public func journalMealCount(_ meals: [MealRecordPayload], calendar: Calendar = .current) -> Int {
     Set(meals.map { meal in
@@ -62,8 +62,7 @@ public func isAwaitingFigures(_ item: MealRecordPayload.Item, in meal: MealRecor
 
 /// Whether a slot (or a day) prints its "P 37 g · G 78 g · L 14 g" line: only when one of `foods` brings macros of
 /// its own into the sums. A quick add's macros are unknown, a food awaiting its figures is left out of the sums,
-/// and an unavailable food counts nothing: with only those, the line would print "P 0 g" as if it were known
-/// (website#207).
+/// and an unavailable food counts nothing: with only those, the line would print "P 0 g" as if it were known.
 public func showsMacros(_ foods: [SlotFood]) -> Bool {
     foods.contains { !isQuickAdd($0.item) && $0.item.isAvailable && !$0.isAwaitingFigures }
 }
@@ -263,7 +262,7 @@ public func undoing(_ patch: JournalPatch, originals: [MealRecordPayload], now: 
 
 // MARK: - The same as yesterday
 
-/// The slots of yesterday an empty slot of today offers to copy, in the order of their lines (website#222).
+/// The slots of yesterday an empty slot of today offers to copy, in the order of their lines.
 /// Déjeuner and Dîner offer yesterday's lunch and yesterday's dinner, since people eat the evening's leftovers
 /// the next day at lunch; Petit-déjeuner and En-cas offer yesterday's same slot.
 public func sameAsYesterdaySources(for slot: MealSlot) -> [MealSlot] {

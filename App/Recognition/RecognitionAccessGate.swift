@@ -5,7 +5,7 @@ import PocketNutritionCore
 import PocketNutritionVault
 
 /// Whether the recognition server in use takes this account's captures, asked before recording or
-/// photographing (website#232). Same rules as Android.
+/// photographing. Same rules as Android.
 ///
 /// A server set with a shared key is never asked: the key is not subject to the allow-list. Otherwise a
 /// one-minute drop token, minted only for this, proves the account to `GET /access`. When anything is

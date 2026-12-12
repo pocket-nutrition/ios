@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-/// Where a recording stands on the dictation panel's ring (website#202): 60 s at most, a warning from 50 s.
+/// Where a recording stands on the dictation panel's ring: 60 s at most, a warning from 50 s.
 public enum DictationPhase: Equatable, Sendable {
     /// Before 50 s: "sur 60 s" under the seconds, the usual hint.
     case recording

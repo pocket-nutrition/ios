@@ -5,7 +5,7 @@ import SwiftUI
 extension Text {
 
     /// A text that may hold grouped figures ("1 148 kcal"), with every U+202F NARROW NO-BREAK SPACE drawn in
-    /// the serif (website#227).
+    /// the serif.
     ///
     /// `grouped-number` separates French thousands with U+202F. SF Pro draws that space at about a ninth of
     /// an em, so a semibold "1 148" reads "1148"; New York, the app's serif, draws it at about a fifth, and the

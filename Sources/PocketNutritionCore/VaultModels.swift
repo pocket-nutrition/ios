@@ -122,6 +122,8 @@ public struct VaultRecord: Codable, Equatable, Sendable {
     public let ciphertext: String
     public let deleted: Bool
     public let seq: Int
+    /// The server's last write to the record, ISO 8601 (see `vaultTimestampSeconds`). Absent from older servers.
+    public let updatedAt: String?
 
     public var isInboxDrop: Bool { keyId == VaultProtocol.inboxKeyId }
 
@@ -129,6 +131,7 @@ public struct VaultRecord: Codable, Equatable, Sendable {
         case id, type, revision, ciphertext, deleted, seq
         case scopeId = "scope_id"
         case keyId = "key_id"
+        case updatedAt = "updated_at"
     }
 }
 

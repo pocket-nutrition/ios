@@ -116,7 +116,7 @@ public struct MealRecordPayload: Codable, Equatable, Sendable {
     public var nutrients: NutrientTotals?
     /// Written only as `true`: the record's figures are still to be asked from `POST /nutrition` (a food just
     /// added or edited, offline or while the server answers; a meal a food left, whose nutrients changed).
-    /// Local: the vault sync holds such a record back until it is computed (website#201 part C), so it never
+    /// Local: the vault sync holds such a record back until it is computed, so it never
     /// reaches another device. Additive, like the item fields: an older reader ignores it.
     public var pending: Bool?
 

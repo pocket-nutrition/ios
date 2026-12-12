@@ -11,7 +11,7 @@ extension MealBuilderView {
 
     /// The design system's `input` role: an explicit `inkSoft` placeholder (the platform default measured
     /// 1.72:1 on white) and the brand-green focus border. No microphone: dictating is the Dicter tile's
-    /// (website#202), and the keyboard has its own dictation for the search.
+    /// job, and the keyboard has its own dictation for the search.
     var searchField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(PnColor.inkSoft)

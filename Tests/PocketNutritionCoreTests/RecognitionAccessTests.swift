@@ -5,7 +5,7 @@ import Testing
 
 @testable import PocketNutritionCore
 
-/// The recognition server's allow-list (website#232): when the app holds back a capture, and how a refused
+/// The recognition server's allow-list: when the app holds back a capture, and how a refused
 /// upload ends. Android asserts the same cases.
 @Suite("recognition access")
 struct RecognitionAccessTests {

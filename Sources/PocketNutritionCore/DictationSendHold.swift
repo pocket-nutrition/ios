@@ -8,7 +8,7 @@ public enum DictationHoldAction: Equatable, Sendable {
     case erase(String)
 }
 
-/// Cancel after stop (website#202): a stopped clip waits 5 s behind "Dictée envoyée · Annuler" before it is
+/// Cancel after stop: a stopped clip waits 5 s behind "Dictée envoyée · Annuler" before it is
 /// uploaded, so "Annuler" deletes a clip that never left the phone. The snackbar shows exactly while `held` is
 /// set. Same cases as Android's `DictationSendHold`.
 ///

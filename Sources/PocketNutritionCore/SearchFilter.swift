@@ -2,13 +2,13 @@
 
 import Foundation
 
-// The add screen's filters while typing (meal-logging topic 3, decision 12; website#211): the pills Tout ·
+// The add screen's filters while typing (meal-logging topic 3, decision 12): the pills Tout ·
 // Aliments · Vendu en magasin · Mes plats. Mes plats filters the phone's dishes by name; Aliments and Vendu en
 // magasin filter the API results by their `productType`; Tout lists the foods, then two products (T3). The
 // `search-filter`, `dish-name-match`, `search-filter-counts` and `tout-sections` suites are the contract;
 // Android's `SearchFilter.kt` is the same rules.
 
-/// The pills shown while the search field holds text, in their on-screen order (website#211): the products
+/// The pills shown while the search field holds text, in their on-screen order: the products
 /// pill third, so its longer name is never cut by the screen edge.
 public enum SearchPill: String, CaseIterable, Sendable {
     case all, foods, products, dishes
@@ -86,7 +86,7 @@ public func searchFilterCounts(query: String, productTypes: [String?], dishNames
 /// How many products Tout shows before "Voir les N produits ›".
 public let toutShownProducts = 2
 
-/// Tout as two sections (T3, website#211): "Aliments" (every result that is not a product, curated foods and
+/// Tout as two sections (T3): "Aliments" (every result that is not a product, curated foods and
 /// results in neither pill, in server order), then "Vendu en magasin" with the first two products, and the N of
 /// "Voir les N produits ›", which selects the products pill. An empty section is hidden.
 public struct ToutSections<T> {

@@ -4,7 +4,7 @@ import Testing
 
 import PocketNutritionCore
 
-/// The add screen's strip of the last add (website#211, variant D+1) and the food a ticked row opens.
+/// The add screen's strip of the last add (variant D+1) and the food a ticked row opens.
 /// Android's `AddStripTest` runs the same cases.
 @Suite("add strip")
 struct AddStripTests {

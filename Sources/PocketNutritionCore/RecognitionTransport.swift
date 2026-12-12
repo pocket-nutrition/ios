@@ -40,7 +40,7 @@ public func recognitionCapturesURL(base: URL) -> URL? {
     recognitionURL(base: base, segments: ["captures"], query: [])
 }
 
-/// `{base}/access?vault_url=…`: whether the drop token's account may send captures (website#232).
+/// `{base}/access?vault_url=…`: whether the drop token's account may send captures.
 public func recognitionAccessURL(base: URL, vaultURL: String) -> URL? {
     recognitionURL(base: base, segments: ["access"], query: [URLQueryItem(name: "vault_url", value: vaultURL)])
 }
@@ -57,7 +57,7 @@ public func recognitionCaptureURL(
     return recognitionURL(base: base, segments: ["captures", id], query: query)
 }
 
-private func recognitionURL(base: URL, segments: [String], query: [URLQueryItem]) -> URL? {
+func recognitionURL(base: URL, segments: [String], query: [URLQueryItem]) -> URL? {
     guard var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return nil }
     // Built from the already-encoded path so an id containing "/" stays one segment (%2F) instead of
     // silently becoming two.

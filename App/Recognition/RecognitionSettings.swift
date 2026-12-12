@@ -21,6 +21,11 @@ enum RecognitionSettings {
     /// The raw URL text last saved, used to prefill the field even if it no longer validates.
     static var rawURL: String? { UserDefaults.standard.string(forKey: urlKey) }
 
+    /// The server in use, the official one unless another was saved. Reads no secret, so a view can ask.
+    static var baseURL: URL {
+        rawURL.flatMap(validatedRecognitionServerURL) ?? validatedRecognitionServerURL(defaultRecognitionServerURL)!
+    }
+
     static func hasApiKey(secrets: any SecretStoring = KeychainSecretStore.recognitionApiKey) -> Bool {
         ((try? secrets.read()) ?? nil)?.isEmpty == false
     }
@@ -30,8 +35,7 @@ enum RecognitionSettings {
     static func configuration(
         secrets: any SecretStoring = KeychainSecretStore.recognitionApiKey
     ) -> RecognitionConfiguration {
-        let url = rawURL.flatMap(validatedRecognitionServerURL)
-            ?? validatedRecognitionServerURL(defaultRecognitionServerURL)!
+        let url = baseURL
         let stored = ((try? secrets.read()) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         let trusted = stored != nil
             && !recognitionHostChanged(from: rawURL, to: url.absoluteString, hasStoredKey: true)
@@ -41,27 +45,26 @@ enum RecognitionSettings {
     enum SaveError: Error, Equatable {
         case invalidURL
         case keychain
-        /// The server host changed: the saved key belongs to the old host and must not be sent there.
-        case keyRequiredForNewHost
     }
 
-    /// Validates and stores both values. Nothing is written if either is invalid, so a rejected save
-    /// never leaves a half-configured state behind.
+    /// Validates and stores both values. Nothing is written if the URL is invalid or the Keychain fails, so a
+    /// rejected save never leaves a half-configured state behind. The key follows `recognitionKeyOnSave`: a typed
+    /// key is stored; an empty field keeps the stored key on the same host and deletes it on a new one, before
+    /// the new address is written, so the old host's key is never sent to the new host.
     static func save(
         urlText: String, apiKey: String,
         secrets: any SecretStoring = KeychainSecretStore.recognitionApiKey
     ) throws(SaveError) {
         guard let url = validatedRecognitionServerURL(urlText) else { throw .invalidURL }
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        if key.isEmpty {
-            // No key is fine (the official server needs none). Changing only the path or port keeps a
-            // stored key, and a new HOST never inherits the old host's key.
-            if hasApiKey(secrets: secrets),
-               recognitionHostChanged(from: rawURL, to: url.absoluteString, hasStoredKey: true) {
-                throw .keyRequiredForNewHost
-            }
-        } else {
+        switch recognitionKeyOnSave(
+            from: rawURL, to: url.absoluteString, typedKey: key, hasStoredKey: hasApiKey(secrets: secrets)
+        ) {
+        case .keep: break
+        case .replace:
             do { try secrets.write(key) } catch { throw .keychain }
+        case .drop:
+            do { try secrets.delete() } catch { throw .keychain }
         }
         UserDefaults.standard.set(url.absoluteString, forKey: urlKey)
     }

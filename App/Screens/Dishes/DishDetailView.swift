@@ -445,7 +445,7 @@ struct DishDetailView: View {
         return formatter.string(from: date)
     }
 
-    /// One portion of the dish, each food saved at once in the slot (website#201 part C) and computed by the
+    /// One portion of the dish, each food saved at once in the slot and computed by the
     /// editor, with the snackbar's "Annuler" on Aujourd'hui.
     private func addToMeal(_ dish: Dish, at date: Date) {
         let items = dish.portion().enumerated().map { index, item in

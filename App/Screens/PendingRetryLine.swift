@@ -3,8 +3,7 @@
 import SwiftUI
 import PocketNutritionCore
 
-/// The line under a slot, in a food's sheet and in the add screen's strip while a food waits for its figures
-/// (website#212):
+/// The line under a slot, in a food's sheet and in the add screen's strip while a food waits for its figures:
 ///
 /// ```
 /// ☁︎ Hors ligne · nouvel essai dans 24 s          Réessayer

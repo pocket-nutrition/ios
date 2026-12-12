@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import PocketNutritionCore
 import PocketNutritionVault
 import SwiftUI
 
@@ -40,17 +41,22 @@ struct PocketNutritionApp: App {
         _targetsSync = State(initialValue: TargetsSyncCoordinator(store: targets))
         let store = RecognitionEntryStore()
         _recognitionStore = State(initialValue: store)
-        _recognition = State(
-            initialValue: RecognitionCoordinator(
-                store: store,
-                // No vault account, no client: nothing is sent, and recordings wait on the phone.
-                makeClient: {
-                    guard VaultInbox.live() != nil else { return nil }
-                    return RecognitionClient(configuration: RecognitionSettings.configuration())
-                },
-                makeVault: { VaultInbox.live() },
-                requiresVault: true
-            ))
+        let recognition = RecognitionCoordinator(
+            store: store,
+            // No vault account, no client: nothing is sent, and recordings wait on the phone.
+            makeClient: {
+                guard VaultInbox.live() != nil else { return nil }
+                return RecognitionClient(configuration: RecognitionSettings.configuration())
+            },
+            makeVault: { VaultInbox.live() },
+            requiresVault: true
+        )
+        // A capture's result leaves the vault once it is imported, deleted or dismissed.
+        recognition.onDiscard = { journalSync.discardCapture(recordId: $0) }
+        journalSync.captureRecordsAwaitingImport = {
+            store.isBlocked ? nil : captureRecordIdsAwaitingImport(store.entries)
+        }
+        _recognition = State(initialValue: recognition)
     }
 
     /// Every tab's large title in the serif (New York, decision 9), as Aujourd'hui's was drawn by hand: the

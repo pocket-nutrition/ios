@@ -7,8 +7,8 @@ import PocketNutritionVault
 /// The meals kept on this device, with the dictations and meal photos that are not meals yet shown in their
 /// day as outlined "meal in progress" rows (see `JournalCaptureRow`).
 ///
-/// Two tabs show it (`RootTabView`): Aujourd'hui, today's slots then "Bilan du jour" (`TodayView`, step 3 of
-/// website#191), and Journal, one day at a time (`JournalDayView`, step 4). Both share this view's sheets,
+/// Two tabs show it (`RootTabView`): Aujourd'hui, today's slots then "Bilan du jour" (`TodayView`, step 3),
+/// and Journal, one day at a time (`JournalDayView`, step 4). Both share this view's sheets,
 /// captures and builder.
 ///
 /// This screen has no counterpart in the sandbox — the prototype persists nothing. It exists because
@@ -52,10 +52,10 @@ struct JournalView: View {
     /// The Journal's day. Today when the tab first shows.
     @State private var selectedDay = Date()
     @State private var isPickingDate = false
-    /// Adds, edits, moves, deletes and copies of single foods, with their undo snackbar (website#201).
+    /// Adds, edits, moves, deletes and copies of single foods, with their undo snackbar.
     @Environment(SlotFoodEditor.self) private var editor
     /// The food whose sheet is open.
-    @State private var openFood: FoodRef?
+    @State private var editSlotFood: FoodRef?
 
     var body: some View {
         NavigationStack {
@@ -136,7 +136,7 @@ struct JournalView: View {
                 DayDetailView(day: day.id, reader: targetsReader)
             }
             .sheet(isPresented: $isShowingQuestionnaire) { QuestionnaireView() }
-            .sheet(item: $openFood) { ref in SlotFoodSheet(itemId: ref.id) }
+            .sheet(item: $editSlotFood) { ref in SlotFoodSheet(itemId: ref.id) }
             .overlay(alignment: .bottom) {
                 if let offer = editor.offer, composerTarget == nil {
                     UndoSnackbar(offer: offer) { editor.undo() }
@@ -260,7 +260,7 @@ struct JournalView: View {
     private var today: some View {
         TodayView(
             add: { composerTarget = .slot($0, day: nil) },
-            openFood: { openFood = FoodRef(id: $0.id) },
+            editSlotFood: { editSlotFood = FoodRef(id: $0.id) },
             deleteFood: deleteFood,
             saveDish: { dishItems = DishItems(items: $0) },
             copyYesterday: { meals, slot in editor.copyYesterday(meals, to: slot) },
@@ -298,7 +298,7 @@ struct JournalView: View {
             selectedDay: $selectedDay,
             openingCaptureId: openingCaptureId,
             add: { slot, day in composerTarget = .slot(slot, day: day) },
-            openFood: { openFood = FoodRef(id: $0.id) },
+            editSlotFood: { editSlotFood = FoodRef(id: $0.id) },
             deleteFood: deleteFood,
             openCapture: open,
             saveDish: { dishItems = DishItems(items: $0) },

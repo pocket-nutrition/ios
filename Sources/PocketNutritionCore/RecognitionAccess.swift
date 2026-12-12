@@ -2,7 +2,7 @@
 
 import Foundation
 
-// The recognition server's allow-list (website#232). The project's server only takes captures from the vault
+// The recognition server's allow-list. The project's server only takes captures from the vault
 // accounts it lists; any other account is refused at `POST /captures` with 403 and the code below, and can
 // learn it first with `GET /access`. Same rules as Android.
 

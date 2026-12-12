@@ -6,7 +6,7 @@
 /// emits no `emoji` key at all in that case, and the distinction matters: a port that substitutes ""
 /// or a placeholder glyph renders a gap where the design expects nothing.
 ///
-/// `pack` is a product's whole pack, in the display unit (website#215): it sets the portion, like a
+/// `pack` is a product's whole pack, in the display unit: it sets the portion, like a
 /// multiplier at `grams / basePortionG`.
 public enum Shortcut: Equatable, Sendable {
     case multiplier(label: String, factor: Double)
@@ -26,7 +26,7 @@ public enum Shortcut: Equatable, Sendable {
 /// Two filters decide "usable". The item unit is excluded, because a countable thing is already
 /// covered by the multipliers and offering "1 carotte" beside "1 Part" is the same button twice. A
 /// product's `package` and `serving` units are excluded too: the API's `servingG`, `basePortionG` here,
-/// already is the serving resolved from them (website#215). And a unit whose weight rounds below 1 is
+/// already is the serving resolved from them. And a unit whose weight rounds below 1 is
 /// dropped, because a 0,2 g pinch is a button that adds nothing. Either filter can empty the list, and
 /// when it does the multipliers come back — which is how the stated invariant holds: **the result
 /// always has between 2 and 4 entries.**

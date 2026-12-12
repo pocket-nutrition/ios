@@ -4,7 +4,7 @@ import Foundation
 import Observation
 import PocketNutritionCore
 
-/// Runs Core's `PendingRetry` for the foods saved without their figures (website#212): an attempt asks every pending
+/// Runs Core's `PendingRetry` for the foods saved without their figures: an attempt asks every pending
 /// record, one attempt at a time, and while the app is in front a failed one is followed by another 30 s later. The
 /// retry line reads `schedule` and its "Réessayer" calls `retryNow()`. Nothing runs in the background: the timer
 /// stops when the app leaves the front, and coming back tries at once.

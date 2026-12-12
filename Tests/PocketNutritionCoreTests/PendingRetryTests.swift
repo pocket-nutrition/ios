@@ -4,7 +4,7 @@ import Testing
 
 import PocketNutritionCore
 
-/// Why a pending food waits, and when it is asked again (website#212). Android's `PendingOutcomeTest` and
+/// Why a pending food waits, and when it is asked again. Android's `PendingOutcomeTest` and
 /// `PendingRetryTest` run the same cases. The clock is a plain number, passed to each call.
 @Suite("pending retry")
 struct PendingRetryTests {

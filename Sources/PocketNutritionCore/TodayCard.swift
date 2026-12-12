@@ -103,7 +103,7 @@ private func lineUnit(_ key: String) -> String {
 /// kcal and g whole, mg and µg one decimal, all half-up; sodium becomes salt in g, one decimal (its target
 /// too). Unknown total: "—". No target: "17 g". Limit (max only): "0,5 g · limite 5 g". Any other target:
 /// "17 / 25 g" against min, else max, the same reference as day-progress's percent. A U+00A0 no-break space joins
-/// every figure to its unit (website#225).
+/// every figure to its unit.
 public func nutrientLine(lang: String, nutrientKey: String, total: Double?, target: LineTarget?) -> NutrientLine {
     let isSalt = nutrientKey == "sodiumMg"
     let unit = isSalt ? "g" : lineUnit(nutrientKey)

@@ -2,7 +2,7 @@
 
 import Foundation
 
-// Why a food is still waiting for its figures after `POST /nutrition` failed (website#212). Android has the same
+// Why a food is still waiting for its figures after `POST /nutrition` failed. Android has the same
 // rules with the same test cases (`PendingOutcome.kt`, `PendingOutcomeTest`).
 
 /// What the retry line says while a food waits: "Hors ligne" or "Serveur injoignable".

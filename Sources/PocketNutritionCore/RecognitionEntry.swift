@@ -21,7 +21,7 @@ public enum RecognitionEntryState: String, Equatable, Sendable, Codable {
 /// Why an entry ended without a result.
 public enum RecognitionEndReason: String, Equatable, Sendable, Codable {
     case expired, gone, failed, rejected, audioLost
-    /// The server does not take captures from this account (website#232): it will not be sent again.
+    /// The server does not take captures from this account: it will not be sent again.
     case notAllowed
 }
 
@@ -37,7 +37,7 @@ public enum UploadFailure: String, Equatable, Sendable, Codable {
     case tooLarge
     /// 415: retrying cannot help.
     case unsupportedMedia
-    /// 403 `account_not_allowed`: the server does not take captures from this account (website#232).
+    /// 403 `account_not_allowed`: the server does not take captures from this account.
     /// Sending again cannot help, so the entry ends and its recording is deleted.
     case accountNotAllowed
     /// A 2xx whose body carried no usable ticket id. Each retry may create another server ticket, so

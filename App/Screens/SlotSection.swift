@@ -3,7 +3,7 @@
 import SwiftUI
 import PocketNutritionCore
 
-// One slot view (website#201): the same slot on Aujourd'hui and in the Journal. The header (name, kcal, "+",
+// One slot view: the same slot on Aujourd'hui and in the Journal. The header (name, kcal, "+",
 // "•••"), the P/G/L line, then one row per food, whatever saved meal it came from. Tapping a food opens its
 // sheet (`SlotFoodSheet`); swiping it left uncovers "Supprimer", and a full swipe deletes it, with an undo
 // snackbar either way.
@@ -13,7 +13,7 @@ struct SlotActions {
     /// The header's "+".
     let add: () -> Void
     let openCapture: (RecognitionEntry) -> Void
-    let openFood: (MealItem) -> Void
+    let editSlotFood: (MealItem) -> Void
     let deleteFood: (MealItem) -> Void
     /// The menu's "Enregistrer comme plat", with every food of the slot.
     let saveDish: ([MealItem]) -> Void
@@ -24,7 +24,7 @@ struct SlotActions {
 struct SlotSection: View {
     let slotSums: SlotSums
     let foods: [MealItem]
-    /// The P/G/L line under the header (`showsMacros`, website#207).
+    /// The P/G/L line under the header (`showsMacros`).
     let showsMacros: Bool
     let captures: [RecognitionEntry]
     let openingCaptureId: String?
@@ -58,7 +58,7 @@ struct SlotSection: View {
             if foods.isEmpty {
                 SlotEmptyCard(slot: slot, offers: yesterdayOffers)
             } else {
-                SlotFoodList(foods: foods, openFood: actions.openFood, deleteFood: actions.deleteFood)
+                SlotFoodList(foods: foods, editSlotFood: actions.editSlotFood, deleteFood: actions.deleteFood)
             }
             ForEach(captures, id: \.localId) { entry in
                 SlotCaptureRow(
@@ -123,7 +123,7 @@ struct SlotMacroLine: View {
 /// (`PendingRetryLine`).
 struct SlotFoodList: View {
     let foods: [MealItem]
-    let openFood: (MealItem) -> Void
+    let editSlotFood: (MealItem) -> Void
     let deleteFood: (MealItem) -> Void
 
     @Environment(SlotFoodEditor.self) private var editor
@@ -136,14 +136,14 @@ struct SlotFoodList: View {
                     if index > 0 { Divider().overlay(PnColor.inkLine).padding(.leading, 14) }
                     SwipeToDeleteRow(onDelete: { deleteFood(item) }) {
                         Button {
-                            openFood(item)
+                            editSlotFood(item)
                         } label: {
                             SlotFoodRow(item: item, state: editor.state(of: item.id))
                         }
                         .buttonStyle(.plain)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityAction(named: Text(s.slotFoodEditA11y)) { openFood(item) }
+                    .accessibilityAction(named: Text(s.slotFoodEditA11y)) { editSlotFood(item) }
                     .accessibilityAction(named: Text(s.journalDelete)) { deleteFood(item) }
                     .accessibilityIdentifier("slot-food-\(item.label)")
                 }

@@ -5,14 +5,14 @@ import Network
 import Observation
 import PocketNutritionCore
 
-/// Everything the person does to the foods of a slot (website#201): add them from the add screen, edit one in
+/// Everything the person does to the foods of a slot: add them from the add screen, edit one in
 /// its sheet, delete it, put it back, copy one of yesterday's slots into today's. Each action is saved at once,
 /// through Core's `SlotFoods` functions (`addingFoods`, `editingFood`, `removingFood`, `undoing`,
 /// `copyingMeals`), which the unit tests pin.
 ///
 /// A food is its own record (part C). A record whose figures changed is written `pending` and asked from
 /// `POST /nutrition` here: "calcul…" while the request runs, "à calculer" when it could not be made. Pending
-/// records are asked again by `retry` (website#212): every 30 s while the app is in front, when it comes to the
+/// records are asked again by `retry`: every 30 s while the app is in front, when it comes to the
 /// front, when the network comes back and after any answer; one attempt at a time, and never two requests for one
 /// record.
 ///
@@ -90,7 +90,7 @@ final class SlotFoodEditor {
     /// Foods put into `slot` on `day`: one record each, dated `slotTime` (now in the slot of the moment, else the
     /// slot's usual time on that day), or `at` when given (a capture's time). Then the snackbar, whose "Annuler"
     /// deletes them all, unless `offersUndo` is false: the add screen carries its own "Annuler" in the slot bar's
-    /// strip (website#211) and takes the patch back with `undoAdd`.
+    /// strip and takes the patch back with `undoAdd`.
     @discardableResult
     func add(
         _ items: [MealItem], to slot: MealSlot, on day: Date, at date: Date? = nil, offersUndo: Bool = true
@@ -173,7 +173,7 @@ final class SlotFoodEditor {
         restore(patch, originals: offer.originals)
     }
 
-    /// The add screen strip's "Annuler" (website#211): the foods `patch` added are deleted, whatever their sheet or
+    /// The add screen strip's "Annuler": the foods `patch` added are deleted, whatever their sheet or
     /// the strip changed since, since an edit keeps a food's record.
     func undoAdd(_ patch: JournalPatch) {
         let ids = patch.upserts.flatMap(\.items).compactMap { UUID(uuidString: $0.id) }

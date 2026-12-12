@@ -39,7 +39,7 @@ extension VaultSyncPayload {
 
 extension MealRecordPayload: VaultSyncPayload {
     public static var recordTypes: Set<String> { ["meal"] }
-    /// A `pending` meal waits for its figures on this phone (website#201 part C): another device would show it
+    /// A `pending` meal waits for its figures on this phone: another device would show it
     /// without them, or compute it a second time.
     public var isHeld: Bool { isPending }
     public var recordId: String { id }

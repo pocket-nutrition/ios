@@ -26,6 +26,28 @@ public func recognitionHostChanged(from old: String?, to new: String, hasStoredK
     return oldHost == nil || oldHost != newHost
 }
 
+/// What saving the recognition server does with the API key. As Android's `recognitionKeyOnSave`.
+public enum RecognitionKeyOnSave: Equatable, Sendable {
+    /// Leave the Keychain as it is: the host is unchanged, or there is no key to protect.
+    case keep
+    /// Store the key typed in, for the address being saved.
+    case replace
+    /// Delete the stored key: it was saved for another host and is never sent to this one.
+    case drop
+}
+
+/// The key rule on save. A key typed in is stored for the new address. Left empty, it keeps the stored key while
+/// the host stays the same, and drops it when the host changes, so moving to a keyless server needs no key and a
+/// key never follows the address to another host. With no host on record a stored key is dropped too (see
+/// `recognitionHostChanged`).
+public func recognitionKeyOnSave(
+    from old: String?, to new: String, typedKey: String, hasStoredKey: Bool
+) -> RecognitionKeyOnSave {
+    if !typedKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .replace }
+    guard hasStoredKey, recognitionHostChanged(from: old, to: new, hasStoredKey: true) else { return .keep }
+    return .drop
+}
+
 /// Why a recognised item did not become a meal row.
 public enum ImportSkipReason: Equatable, Sendable {
     /// The server offered no candidate for it.

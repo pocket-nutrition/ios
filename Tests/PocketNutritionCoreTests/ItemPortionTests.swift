@@ -6,7 +6,7 @@ import Testing
 import PocketNutritionCore
 
 /// A saved meal item keeps its builder row's portion, so editing the meal reopens each row as it was
-/// entered and a method change still converts the weight (website#133). The same cases, and the same
+/// entered and a method change still converts the weight. The same cases, and the same
 /// record JSON, are asserted on Android (`ItemPortionTest`).
 @Suite("item portion")
 struct ItemPortionTests {

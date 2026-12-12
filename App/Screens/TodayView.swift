@@ -6,7 +6,7 @@ import PocketNutritionCore
 /// The Aujourd'hui tab's content (meal-logging topic 1d, decision 14): under the bar's title, the date, one line with the
 /// day's key figure, the four slots, then "Bilan du jour".
 ///
-/// Each slot is the Journal's slot (`SlotSection`, website#201): header, P/G/L, one row per food. An empty slot
+/// Each slot is the Journal's slot (`SlotSection`): header, P/G/L, one row per food. An empty slot
 /// whose same slot held foods yesterday offers "J'ai mangé la même chose qu'hier" (part B), here only: never on
 /// a past day. "Définir mes objectifs" and "Noter mon poids" live in Réglages → Objectifs quotidiens. No meal
 /// time is shown (decision 13).
@@ -17,7 +17,7 @@ struct TodayView<Header: View, Footer: View>: View {
     /// A slot's "+".
     let add: (MealSlot) -> Void
     /// A food's row: its sheet.
-    let openFood: (MealItem) -> Void
+    let editSlotFood: (MealItem) -> Void
     let deleteFood: (MealItem) -> Void
     let saveDish: ([MealItem]) -> Void
     /// "J'ai mangé la même chose qu'hier": yesterday's meals of the slot, to copy into today's.
@@ -139,14 +139,14 @@ struct TodayView<Header: View, Footer: View>: View {
                     openingCaptureId: openingCaptureId,
                     yesterdayOffers: captures.isEmpty ? yesterdayOffers(slot, today: day, yesterday: yesterday) : [],
                     actions: SlotActions(
-                        add: { add(slot) }, openCapture: openCapture, openFood: openFood, deleteFood: deleteFood,
+                        add: { add(slot) }, openCapture: openCapture, editSlotFood: editSlotFood, deleteFood: deleteFood,
                         saveDish: saveDish, deleteSlot: { day.meals(in: slot).forEach(store.delete) }))
             }
         }
         .padding(.top, -14)
     }
 
-    /// What `slot` offers to copy from yesterday while today's is empty (`sameAsYesterday`, website#222): one line
+    /// What `slot` offers to copy from yesterday while today's is empty (`sameAsYesterday`): one line
     /// per source slot, "Flocons d'avoine · Banane · 289 kcal" under its title.
     private func yesterdayOffers(_ slot: MealSlot, today: DayMeals, yesterday: DayMeals) -> [YesterdayOfferLine] {
         sameAsYesterday(today: today.records, yesterday: yesterday.records, slot: slot).map { offer in

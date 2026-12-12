@@ -5,7 +5,7 @@ import Testing
 
 import PocketNutritionCore
 
-/// One slot view (website#201): flattening a slot's meals into one list of foods, mapping an add (one record
+/// One slot view: flattening a slot's meals into one list of foods, mapping an add (one record
 /// per food, `pending` until computed), an edit and a delete of one food back to the meal records
 /// (older multi-food meals and undo included), and which of yesterday's slots an empty slot offers to copy. Android's
 /// `SlotFoodsTest` asserts the same cases.
@@ -94,7 +94,7 @@ struct SlotFoodsTests {
         let quickMeal = meal("q", at: at(12), slot: .lunch, [quick])
         let goneMeal = meal("g", at: at(12, 20), slot: .lunch, [gone])
         func lunch(_ meals: [MealRecordPayload]) -> [SlotFood] { slotFoods(meals, slot: .lunch, calendar: Self.calendar) }
-        // website#207: a quick add and a food still "en calcul…": no "P 0 g · G 0 g · L 0 g".
+        // A quick add and a food still "en calcul…": no "P 0 g · G 0 g · L 0 g".
         #expect(!showsMacros(lunch([quickMeal, pending])))
         #expect(!showsMacros(lunch([pending])))
         #expect(!showsMacros(lunch([quickMeal])))
@@ -403,7 +403,7 @@ struct SlotFoodsTests {
         #expect(slotTime(for: .lunch, on: yesterday, now: now, calendar: Self.calendar).timeIntervalSince1970 == at(12, 30, dayOffset: -1))
     }
 
-    @Test("the journal counts one meal per day and slot, whatever the number of food records (website#226)")
+    @Test("the journal counts one meal per day and slot, whatever the number of food records")
     func mealCount() {
         #expect(journalMealCount([], calendar: Self.calendar) == 0)
         // The store screenshots' day: 4 foods at breakfast, 3 at lunch, 2 as a snack, each its own record.

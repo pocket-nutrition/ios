@@ -8,7 +8,7 @@ import PocketNutritionCore
 /// lists recents, favourites, dishes and catalogue results, so adding works the same everywhere.
 ///
 /// The "+" and the ★ are the row's two buttons. A tap elsewhere on the row adds too, as tapping a result
-/// always did; once the row is ticked, a tap on it or on its tick opens the food (`onOpen`, website#211).
+/// always did; once the row is ticked, a tap on it or on its tick opens the food (`onOpen`).
 /// VoiceOver reads the row as its name and detail, then the two buttons.
 struct AddRow: View {
 
@@ -167,7 +167,7 @@ struct AddRow: View {
 extension AddRow {
     /// A catalogue result. A recipe reads "Recette : …" and lists its components; anything else shows its
     /// brand and reference weight.
-    /// `showsProductBadge` is false under Tout's "Vendu en magasin" header, which already says it (website#211).
+    /// `showsProductBadge` is false under Tout's "Vendu en magasin" header, which already says it.
     init(
         suggestion: IngredientSuggestion, isStarred: Bool?, isAdded: Bool, showsProductBadge: Bool = true,
         onStar: @escaping () -> Void, onOpen: (() -> Void)?, onAdd: @escaping () -> Void
@@ -181,7 +181,7 @@ extension AddRow {
             let names = (suggestion.recipeComponents ?? []).map(\.ingredient.label)
             detail = names.isEmpty ? nil : names.joined(separator: ", ")
         } else {
-            // The amount "+" adds: the API's servingG, "1 Part" (website#215), in millilitres for a food shown in them.
+            // The amount "+" adds: the API's servingG, "1 Part", in millilitres for a food shown in them.
             let unit = suggestion.displayUnit == "ml" ? "mL" : "g"
             let grams = suggestion.servingG.map { "\(formatNumber($0, lang: lang)) \(unit)" }
             let joined = [suggestion.brand, grams].compactMap { $0 }.joined(separator: " · ")

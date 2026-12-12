@@ -85,7 +85,17 @@ struct VaultView: View {
             // A timeout logged this phone out, or a new passphrase changed the stored session.
             .onChange(of: sessionGuard.timeoutLogouts) { _, _ in model.reload() }
             .onChange(of: security.revokedByPassphraseChange) { _, _ in model.reload() }
+            // Linking a vault turns photo and dictation on, onboarding included: the recognition server is
+            // now in use, so its messages and card are read at once rather than at the next daily read.
+            .onChange(of: isSignedIn) { wasSignedIn, signedIn in
+                if !wasSignedIn && signedIn { Task { await ServerNoticeStore.shared.refresh() } }
+            }
         }
+    }
+
+    private var isSignedIn: Bool {
+        if case .signedIn = model.phase { return true }
+        return false
     }
 
     /// The vault screens behind Face ID (opt-in). Only these screens: sync keeps running underneath.
@@ -121,8 +131,6 @@ struct VaultView: View {
             Label(t.vaultBenefitPrivate, systemImage: "lock.shield")
                 .font(.footnote)
                 .foregroundStyle(PnColor.inkSoft)
-            // Turning the vault on turns photo and dictation on: the recognition notice, in full (website#229).
-            paragraph(t.recognitionNoticeBody)
         }
     }
 

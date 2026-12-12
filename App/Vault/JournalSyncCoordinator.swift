@@ -31,6 +31,31 @@ struct JournalSyncStateStore: Sendable {
     func clear() { try? FileManager.default.removeItem(at: fileURL) }
 }
 
+/// The capture-record cleanup's bookkeeping: its own cursor, the live capture records, and the
+/// captures discarded here whose record is still to be deleted. Record ids and revisions only.
+struct CaptureCleanupStateStore: Sendable {
+
+    let fileURL: URL
+
+    static var standard: CaptureCleanupStateStore {
+        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return CaptureCleanupStateStore(fileURL: directory.appendingPathComponent("captures.cleanup.json"))
+    }
+
+    func load() -> CaptureCleanupState? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return try? JSONDecoder().decode(CaptureCleanupState.self, from: data)
+    }
+
+    func save(_ state: CaptureCleanupState) {
+        guard let data = try? JSONEncoder().encode(state) else { return }
+        try? data.write(to: fileURL, options: .atomic)
+    }
+
+    func clear() { try? FileManager.default.removeItem(at: fileURL) }
+}
+
 /// Keeps the journal and the linked vault account in step: uploads what is new or edited here, brings
 /// down what changed elsewhere, and settles conflicts (see `JournalSync`).
 ///
@@ -38,6 +63,9 @@ struct JournalSyncStateStore: Sendable {
 /// whatever was on the phone before the account existed; without one the coordinator does nothing and the
 /// journal stays local. A failed sync is simply tried again at the next change or the next time the app
 /// comes to the front.
+///
+/// Each pass also deletes the vault's `capture` records that have served their purpose
+/// (`VaultCaptureCleanup`): a capture's result is not kept once its foods are in the journal.
 @MainActor
 @Observable
 final class JournalSyncCoordinator {
@@ -61,6 +89,11 @@ final class JournalSyncCoordinator {
     @ObservationIgnored private let makeServer: @Sendable (URL) -> any VaultServing
 
     @ObservationIgnored private var state: JournalSyncState?
+    @ObservationIgnored private let captureStateStore: CaptureCleanupStateStore
+    @ObservationIgnored private var captureState: CaptureCleanupState?
+    /// The capture records this phone still waits to import, or nil while its captures are not reliably
+    /// loaded: the cleanup then waits, since an empty list would make every record look unclaimed.
+    @ObservationIgnored var captureRecordsAwaitingImport: @MainActor () -> Set<String>? = { nil }
     @ObservationIgnored private var isRunning = false
     @ObservationIgnored private var runAgain = false
     @ObservationIgnored private var pending: Task<Void, Never>?
@@ -68,13 +101,14 @@ final class JournalSyncCoordinator {
     @ObservationIgnored private var isChangeWaiting = false
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
-    /// The pause after a change. Every add, edit and delete is saved at once (website#201), so a burst of them
+    /// The pause after a change. Every add, edit and delete is saved at once, so a burst of them
     /// costs one sync, and a delete undone within the snackbar's 5 s costs none.
     static let changePause: Duration = .seconds(10)
 
     init(
         journal: JournalStore,
         stateStore: JournalSyncStateStore = .standard,
+        captureStateStore: CaptureCleanupStateStore = .standard,
         loadSession: @escaping () -> VaultStoredSession? = {
             VaultSessionStore(secrets: KeychainSecretStore.vaultSession).load()
         },
@@ -85,6 +119,8 @@ final class JournalSyncCoordinator {
         self.loadSession = loadSession
         self.makeServer = makeServer
         state = stateStore.load()
+        self.captureStateStore = captureStateStore
+        captureState = captureStateStore.load()
         journal.onChange = { [weak self] change in self?.noteChange(change) }
     }
 
@@ -127,7 +163,20 @@ final class JournalSyncCoordinator {
         pending?.cancel()
         state = nil
         stateStore.clear()
+        captureState = nil
+        captureStateStore.clear()
         status = .off
+    }
+
+    /// A capture was imported, deleted or dismissed here: its vault record goes on the next sync, which is
+    /// the usual one after a change. Remembered on disk until then, offline included.
+    func discardCapture(recordId: String) {
+        guard let session = loadSession() else { return }
+        var current = boundCaptureState(to: session)
+        current.discard(recordId, at: Date().timeIntervalSince1970)
+        storeCapture(current)
+        isChangeWaiting = true
+        syncSoon()
     }
 
     func syncNow() async {
@@ -179,6 +228,33 @@ final class JournalSyncCoordinator {
         case .quotaExceeded: status = .full
         case .unauthorized, .server: status = .failed
         }
+        // Offline or unlinked, the cleanup could not reach the vault either; a full or failing server may still
+        // take a deletion, which frees space (same rule as Android).
+        if result.failure != .offline, result.failure != .unauthorized { await cleanUpCaptures(session) }
+    }
+
+    /// Deletes the capture records that have served their purpose. Its own failures change nothing visible:
+    /// what is left is tried again on the next pass.
+    private func cleanUpCaptures(_ session: VaultStoredSession) async {
+        guard let awaiting = captureRecordsAwaitingImport() else { return }
+        let snapshot = boundCaptureState(to: session)
+        let result = await VaultCaptureCleanup(session: session, server: makeServer(session.serverURL))
+            .run(state: snapshot, awaitingImport: awaiting, now: Date().timeIntervalSince1970)
+        guard let current = captureState, current.accountId == session.accountId else {
+            storeCapture(result.state)
+            return
+        }
+        storeCapture(current.merging(result, snapshot: snapshot))
+    }
+
+    private func boundCaptureState(to session: VaultStoredSession) -> CaptureCleanupState {
+        if let captureState, captureState.accountId == session.accountId { return captureState }
+        return CaptureCleanupState(accountId: session.accountId)
+    }
+
+    private func storeCapture(_ new: CaptureCleanupState) {
+        captureState = new
+        captureStateStore.save(new)
     }
 
     /// Applies a result to the journal and to the *current* state, which may have moved on while the network

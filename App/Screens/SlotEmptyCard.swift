@@ -3,7 +3,7 @@
 import SwiftUI
 import PocketNutritionCore
 
-/// One line of an empty slot's offer on Aujourd'hui (website#201, website#222): its title ("Comme hier midi"),
+/// One line of an empty slot's offer on Aujourd'hui: its title ("Comme hier midi"),
 /// yesterday's foods of its source slot with their kcal, and the copy a tap makes.
 struct YesterdayOfferLine: Identifiable {
     let source: MealSlot

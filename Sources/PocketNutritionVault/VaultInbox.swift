@@ -35,7 +35,7 @@ public struct VaultInbox: Sendable {
     /// One retry if the first deposit's answer was lost; the token can do nothing else.
     public static let dropMaxWrites = 2
     /// A drop minted only to ask the recognition server whether this account may send captures
-    /// (`GET /access`, website#232): never written to, so it lives the vault protocol's minimum TTL and
+    /// (`GET /access`): never written to, so it lives the vault protocol's minimum TTL and
     /// allows a single write.
     public static let accessCheckDropTTLSeconds = 60
     public static let accessCheckDropMaxWrites = 1

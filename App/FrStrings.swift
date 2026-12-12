@@ -229,13 +229,6 @@ struct FrStrings: AppStrings {
     let aboutLanguageFr = "Français"
     let aboutLanguageEn = "English"
 
-    let aboutServerTitle = "Serveur"
-    let aboutServerBody = "Adresse du serveur utilisé par l’application. Laissez vide pour rester sur le serveur officiel."
-    let aboutServerApply = "Utiliser cette adresse"
-    let aboutServerReset = "Revenir au serveur officiel"
-    let aboutServerInvalid =
-        "Adresse invalide. Utilisez une URL complète, par exemple https://exemple.org"
-
     let searchPlaceholder = "Rechercher un aliment…"
     let searchNoResults = "Aucun résultat"
     let searchProductBadge = "Produit"
@@ -488,33 +481,67 @@ struct FrStrings: AppStrings {
 
     // MARK: - Photo and voice capture (the recognition endpoint is not in contracts 2.0.0)
 
-    // The title and body are the deck's recognitionServer (contracts 2.23.0); RecognitionNoticeTests keeps them equal.
-    let recognitionSettingsTitle = "Serveur de reconnaissance"
-    let recognitionSettingsBody = "Les photos de repas et les enregistrements de votre voix sont envoyés au serveur indiqué ici, qui y retrouve les aliments. Ils restent sur le téléphone jusqu’à la réception du résultat (7 jours au maximum), puis ils sont supprimés. N’indiquez qu’un serveur de confiance."
-    let recognitionServerLabel = "Adresse du serveur"
-    let recognitionKeyLabel = "Clé d’API"
-    let recognitionKeySavedPlaceholder = "Clé enregistrée — laissez vide pour la conserver"
-    let recognitionSave = "Enregistrer"
-    let recognitionClear = "Effacer"
-    let recognitionInvalidURL = "Adresse invalide. Utilisez une URL https:// complète, par exemple https://exemple.org"
-    let recognitionMissingKey = "Saisissez la clé d’API du serveur."
-    let recognitionSaveFailed = "Impossible d’enregistrer la clé dans le trousseau de l’appareil."
     let recognitionSaved = "Enregistré."
-    let recognitionKeyRequiredForNewHost = "Le serveur a changé\u{00A0}: saisissez à nouveau la clé d’API pour ce serveur."
     let recognitionClearFailed = "Impossible de supprimer la clé du trousseau de l’appareil."
 
+    // Servers (Settings › Serveurs): the deck's servers group (contracts 2.26.0); RecognitionNoticeTests keeps
+    // them equal.
+    let serversTitle = "Serveurs"
+    let serversSummaryOfficial = "Vous utilisez actuellement les serveurs officiels de Pocket Nutrition."
+    let serversSummaryCustom = "Vous utilisez au moins un serveur personnalisé."
+    let serversSummaryWhat = "Ils permettent la recherche d’aliments, la reconnaissance photo et voix et la sauvegarde chiffrée de votre journal."
+    let serversNutritionTitle = "Données nutritionnelles"
+    let serversNutritionSubtitle = "Recherche d’aliments et valeurs nutritionnelles"
+    let serversNutritionBody = "Sert à rechercher les aliments, lire les codes-barres et calculer les valeurs nutritionnelles de vos repas. Ce serveur ne reçoit ni vos photos ni votre voix."
+    let serversRecognitionTitle = "Reconnaissance photo et voix"
+    let serversRecognitionSubtitle = "Analyse les aliments de vos photos ou d’un enregistrement audio"
+    let serversVaultSubtitle = "Copie chiffrée de votre journal, entre vos appareils"
+    let serversStatusOfficial = "Officiel"
+    let serversStatusCustom = "Personnalisé"
+    let serversStatusVaultOff = "Non activé"
+    let serversStatusVaultOn = "Activé"
+    let serversStatusVaultLocked = "Verrouillé"
+    let serversActivateVault = "Activer le coffre-fort"
+    let serversHowTitle = "Comment ça marche"
+    let serversHowStep1 = "Vos photos de repas et enregistrements audio sont envoyés au serveur de reconnaissance, qui en analyse les aliments."
+    let serversHowStep2 = "Ils restent sur le téléphone jusqu’à la réception du résultat (7 jours au maximum), puis ils sont supprimés."
+    let serversHowStep3 = "Le résultat est déposé dans votre coffre-fort, chiffré pour que seuls vos appareils puissent le lire."
+    let serversCardFromTemplate = "Présenté par {server}"
+    let serversOtherServer = "Utiliser un autre serveur"
+    let serversOtherServerHint = "Adresse et clé d’API d’un autre serveur"
+    let serversOtherServerHintNutrition = "Adresse d’un autre serveur"
+    let serversOwnServerTrustHint = "N’indiquez qu’un serveur de confiance\u{00A0}: vos photos et enregistrements y sont envoyés."
+    let serversAddressLabel = "Adresse du serveur"
+    let serversApiKeyLabel = "Clé d’API, si nécessaire"
+    let serversKeyKeepHint = "Clé enregistrée — laissez vide pour la garder"
+    let serversSave = "Enregistrer"
+    let serversUseAddress = "Utiliser cette adresse"
+    let serversBackToOfficial = "Revenir au serveur officiel"
+    let serversAddressInvalid = "Adresse invalide. Utilisez une URL https:// complète, par exemple https://exemple.org"
+    let serversAddressInvalidNutrition = "Adresse invalide. Utilisez une URL complète, par exemple https://exemple.org"
+    let serversKeySaveFailed = "Impossible d’enregistrer la clé dans le trousseau de l’appareil."
+
     let recognitionNoticeTitle = "Reconnaissance photo et voix"
-    let recognitionNoticeBody = "La reconnaissance photo et voix est un service expérimental, "
-        + "fourni gratuitement par le projet avec une capacité limitée. "
-        + "Il peut être ralenti ou interrompu. Vous pouvez utiliser un autre serveur compatible dans Réglages\u{00A0}› "
-        + "Serveur de reconnaissance."
-    let recognitionNoticeShort = "Service expérimental et gratuit, à capacité limitée."
-    let recognitionNoticeMoreA11y = "En savoir plus sur ce service"
     let recognitionClosedBody = "La reconnaissance photo et voix n’est pas encore ouverte. "
-        + "Vous pouvez utiliser votre propre serveur dans Réglages\u{00A0}› Serveur de reconnaissance."
+        + "Vous pouvez utiliser votre propre serveur dans Réglages\u{00A0}› Serveurs\u{00A0}› Reconnaissance photo et voix."
+
+    // Server messages and server card: the deck's serverNotice, openLink and recognitionServer (contracts
+    // 2.25.0); RecognitionNoticeTests keeps them equal.
+    let serverNoticeFromTemplate = "Message de {server}"
+    let serverNoticeReadMore = "Lire la suite"
+    let serverNoticeShowLess = "Réduire"
+    let serverNoticeDismiss = "J’ai compris"
+    let serverNoticeLearnMore = "En savoir plus"
+    let openLinkTitle = "Ouvrir une page web\u{00A0}?"
+    let openLinkBodyTemplate = "Ce lien vient du serveur {server} et s’ouvre dans votre navigateur\u{00A0}:"
+    let openLinkCancel = "Annuler"
+    let openLinkOpen = "Ouvrir"
+    let recognitionServerAboutTitle = "À propos de ce serveur"
+    let recognitionServerPrivacyPolicy = "Politique de confidentialité"
+    let recognitionServerVersionTemplate = "Version {version}"
 
 
-    // MARK: - Cloud vault (client-authored)
+    // MARK: - Cloud vault (client-authored, except vaultTitle: the deck's vault.title since contracts 2.26.0)
 
     let vaultTitle = "Coffre-fort"
     let vaultIntro = "Gardez une copie chiffrée de votre journal et de vos repères, et retrouvez-les sur vos autres appareils. Facultatif, sans e-mail."

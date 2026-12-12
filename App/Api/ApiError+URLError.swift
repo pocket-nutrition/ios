@@ -4,7 +4,7 @@ import Foundation
 import PocketNutritionCore
 
 extension ApiError {
-    /// What a transport failure means for the person (website#212), the same split as Android's `apiFailure`:
+    /// What a transport failure means for the person, the same split as Android's `apiFailure`:
     /// no connection, a host name that does not resolve or a network with no route is `offline`; a host that
     /// refuses or cannot be connected to is `unreachable`; a request that ran out of time is `timedOut`. Anything
     /// else (a bad certificate, a cancelled redirect…) is reported as an unreadable answer, as before.

@@ -12,7 +12,7 @@ import UIKit
 ///
 /// Every recording becomes a local entry BEFORE any network call, so a dictation is never lost to a bad
 /// connection; only "Effacer" (`erase`) throws a clip away before that. A stopped clip then waits 5 s behind
-/// "Dictée envoyée · Annuler" (`sendFlow`, website#202) before it is uploaded. The entries made here are
+/// "Dictée envoyée · Annuler" (`sendFlow`) before it is uploaded. The entries made here are
 /// remembered in `recordedIds` so the screen can follow them and add what they recognise to the meal.
 @MainActor
 @Observable
@@ -33,7 +33,7 @@ final class DictationSession {
     var isExplainingVault = false
     /// "Activer" was chosen: the vault onboarding opens instead of recording.
     var isShowingVault = false
-    /// The recognition server does not take this account's captures (website#232): `recognitionClosedBody`
+    /// The recognition server does not take this account's captures: `recognitionClosedBody`
     /// shows instead of recording or photographing.
     var isShowingClosed = false
     /// The access check of a tap is running: further taps on the microphone or the camera are ignored.
@@ -193,7 +193,7 @@ final class DictationSession {
         return false
     }
 
-    /// Asks the recognition server first (website#232), before any permission prompt, explainer or capture:
+    /// Asks the recognition server first, before any permission prompt, explainer or capture:
     /// a closed answer shows `recognitionClosedBody` instead. Taps during the check are ignored.
     private func whenAllowed(_ proceed: @escaping @MainActor () -> Void) {
         guard !isCheckingAccess else { return }

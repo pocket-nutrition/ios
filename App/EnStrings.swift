@@ -207,13 +207,6 @@ struct EnStrings: AppStrings {
     let aboutLanguageFr = "Français"
     let aboutLanguageEn = "English"
 
-    let aboutServerTitle = "Server"
-    let aboutServerBody = "Server address the app uses. Leave empty for the official server."
-    let aboutServerApply = "Use this address"
-    let aboutServerReset = "Back to official server"
-    let aboutServerInvalid =
-        "Invalid address. Use a full URL, for example https://example.org"
-
     let searchPlaceholder = "Search for a food…"
     let searchNoResults = "No results"
     let searchProductBadge = "Product"
@@ -466,32 +459,66 @@ struct EnStrings: AppStrings {
 
     // MARK: - Photo and voice capture (the recognition endpoint is not in contracts 2.0.0)
 
-    // The title and body are the deck's recognitionServer (contracts 2.23.0); RecognitionNoticeTests keeps them equal.
-    let recognitionSettingsTitle = "Recognition server"
-    let recognitionSettingsBody = "Meal photos and voice recordings are sent to the server set here, which finds the foods in them. They stay on the phone until the result has been received (7 days at most), then they are deleted. Only use a server you trust."
-    let recognitionServerLabel = "Server address"
-    let recognitionKeyLabel = "API key"
-    let recognitionKeySavedPlaceholder = "Key saved — leave empty to keep it"
-    let recognitionSave = "Save"
-    let recognitionClear = "Remove"
-    let recognitionInvalidURL = "Invalid address. Use a full https:// URL, for example https://example.org"
-    let recognitionMissingKey = "Enter the server's API key."
-    let recognitionSaveFailed = "Could not store the key in the device Keychain."
     let recognitionSaved = "Saved."
-    let recognitionKeyRequiredForNewHost = "The server changed: enter the API key again for this server."
     let recognitionClearFailed = "Could not remove the key from the device Keychain."
 
-    let recognitionNoticeTitle = "Photo and voice recognition"
-    let recognitionNoticeBody = "Photo and voice recognition is an experimental service, "
-        + "provided free by the project with limited capacity. "
-        + "It may be slowed down or interrupted. You can use another compatible server in Settings\u{00A0}› "
-        + "Recognition server."
-    let recognitionNoticeShort = "Experimental, free service with limited capacity."
-    let recognitionNoticeMoreA11y = "More about this service"
-    let recognitionClosedBody = "Photo and voice recognition is not open yet. "
-        + "You can use your own server in Settings\u{00A0}› Recognition server."
+    // Servers (Settings › Serveurs): the deck's servers group (contracts 2.26.0); RecognitionNoticeTests keeps
+    // them equal.
+    let serversTitle = "Servers"
+    let serversSummaryOfficial = "You’re using Pocket Nutrition’s official servers."
+    let serversSummaryCustom = "You’re using at least one custom server."
+    let serversSummaryWhat = "They power food search, photo and voice recognition, and the encrypted backup of your journal."
+    let serversNutritionTitle = "Nutrition data"
+    let serversNutritionSubtitle = "Food search and nutritional values"
+    let serversNutritionBody = "Used to search for foods, read barcodes and work out the nutritional values of your meals. This server never receives your photos or your voice."
+    let serversRecognitionTitle = "Photo and voice recognition"
+    let serversRecognitionSubtitle = "Analyzes the foods in your photos or in an audio recording"
+    let serversVaultSubtitle = "Encrypted copy of your journal, across your devices"
+    let serversStatusOfficial = "Official"
+    let serversStatusCustom = "Custom"
+    let serversStatusVaultOff = "Off"
+    let serversStatusVaultOn = "On"
+    let serversStatusVaultLocked = "Locked"
+    let serversActivateVault = "Turn on the vault"
+    let serversHowTitle = "How it works"
+    let serversHowStep1 = "Your meal photos and audio recordings are sent to the recognition server, which analyzes the foods in them."
+    let serversHowStep2 = "They stay on the phone until the result has been received (7 days at most), then they are deleted."
+    let serversHowStep3 = "The result is placed in your vault, encrypted so that only your devices can read it."
+    let serversCardFromTemplate = "Provided by {server}"
+    let serversOtherServer = "Use another server"
+    let serversOtherServerHint = "Address and API key of another server"
+    let serversOtherServerHintNutrition = "Address of another server"
+    let serversOwnServerTrustHint = "Only use a server you trust: your photos and recordings are sent to it."
+    let serversAddressLabel = "Server address"
+    let serversApiKeyLabel = "API key, if needed"
+    let serversKeyKeepHint = "Key saved — leave empty to keep it"
+    let serversSave = "Save"
+    let serversUseAddress = "Use this address"
+    let serversBackToOfficial = "Back to official server"
+    let serversAddressInvalid = "Invalid address. Use a full https:// URL, for example https://example.org"
+    let serversAddressInvalidNutrition = "Invalid address. Use a full URL, for example https://example.org"
+    let serversKeySaveFailed = "Could not store the key in the device Keychain."
 
-    // MARK: - Cloud vault (client-authored)
+    let recognitionNoticeTitle = "Photo and voice recognition"
+    let recognitionClosedBody = "Photo and voice recognition is not open yet. "
+        + "You can use your own server in Settings\u{00A0}› Servers\u{00A0}› Photo and voice recognition."
+
+    // Server messages and server card: the deck's serverNotice, openLink and recognitionServer (contracts
+    // 2.25.0); RecognitionNoticeTests keeps them equal.
+    let serverNoticeFromTemplate = "Message from {server}"
+    let serverNoticeReadMore = "Read more"
+    let serverNoticeShowLess = "Show less"
+    let serverNoticeDismiss = "Got it"
+    let serverNoticeLearnMore = "Learn more"
+    let openLinkTitle = "Open a web page?"
+    let openLinkBodyTemplate = "This link comes from the server {server} and opens in your browser:"
+    let openLinkCancel = "Cancel"
+    let openLinkOpen = "Open"
+    let recognitionServerAboutTitle = "About this server"
+    let recognitionServerPrivacyPolicy = "Privacy policy"
+    let recognitionServerVersionTemplate = "Version {version}"
+
+    // MARK: - Cloud vault (client-authored, except vaultTitle: the deck's vault.title since contracts 2.26.0)
 
     let vaultTitle = "Cloud vault"
     let vaultIntro = "Keep an encrypted copy of your journal and targets, and use them on your other devices. Optional, no email."

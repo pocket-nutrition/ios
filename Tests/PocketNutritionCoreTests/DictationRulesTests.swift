@@ -4,7 +4,7 @@ import Testing
 
 import PocketNutritionCore
 
-/// The dictation panel's time rules and the 5 s cancel after stop (website#202). Same cases as Android's
+/// The dictation panel's time rules and the 5 s cancel after stop. Same cases as Android's
 /// `DictationTest`.
 @Suite("dictation clock")
 struct DictationClockTests {

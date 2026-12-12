@@ -7,14 +7,14 @@ import PocketNutritionVault
 
 /// The add screen's captures: the three tiles (Code-barres · Photo · Dicter) with the vault's honest state, the
 /// dictation panel and its snackbars, and what a dictation or a photo does once it is sent. Dicter is the only
-/// way to dictate: the search field has no microphone (website#202).
+/// way to dictate: the search field has no microphone.
 extension MealBuilderView {
 
     // MARK: - Tiles
 
     /// Visible while the field is empty. Barcode works without a vault; Photo and Dicter wear a lock until
-    /// one is linked, and a line under the tiles says why, with "Activer" (meal-logging topic 3). Either way the
-    /// recognition notice is one tap away under the tiles (website#229).
+    /// one is linked, and a line under the tiles says why, with "Activer" (meal-logging topic 3). Once unlocked,
+    /// the recognition server's latest unseen message shows under the tiles (`ServerNoticeCard`).
     var captureTiles: some View {
         let t = Strings.active
         // Dish mode keeps the barcode only (`AddScreenMode.showsCaptureTiles`): photo and dictation file a
@@ -45,16 +45,18 @@ extension MealBuilderView {
                         .foregroundStyle(PnColor.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
-                    RecognitionNoticeButton()
                     Button(t.addVaultActivate) { dictation.isShowingVault = true }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(PnColor.brandLeafDeep)
                 }
                 .padding(.horizontal, 4)
-            } else if showsCaptures {
-                // Unlocked: what photo and dictation rely on, in short, before either is used (website#229).
-                RecognitionNoticeButton(showsShortLine: true)
-                    .padding(.horizontal, 4)
+            } else if showsCaptures, isVaultLinked == true, let shown = ServerNoticeStore.shared.noticeToShow {
+                // Unlocked: the recognition server's own latest message, if it has one this phone has not
+                // dismissed. Nothing otherwise, and nothing while recognition is locked.
+                ServerNoticeCard(notice: shown.notice, host: shown.host) {
+                    ServerNoticeStore.shared.dismiss(shown.notice)
+                }
+                .id(shown.notice.id)
             }
         }
     }
@@ -100,6 +102,13 @@ extension MealBuilderView {
 
     func refreshVaultLink() {
         isVaultLinked = VaultInbox.live() != nil
+    }
+
+    /// The add screen is where the server's messages are read on their own, at most once a day, and only
+    /// while recognition is in use here: a linked vault, and a meal (dish mode has no photo or dictation).
+    func refreshServerNoticesIfDue() async {
+        guard mode.showsCaptureTiles, isVaultLinked == true else { return }
+        await ServerNoticeStore.shared.refreshIfDue()
     }
 
     /// The panel over the whole screen while Dicter records (`DictationPanel`).
@@ -173,7 +182,7 @@ extension MealBuilderView {
                 recognition.sendNow(entry.localId)
             }))
         case .unrecoverable:
-            // Refused by the server's allow-list (website#232): say so rather than "failed".
+            // Refused by the server's allow-list: say so rather than "failed".
             let text = entry.endReason == .notAllowed ? t.recognitionClosedBody : t.dictationFailed
             dictationBanner(text: text, action: (title: t.voiceDismiss, run: {
                 handledDictations.insert(entry.localId)
@@ -263,7 +272,7 @@ extension MealBuilderView {
                 return
             }
             if canDiscardAfterImport(skips: outcome.skipped.map(\.kind)) { recognition.delete(localId) }
-            // What went in shows in the slot bar's strip (website#211); only what was left out needs a line here.
+            // What went in shows in the slot bar's strip; only what was left out needs a line here.
             dictationNotice = outcome.skipped.isEmpty
                 ? nil
                 : .partly(added: outcome.rows.count, names: outcome.skipped.map(\.rawText).joined(separator: ", "))
@@ -315,7 +324,7 @@ extension MealBuilderView {
                 Button(Strings.active.voiceMicExplainerContinue) { dictation.continueFromPhotoExplainer() }
                 Button(Strings.active.searchCancel, role: .cancel) {}
             } message: {
-                Text(Strings.active.photoExplainerBody + "\n\n" + Strings.active.recognitionNoticeBody)
+                Text(Strings.active.photoExplainerBody)
             }
             .alert(Strings.active.photoCameraDeniedTitle, isPresented: $dictation.isCameraDenied) {
                 Button(Strings.active.scanSettingsOpenSettings) {
@@ -362,7 +371,7 @@ extension MealBuilderView {
                 }
                 Button(Strings.active.searchCancel, role: .cancel) {}
             } message: {
-                Text(Strings.active.voiceMicExplainerBody + "\n\n" + Strings.active.recognitionNoticeBody)
+                Text(Strings.active.voiceMicExplainerBody)
             }
             .alert(Strings.active.voiceMicDeniedTitle, isPresented: micAlertBinding(.denied)) {
                 Button(Strings.active.scanSettingsOpenSettings) {

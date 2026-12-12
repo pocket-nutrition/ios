@@ -4,7 +4,7 @@ import Foundation
 import Observation
 import PocketNutritionCore
 
-/// Cancel after stop (website#202): a stopped dictation waits 5 s behind "Dictée envoyée · Annuler" before it
+/// Cancel after stop: a stopped dictation waits 5 s behind "Dictée envoyée · Annuler" before it
 /// is uploaded. The clip is already an entry on the phone (never lost), held by the coordinator; "Annuler"
 /// deletes it, and the app leaving the front or the screen closing sends it at once. The rules are Core's
 /// `DictationSendHold`; this only runs its clock and carries out its actions.

@@ -22,7 +22,7 @@ enum RecognitionError: Error, Sendable, Equatable {
     case unreadableAudio
     /// The audio file exists but could not be read just now: retry later.
     case audioReadFailed
-    /// 403 `account_not_allowed`: this server does not take this account's captures (website#232).
+    /// 403 `account_not_allowed`: this server does not take this account's captures.
     case accountNotAllowed
 
     /// The status code's meaning, or nil for a transport failure.
@@ -118,7 +118,7 @@ actor RecognitionClient {
         return try Self.uploadedTicket(data: data, response: response, decoder: decoder)
     }
 
-    /// `GET /access` with a drop token: whether this account may send captures (website#232). Never throws:
+    /// `GET /access` with a drop token: whether this account may send captures. Never throws:
     /// only a plain "no" closes, and anything else (no such route on a self-hosted server, a limit, an
     /// outage) lets the capture go ahead, since the upload is the real gate.
     func checkAccess(vault grant: VaultDropGrant) async -> RecognitionAccess {

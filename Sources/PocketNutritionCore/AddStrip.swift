@@ -2,7 +2,7 @@
 
 import Foundation
 
-// The strip at the top of the add screen's slot bar (website#211, variant D+1): the last add, with its name, its
+// The strip at the top of the add screen's slot bar (variant D+1): the last add, with its name, its
 // live kcal and "Annuler", and for one food its portion ladder and weight row. Android has the same rules with
 // the same test cases (`AddStrip.kt`, `AddStripTest`).
 
@@ -41,7 +41,7 @@ public struct AddStrip: Equatable, Sendable {
         self = AddStrip()
     }
 
-    /// "Annuler" or "OK" in the strip (website#223), or "Terminé".
+    /// "Annuler" or "OK" in the strip, or "Terminé".
     public mutating func dismiss() {
         self = AddStrip()
     }
@@ -71,7 +71,7 @@ public struct AddStrip: Equatable, Sendable {
     }
 }
 
-/// The food a tap on a ticked result row opens (website#211): the slot's latest food with that ingredient, by
+/// The food a tap on a ticked result row opens: the slot's latest food with that ingredient, by
 /// position in `slotIngredientIds` (the slot's foods in their order). Nil when none matches.
 public func foodToOpen(ingredientId: String, slotIngredientIds: [String?]) -> Int? {
     slotIngredientIds.lastIndex { $0 == ingredientId }

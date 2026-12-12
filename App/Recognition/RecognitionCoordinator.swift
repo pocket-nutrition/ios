@@ -51,13 +51,16 @@ final class RecognitionCoordinator {
     /// cancelled mid-flight: the ticket it creates would lose its id and the retry would duplicate it.
     private var stopWhenIdle: [String: UUID] = [:]
     private var monitor: NWPathMonitor?
-    /// Dictations stopped behind their 5 s "Dictée envoyée · Annuler" (website#202): never launched, whatever
+    /// Dictations stopped behind their 5 s "Dictée envoyée · Annuler": never launched, whatever
     /// restarts the loops, until `release` or the app leaving the front.
     private var held: Set<String> = []
     /// Released dictations whose first upload has not been tried yet: leaving the front lets that one request
     /// go instead of cancelling it, so a clip released just before is not left on the phone.
     private var mustSend: Set<String> = []
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    /// Told the vault record of every capture removed here (imported, deleted or dismissed), so the record
+    /// is deleted from the vault too.
+    var onDiscard: @MainActor (String) -> Void = { _ in }
 
     init(
         store: RecognitionEntryStore, makeClient: @escaping () -> RecognitionClient?,
@@ -195,6 +198,7 @@ final class RecognitionCoordinator {
             return
         }
         if let ticketId, let client = makeClient() { discardTicket(ticketId, secret: ticketSecret, using: client) }
+        if let recordId = removed?.vaultRecordId { onDiscard(recordId) }
     }
 
     // MARK: - Loop
@@ -336,7 +340,7 @@ final class RecognitionCoordinator {
             store.apply(.uploadFailed(.malformedResponse, message: nil), to: localId)
             return .failed
         } catch RecognitionError.accountNotAllowed {
-            // The server does not take this account's captures (website#232): the entry ends, its recording
+            // The server does not take this account's captures: the entry ends, its recording
             // is deleted, and the row says why instead of waiting or failing.
             drops[localId] = nil
             isOffline = false

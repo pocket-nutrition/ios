@@ -101,7 +101,7 @@ public func formatGroupedNumber(_ value: Double, lang: String) -> String {
 }
 
 /// "1 215 kcal": a whole kcal figure, grouped, then U+00A0 NO-BREAK SPACE so the figure and its unit never
-/// wrap apart (`kcal-text`, website#225).
+/// wrap apart (`kcal-text`).
 public func formatKcal(_ value: Int, lang: String) -> String {
     "\(formatGroupedNumber(Double(value), lang: lang))\u{00A0}kcal"
 }

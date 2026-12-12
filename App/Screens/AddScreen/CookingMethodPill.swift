@@ -4,7 +4,7 @@ import SwiftUI
 import PocketNutritionCore
 
 /// A food's cooking method, collapsed behind a pill that states the current answer, and the sheet that
-/// changes it: the add screen's open row and a slot food's sheet (website#201) both use it.
+/// changes it: the add screen's open row and a slot food's sheet both use it.
 struct CookingMethodPill: View {
     @Binding var row: MealIngredient
 

@@ -22,7 +22,7 @@ struct MealItem: Codable, Identifiable, Hashable, Sendable {
     /// `false` when the server could not compute the item: no nutrition data, and left out of the meal's
     /// totals. Stored only as `false`; absent (every meal saved before the field existed) means available.
     var available: Bool?
-    /// How the row was entered, so the food's sheet opens it as it was (website#133). Absent in meals saved
+    /// How the row was entered, so the food's sheet opens it as it was. Absent in meals saved
     /// before the field existed and on quick-add items: those open as one portion in grams.
     var portion: ItemPortion?
     /// The item's own energy and macros, from the API's answer for the meal when it was saved, so the
