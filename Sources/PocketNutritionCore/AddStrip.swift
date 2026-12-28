@@ -64,10 +64,11 @@ public struct AddStrip: Equatable, Sendable {
         kcalPerUnit.map { roundHalfUp($0 * quantity) }
     }
 
-    /// The first line's kcal for several foods: their sum once every one has its figures, else nil.
-    public static func totalKcal(_ figures: [Double?]) -> Int? {
-        guard !figures.isEmpty, !figures.contains(where: { $0 == nil }) else { return nil }
-        return roundHalfUp(figures.compactMap { $0 }.reduce(0, +))
+    /// The first line's kcal for several foods: their sum (`nutrientSum`) once the server has answered for every
+    /// one, else nil. A nil figure is a food with no known energy.
+    public static func totalKcal(_ figures: [Double?], isAwaiting: Bool) -> NutrientSum? {
+        guard !figures.isEmpty, !isAwaiting else { return nil }
+        return nutrientSum(figures)
     }
 }
 

@@ -63,6 +63,6 @@ struct EnglishNumberVectorTests {
     func dispatcherPicksTheRightLanguage() {
         #expect(formatNumber(1.5, lang: "en") == "1.5")
         #expect(formatNumber(1.5, lang: "fr") == "1,5")
-        #expect(formatNumber(1.5, lang: "und") == "1,5", "an unrecognised language falls back to French")
+        #expect(formatNumber(1.5, lang: "de") == "1,5", "another language uses its own separators")
     }
 }

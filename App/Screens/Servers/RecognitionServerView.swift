@@ -43,6 +43,14 @@ struct RecognitionServerView: View {
         .background(PnColor.surfacePaper)
         .serverScreenNavigation(t.serversRecognitionTitle)
         .onAppear(perform: reload)
+        // A server link was accepted over this screen: the fields too, or saving them would undo it.
+        .onChange(of: ServerLinkFlow.shared.revision) { _, _ in
+            urlInput = RecognitionSettings.rawURL ?? ""
+            keyInput = ""
+            hasKey = RecognitionSettings.hasApiKey()
+            message = nil
+            reload()
+        }
         .sheet(isPresented: $showVault, onDismiss: reload) { VaultView() }
     }
 
@@ -59,7 +67,7 @@ struct RecognitionServerView: View {
                     .frame(width: 32, height: 32)
                     .background(PnColor.surfaceCard.opacity(0.7), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)
-                Text(t.addVaultLine)
+                Text(t.addScreenVaultLine)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PnColor.inkDefault)
                     .fixedSize(horizontal: false, vertical: true)
@@ -158,7 +166,7 @@ struct RecognitionServerView: View {
             // A typed key is now stored; an empty field on a new host has dropped the old one.
             hasKey = RecognitionSettings.hasApiKey()
             keyInput = ""
-            message = t.recognitionSaved
+            message = t.serversSaved
             isMessageError = false
             reload()
             // A server saved here is read at once, linked vault or not: its card shows above, and its messages
@@ -177,7 +185,7 @@ struct RecognitionServerView: View {
     private func backToOfficial() {
         keyInput = ""
         guard RecognitionSettings.clear() else {
-            message = Strings.active.recognitionClearFailed
+            message = Strings.active.serversKeyClearFailed
             isMessageError = true
             return
         }

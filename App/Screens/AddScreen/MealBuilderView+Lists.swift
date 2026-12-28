@@ -15,9 +15,9 @@ extension MealBuilderView {
         let t = Strings.active
         captureTiles
         Picker(selection: $emptyTab) {
-            Text(t.addTabRecents).tag(EmptyTab.recents)
-            Text(t.addTabFavourites).tag(EmptyTab.favourites)
-            Text(t.addTabDishes).tag(EmptyTab.dishes)
+            Text(t.addScreenTabRecents).tag(EmptyTab.recents)
+            Text(t.addScreenTabFavourites).tag(EmptyTab.favourites)
+            Text(t.addScreenTabDishes).tag(EmptyTab.dishes)
         } label: {
             EmptyView()
         }
@@ -37,7 +37,7 @@ extension MealBuilderView {
         let t = Strings.active
         let sections = store.recentSections(for: slot, limit: 8)
         if sections.yesterday.isEmpty && sections.usually.isEmpty {
-            emptyLine(t.mealEmpty)
+            emptyLine(t.mealBuilderEmpty)
         }
         if !sections.yesterday.isEmpty {
             AddSection(title: t.recentsYesterday(slot)) { rows(sections.yesterday) { recentRow($0) } }
@@ -51,7 +51,7 @@ extension MealBuilderView {
     private var favouritesTab: some View {
         let favourites = shortcuts.starredFoods
         if favourites.isEmpty {
-            emptyLine(Strings.active.addFavouritesEmpty)
+            emptyLine(Strings.active.addScreenFavouritesEmpty)
         } else {
             AddSection(title: nil) { rows(favourites) { favouriteRow($0) } }
         }
@@ -90,7 +90,7 @@ extension MealBuilderView {
         switch pill {
         case .all:
             if !dishes.isEmpty || !favourites.isEmpty {
-                AddSection(title: t.addSectionOnPhone) {
+                AddSection(title: t.addScreenSectionOnPhone) {
                     rows(dishes) { dishRow($0) }
                     if !dishes.isEmpty && !favourites.isEmpty { rowDivider }
                     rows(favourites) { favouriteRow($0) }
@@ -99,7 +99,7 @@ extension MealBuilderView {
             toutCatalogue(catalogue)
         case .dishes:
             if !dishes.isEmpty {
-                AddSection(title: t.addPillDishes) { rows(dishes) { dishRow($0) } }
+                AddSection(title: t.addScreenPillDishes) { rows(dishes) { dishRow($0) } }
             }
         case .foods, .products:
             catalogueSection(catalogue)
@@ -133,10 +133,10 @@ extension MealBuilderView {
         let t = Strings.active
         let sections = toutSections(catalogue) { $0.productType }
         if !sections.foods.isEmpty {
-            AddSection(title: t.addPillFoods) { rows(sections.foods) { suggestionRow($0) } }
+            AddSection(title: t.addScreenPillFoods) { rows(sections.foods) { suggestionRow($0) } }
         }
         if !sections.products.isEmpty {
-            AddSection(title: t.addPillProducts) {
+            AddSection(title: t.addScreenPillProducts) {
                 rows(sections.products) { suggestionRow($0, showsProductBadge: false) }
                 if let count = sections.seeAllProducts {
                     Divider().overlay(PnColor.inkLine)
@@ -153,7 +153,7 @@ extension MealBuilderView {
             isQueryFocused = false
         } label: {
             HStack {
-                Text(Strings.active.addSeeAllProducts(count))
+                Text(Strings.active.addScreenSeeAllProducts(count))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PnColor.brandLeafDeep)
                 Spacer()
@@ -172,7 +172,7 @@ extension MealBuilderView {
     @ViewBuilder
     private func catalogueSection(_ catalogue: [IngredientSuggestion]) -> some View {
         if !catalogue.isEmpty {
-            AddSection(title: Strings.active.addSectionCatalogue) { rows(catalogue) { suggestionRow($0) } }
+            AddSection(title: Strings.active.addScreenSectionCatalogue) { rows(catalogue) { suggestionRow($0) } }
         }
     }
 
@@ -180,7 +180,7 @@ extension MealBuilderView {
     @ViewBuilder
     private func searchStatus(isEmpty: Bool) -> some View {
         if let searchError {
-            Text(Strings.active.error(searchError))
+            Text(Strings.active.errorsPrefix(searchError))
                 .font(.footnote)
                 .foregroundStyle(PnColor.onSoftBad)
                 .padding(.horizontal, 4)
@@ -198,10 +198,10 @@ extension MealBuilderView {
             HStack(spacing: 6) {
                 ForEach(SearchPill.allCases, id: \.self) { candidate in
                     let name = switch candidate {
-                    case .all: t.addPillAll
-                    case .dishes: t.addPillDishes
-                    case .foods: t.addPillFoods
-                    case .products: t.addPillProducts
+                    case .all: t.addScreenPillAll
+                    case .dishes: t.addScreenPillDishes
+                    case .foods: t.addScreenPillFoods
+                    case .products: t.addScreenPillProducts
                     }
                     pillButton(name: name, count: counts.count(candidate), isSelected: pill == candidate) {
                         pill = candidate
@@ -249,7 +249,7 @@ extension MealBuilderView {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Strings.active.addPillA11y(name, count: count))
+        .accessibilityLabel(Strings.active.addScreenPillA11y(filter: name, count: count))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
@@ -286,7 +286,7 @@ extension MealBuilderView {
         let weight = "\(formatNumber(food.quantity, lang: lang)) \(food.unit == "ml" ? "mL" : "g")"
         return AddRow(
             thumbnail: .letter(food.label), title: food.label,
-            detail: "\(weight) · \(Strings.active.addYourPortion)",
+            detail: "\(weight) · \(Strings.active.addScreenYourPortion)",
             isStarred: true, isAdded: isAdded(food.mealItem),
             onStar: { shortcuts.toggleFavourite(food) },
             onOpen: { openAdded(ingredientId: food.ingredientId) },
@@ -303,10 +303,10 @@ extension MealBuilderView {
             isStarred: shortcuts.isFavourite(MealShortcutsStore.dishKey(dish.id)),
             isAdded: appliedDishIds.contains(dish.id),
             onStar: { shortcuts.toggleFavourite(dish: dish.id) },
-            dishKcal: DishKcalFigure(kcalPerPortion: dish.kcalPerPortion),
+            dishKcal: DishKcalFigure(portionKcal: dish.portionKcal),
             onAdd: { apply(dish) })
         .contextMenu {
-            Button(t.deleteDish, role: .destructive) { shortcuts.delete(dish.id) }
+            Button(t.dishDelete, role: .destructive) { shortcuts.delete(dish.id) }
         }
     }
 

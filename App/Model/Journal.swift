@@ -35,39 +35,24 @@ struct MealItem: Codable, Identifiable, Hashable, Sendable {
     var isAvailable: Bool { available ?? true }
 }
 
-/// The four macros the journal shows. Deliberately not the full thirty-nutrient response: a saved
-/// meal is a summary, and storing everything would grow the file without the UI ever reading it.
+/// The four macros the journal shows, nil when unknown. Deliberately not the full thirty-nutrient response: a
+/// saved meal is a summary, and storing everything would grow the file without the UI ever reading it.
 struct Macros: Codable, Hashable, Sendable {
-    var energyKcal: Double
-    var proteinG: Double
-    var carbohydratesG: Double
-    var fatG: Double
+    var energyKcal: Double?
+    var proteinG: Double?
+    var carbohydratesG: Double?
+    var fatG: Double?
 
-    static let zero = Macros(energyKcal: 0, proteinG: 0, carbohydratesG: 0, fatG: 0)
-
-    static func + (lhs: Macros, rhs: Macros) -> Macros {
-        Macros(
-            energyKcal: lhs.energyKcal + rhs.energyKcal,
-            proteinG: lhs.proteinG + rhs.proteinG,
-            carbohydratesG: lhs.carbohydratesG + rhs.carbohydratesG,
-            fatG: lhs.fatG + rhs.fatG
-        )
+    init(_ totals: MealRecordPayload.Totals) {
+        energyKcal = totals.energyKcal
+        proteinG = totals.proteinG
+        carbohydratesG = totals.carbohydratesG
+        fatG = totals.fatG
     }
 
-    init(energyKcal: Double, proteinG: Double, carbohydratesG: Double, fatG: Double) {
-        self.energyKcal = energyKcal
-        self.proteinG = proteinG
-        self.carbohydratesG = carbohydratesG
-        self.fatG = fatG
-    }
-
-    init(_ profile: NutritionalProfile) {
-        self.init(
-            energyKcal: profile.energyKcal,
-            proteinG: profile.proteinG,
-            carbohydratesG: profile.carbohydratesG,
-            fatG: profile.fatG
-        )
+    /// The same figures as the vault record and Core's rules read them.
+    var totals: MealRecordPayload.Totals {
+        .init(energyKcal: energyKcal, proteinG: proteinG, carbohydratesG: carbohydratesG, fatG: fatG)
     }
 }
 

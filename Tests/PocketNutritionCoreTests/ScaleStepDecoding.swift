@@ -74,14 +74,14 @@ enum ScaleStepDecoding {
         return QuantityAnchor(label: label, grams: grams)
     }
 
-    static func quantityContext(_ raw: [String: Any]) -> QuantityContext? {
+    static func quantityContext(_ raw: [String: Any], lang: String) -> QuantityContext? {
         guard let portionG = VectorCorpus.double(raw["portionG"]),
               let displayUnit = raw["displayUnit"] as? String
         else { return nil }
         return QuantityContext(
             servingMode: raw["servingMode"] as? String,
             itemUnitG: VectorCorpus.double(raw["itemUnitG"]),
-            itemLabel: raw["itemLabel"] as? String,
+            itemLabel: (raw["itemLabel"] as? String).map { LocalizedText(lang: lang, text: $0) },
             portionG: portionG,
             displayUnit: displayUnit
         )

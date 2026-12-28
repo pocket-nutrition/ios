@@ -112,7 +112,7 @@ struct VaultDevicesView: View {
                 Text(device.label.isEmpty ? t.vaultDeviceUnnamed : device.label)
                     .font(.footnote.weight(.medium))
                 if let date = device.createdDate {
-                    Text(t.vaultDeviceLinked(date.formatted(date: .abbreviated, time: .shortened)))
+                    Text(t.vaultDeviceLinked(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .app))))
                         .font(.caption)
                         .foregroundStyle(PnColor.inkSoft)
                 }

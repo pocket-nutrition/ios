@@ -82,6 +82,9 @@ struct VaultView: View {
             // server again: a screen opened signed in has none to show the form for.
             .task(id: model.phase) { await connectToDefaultServer() }
             .task { if sessionGuard.isLocked { await sessionGuard.unlock() } }
+            .onAppear { ServerLinkFlow.shared.vaultModel = model }
+            // A server link chose another vault while this screen was open: it opens a new one for that vault.
+            .onChange(of: ServerLinkFlow.shared.vaultRevision) { _, _ in dismiss() }
             // A timeout logged this phone out, or a new passphrase changed the stored session.
             .onChange(of: sessionGuard.timeoutLogouts) { _, _ in model.reload() }
             .onChange(of: security.revokedByPassphraseChange) { _, _ in model.reload() }
@@ -303,7 +306,7 @@ struct VaultView: View {
         return VStack(alignment: .leading, spacing: 16) {
             section(t.vaultTitle) {
                 Label(
-                    t.vaultSignedInAs(summary.username, host: summary.serverURL.host() ?? summary.serverURL.absoluteString),
+                    t.vaultSignedInAs(username: summary.username, host: summary.serverURL.host() ?? summary.serverURL.absoluteString),
                     systemImage: "lock.shield"
                 )
                 .font(.footnote)

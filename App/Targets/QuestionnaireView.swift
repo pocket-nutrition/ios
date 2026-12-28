@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import PocketNutritionCore
+import PocketNutritionStrings
 import SwiftUI
 
 /// The optional questionnaire (spec 05 §4): five short steps and the "Vos objectifs" summary, with "Skip,
@@ -36,7 +37,7 @@ struct QuestionnaireView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let number = step.number(basis: basis) {
-                        Text(s.qStep(number, of: QuestionnaireStep.questionCount(basis: basis)))
+                        Text(s.questionnaireStep(step: number, total: QuestionnaireStep.questionCount(basis: basis)))
                             .font(.caption.weight(.semibold)).foregroundStyle(PnColor.inkSoft)
                     }
                     content(s)
@@ -48,7 +49,7 @@ struct QuestionnaireView: View {
             .navigationTitle(s.targetsSetMine)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(s.targetCancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(s.targetsCancel) { dismiss() } }
             }
             .safeAreaInset(edge: .bottom) { footer(s) }
             .navigationDestination(isPresented: $isSkipping) { TargetsScreen() }
@@ -58,69 +59,69 @@ struct QuestionnaireView: View {
     }
 
     @ViewBuilder
-    private func content(_ s: any AppStrings) -> some View {
+    private func content(_ s: AppTexts) -> some View {
         switch step {
         case .birthYear:
-            title(s.qBirthYear)
-            Picker(s.qBirthYear, selection: $birthYear) {
+            title(s.questionnaireBirthYear)
+            Picker(s.questionnaireBirthYear, selection: $birthYear) {
                 ForEach((1920...currentYear).reversed(), id: \.self) { Text(String($0)).tag($0) }
             }
             .pickerStyle(.wheel)
             .accessibilityIdentifier("q-birth-year")
         case .body:
-            title(s.qBody)
-            field(s.qWeight, text: $weightText, id: "q-weight")
-            field(s.qHeight, text: $heightText, id: "q-height")
-            note(s.qHeightNote)
+            title(s.questionnaireBody)
+            field(s.questionnaireWeight, text: $weightText, id: "q-weight")
+            field(s.questionnaireHeight, text: $heightText, id: "q-height")
+            note(s.questionnaireHeightNote)
         case .basis:
-            title(s.qBasis)
-            note(s.qBasisNote)
+            title(s.questionnaireBasis)
+            note(s.questionnaireBasisNote)
             choices(CalculationBasis.allCases, selection: $basis) { s.basisName($0) }
             if asksMenopause {
-                Toggle(s.qPostmenopausal, isOn: $postmenopausal).padding(14).pnCard()
+                Toggle(s.questionnairePostmenopausal, isOn: $postmenopausal).padding(14).pnCard()
             }
         case .situation:
-            title(s.qSituation)
+            title(s.questionnaireSituation)
             choices(TargetSituation.allCases, selection: $situation) { s.situationName($0) }
             if situation == .pregnant {
-                Picker(s.qTrimester, selection: $trimester) {
+                Picker(s.questionnaireTrimester, selection: $trimester) {
                     ForEach(1...3, id: \.self) { Text(s.trimesterName($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
             if situation == .lactating {
-                Picker(s.qLactation, selection: $lactation) {
+                Picker(s.questionnaireLactation, selection: $lactation) {
                     ForEach(LactationPeriod.allCases, id: \.self) { Text(s.lactationName($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
         case .activity:
-            title(s.qActivity)
+            title(s.questionnaireActivity)
             choices(ActivityLevel.allCases, selection: $activity) { level in
                 "\(s.activityName(level)) — \(s.activityExample(level))"
             }
         case .summary:
-            title(s.qPreview)
+            title(s.questionnairePreview)
             summary(s)
         }
     }
 
-    private func footer(_ s: any AppStrings) -> some View {
+    private func footer(_ s: AppTexts) -> some View {
         VStack(spacing: 8) {
             if step == .summary {
-                Button(s.qSave) { save() }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("q-save")
+                Button(s.questionnaireSave) { save() }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("q-save")
             } else {
-                Button(s.qNext) { advance() }
+                Button(s.questionnaireNext) { advance() }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(step == .body && weightKg == nil)
                     .accessibilityIdentifier("q-next")
             }
             HStack {
                 if step != .birthYear {
-                    Button(s.qBack) { back() }
+                    Button(s.questionnaireBack) { back() }
                 }
                 Spacer()
-                Button(s.qSkip) { isSkipping = true }
+                Button(s.questionnaireSkip) { isSkipping = true }
             }
             .font(.footnote.weight(.medium))
             .foregroundStyle(PnColor.inkSoft)
@@ -146,7 +147,7 @@ struct QuestionnaireView: View {
     /// "Vos objectifs", as on Android: every target the answers give, as saving them would make them, each
     /// with its value and kind; a note instead when the table is missing or the profile is not covered.
     @ViewBuilder
-    private func summary(_ s: any AppStrings) -> some View {
+    private func summary(_ s: AppTexts) -> some View {
         let lang = LanguageSettings.shared.effective
         let outcome = questionnaireSummary(
             answers: profileVersion, table: reference.rows, profiles: targets.profiles,
@@ -157,7 +158,7 @@ struct QuestionnaireView: View {
         case .unsupported(let reason, _):
             note(s.targetsUnsupported(reason))
         case .none, .targets:
-            note(s.qPreviewBody)
+            note(s.questionnairePreviewBody)
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(outcome.targets, id: \.nutrientKey) { target in
                     HStack(alignment: .firstTextBaseline) {

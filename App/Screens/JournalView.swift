@@ -32,11 +32,6 @@ struct JournalView: View {
     @State private var composerTarget: ComposerTarget?
     @Environment(RecognitionEntryStore.self) private var recognitionStore
     @Environment(RecognitionCoordinator.self) private var recognition
-    /// A ready capture whose result needs a look before it can become a meal (nothing usable, or a lookup
-    /// that failed and may be retried).
-    @State private var reviewCapture: RecognitionEntry?
-    /// Set while a ready capture's ingredients are being looked up, so a second tap does nothing.
-    @State private var openingCaptureId: String?
     @Environment(MealShortcutsStore.self) private var shortcuts
     /// A slot's foods being saved as a dish, from the Journal's slot menu.
     @State private var dishItems: DishItems?
@@ -49,16 +44,18 @@ struct JournalView: View {
     @AppStorage(TargetsFeature.defaultsKey) private var isTargetsEnabled = TargetsFeature.defaultEnabled
     @State private var detailDay: TargetsDay?
     @State private var isShowingQuestionnaire = false
-    /// The Journal's day. Today when the tab first shows.
+    /// The Journal's day. Today when the tab first shows; follows to the new today when the day changes while
+    /// it shows today, stays put when picked by hand.
     @State private var selectedDay = Date()
+    @Environment(CurrentDay.self) private var currentDay
     @State private var isPickingDate = false
     /// Adds, edits, moves, deletes and copies of single foods, with their undo snackbar.
     @Environment(SlotFoodEditor.self) private var editor
-    /// The food whose sheet is open.
-    @State private var editSlotFood: FoodRef?
+    /// The meal pages pushed on the stack (proposal E): at most one, a slot of a day.
+    @State private var mealPages: [MealPageTarget] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $mealPages) {
             Group {
                 if scope == .today {
                     today
@@ -69,8 +66,11 @@ struct JournalView: View {
                 }
             }
             .background(PnColor.surfacePaper)
+            .onChange(of: currentDay.now) { previous, now in
+                selectedDay = followingToday(selected: selectedDay, previousToday: previous, now: now)
+            }
             // Both tabs' titles are the bar's serif large title (decision 9; see PocketNutritionApp).
-            .navigationTitle(scope == .today ? Strings.active.todayTitle : Strings.active.tabJournal)
+            .navigationTitle(scope == .today ? Strings.active.todayTitle : Strings.active.tabsJournal)
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 // About and Settings left this bar for the Réglages tab.
@@ -92,10 +92,8 @@ struct JournalView: View {
             .sheet(isPresented: $isPickingDate) { datePicker }
             .fullScreenCover(item: $composerTarget) { target in
                 switch target {
-                case .capture(let entry, let rows):
-                    MealBuilderView(capture: entry, rows: rows)
-                case .slot(let slot, let day):
-                    MealBuilderView(slot: slot, day: day ?? Date())
+                case .capture(let entry):
+                    MealBuilderView(capture: entry)
                 }
             }
             .sheet(item: $dishItems) { source in
@@ -103,23 +101,6 @@ struct JournalView: View {
                     shortcuts.saveDish(
                         name: name, servings: servings, items: source.items.compactMap(DishItem.init(item:)),
                         kcalTotal: source.items.loggedKcalTotal)
-                }
-            }
-            .sheet(item: $reviewCapture) { entry in
-                NavigationStack {
-                    VoiceReviewView(localId: entry.localId) { rows in
-                        reviewCapture = nil
-                        // After the sheet is gone: SwiftUI will not present over a sheet that is leaving.
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(450))
-                            composerTarget = .capture(entry, rows)
-                        }
-                    }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(Strings.active.aboutClose) { reviewCapture = nil }
-                        }
-                    }
                 }
             }
             // Captures in the journal move on by themselves: sending, then following each ticket.
@@ -136,7 +117,9 @@ struct JournalView: View {
                 DayDetailView(day: day.id, reader: targetsReader)
             }
             .sheet(isPresented: $isShowingQuestionnaire) { QuestionnaireView() }
-            .sheet(item: $editSlotFood) { ref in SlotFoodSheet(itemId: ref.id) }
+            .navigationDestination(for: MealPageTarget.self) { target in
+                MealPageView(target: target, saveDish: { dishItems = DishItems(items: $0) })
+            }
             .overlay(alignment: .bottom) {
                 if let offer = editor.offer, composerTarget == nil {
                     UndoSnackbar(offer: offer) { editor.undo() }
@@ -259,12 +242,11 @@ struct JournalView: View {
     /// show the ways to log.
     private var today: some View {
         TodayView(
-            add: { composerTarget = .slot($0, day: nil) },
-            editSlotFood: { editSlotFood = FoodRef(id: $0.id) },
+            add: { openPage(MealPageTarget(slot: $0, day: nil, opensAdd: true)) },
+            open: { slot, item in openPage(MealPageTarget(slot: slot, day: nil, selectedFoodId: item?.id)) },
             deleteFood: deleteFood,
             saveDish: { dishItems = DishItems(items: $0) },
             copyYesterday: { meals, slot in editor.copyYesterday(meals, to: slot) },
-            openingCaptureId: openingCaptureId,
             openCapture: open,
             openDayDetail: { detailDay = TargetsDay(id: $0) },
             header: {
@@ -285,10 +267,16 @@ struct JournalView: View {
             })
     }
 
-    /// The "+": today's meal builder, on the slot of the current time (changeable in the builder).
+    /// The "+": today's page of the slot of the current time, with the add screen over it (the slot can be
+    /// changed in the add screen).
     private func addMeal() {
         let now = Date()
-        composerTarget = .slot(scope.tab.addMealSlot(at: now) ?? mealSlot(for: now), day: nil)
+        openPage(MealPageTarget(slot: scope.tab.addMealSlot(at: now) ?? mealSlot(for: now), day: nil, opensAdd: true))
+    }
+
+    /// One meal page at a time: a new one replaces the one shown.
+    private func openPage(_ target: MealPageTarget) {
+        mealPages = [target]
     }
 
     /// The Journal tab: the selected day, slot by slot. The vault card sits above the slots, where the
@@ -296,9 +284,10 @@ struct JournalView: View {
     private var journalDay: some View {
         JournalDayView(
             selectedDay: $selectedDay,
-            openingCaptureId: openingCaptureId,
-            add: { slot, day in composerTarget = .slot(slot, day: day) },
-            editSlotFood: { editSlotFood = FoodRef(id: $0.id) },
+            add: { slot, day in openPage(MealPageTarget(slot: slot, day: day, opensAdd: true)) },
+            open: { slot, day, item in
+                openPage(MealPageTarget(slot: slot, day: day, selectedFoodId: item?.id))
+            },
             deleteFood: deleteFood,
             openCapture: open,
             saveDish: { dishItems = DishItems(items: $0) },
@@ -327,7 +316,7 @@ struct JournalView: View {
                 in: ...Date(), displayedComponents: [.date]
             )
             .datePickerStyle(.graphical)
-            .mondayFirstWeek(locale: Locale(identifier: LanguageSettings.shared.effective == "en" ? "en_US" : "fr_FR"))
+            .mondayFirstWeek(locale: .app)
             .padding()
             .navigationTitle(Strings.active.journalDayCalendarA11y)
             .navigationBarTitleDisplayMode(.inline)
@@ -344,25 +333,14 @@ struct JournalView: View {
         TargetsReader(journal: store, targets: targets, reference: reference)
     }
 
-    /// What a tap on a capture does, by state. A ready one goes straight to the meal builder with its best
-    /// matches, editable; only a result that needs a look (nothing usable, a lookup to retry) opens the review.
+    /// What a tap on a capture does, by state. A ready one opens the add screen of its meal, which adds what it is
+    /// sure of and lists the rest under "À vérifier".
     private func open(_ entry: RecognitionEntry) {
         switch entry.state {
         case .pendingUpload, .needsRetry:
             recognition.sendNow(entry.localId)
         case .ready:
-            guard let result = entry.result else { return }
-            openingCaptureId = entry.localId
-            Task {
-                let selections = result.items.map { ImportSelection(item: $0, candidate: $0.candidates.first) }
-                let outcome = await RecognitionImporter.resolve(selections, lang: LanguageSettings.shared.effective)
-                openingCaptureId = nil
-                if !outcome.rows.isEmpty, canDiscardAfterImport(skips: outcome.skipped.map(\.kind)) {
-                    composerTarget = .capture(entry, outcome.rows)
-                } else {
-                    reviewCapture = entry
-                }
-            }
+            composerTarget = .capture(entry)
         case .processing, .unrecoverable:
             break
         }
@@ -373,7 +351,7 @@ struct JournalView: View {
         HStack(spacing: 12) {
             Text(Strings.active.voiceStorageUnavailable).font(.footnote).foregroundStyle(PnColor.inkDefault)
             Spacer(minLength: 0)
-            Button(Strings.active.retry) {
+            Button(Strings.active.errorsRetry) {
                 recognitionStore.retryUnsavedClips().forEach { recognition.track($0.localId) }
                 recognition.start()
             }
@@ -382,37 +360,21 @@ struct JournalView: View {
     }
 }
 
-/// What the add screen's `fullScreenCover` is showing: a slot of a day, or a capture whose foods go into its
-/// slot. A saved food is edited in its own sheet (`SlotFoodSheet`), never by reopening its whole meal.
-///
-/// A single presented item rather than two booleans, so the cover can never end up representing both at
-/// once — a state a pair of `Bool`s would have allowed by construction.
+/// What the add screen's `fullScreenCover` is showing: a capture whose foods go into its meal. A slot's own add
+/// screen opens over its meal page instead (`MealPageView`).
 private enum ComposerTarget: Identifiable {
-    /// A dictation or photo made into foods: the add screen opens on the capture's slot and day, adds its rows
-    /// at once (dated at the capture), then deletes the capture.
-    case capture(RecognitionEntry, [MealIngredient])
-    /// A slot's "+" on Aujourd'hui, a slot's "+" in the Journal (on its selected day), or the navigation
-    /// bar's "+" on the slot of the current time: the add screen on that slot of that day. `day` nil is today.
-    case slot(MealSlot, day: Date?)
+    /// A dictation or photo whose result is in: the add screen opens on the capture's meal and day, with its foods.
+    case capture(RecognitionEntry)
 
-    /// Fixed rather than freshly generated, since a slot carries no identity of its own: a random UUID
-    /// re-computed on every access would look like a *different* item to SwiftUI on each diff, which is
-    /// exactly the identity churn `Identifiable` exists to avoid. `newId` is the fallback for a capture
-    /// whose id is not a UUID.
+    /// Fixed rather than freshly generated: a random UUID re-computed on every access would look like a
+    /// *different* item to SwiftUI on each diff. `newId` is the fallback for a capture whose id is not a UUID.
     private static let newId = UUID()
-    private static let slotIds = Dictionary(uniqueKeysWithValues: MealSlot.allCases.map { ($0, UUID()) })
 
     var id: UUID {
         switch self {
-        case .capture(let entry, _): UUID(uuidString: entry.localId) ?? Self.newId
-        case .slot(let slot, _): Self.slotIds[slot] ?? Self.newId
+        case .capture(let entry): UUID(uuidString: entry.localId) ?? Self.newId
         }
     }
-}
-
-/// A food of a slot as a sheet item: its sheet follows the food by its id.
-private struct FoodRef: Identifiable {
-    let id: UUID
 }
 
 /// A slot's foods as a sheet item, for "Enregistrer comme plat".

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import Foundation
+import PocketNutritionCore
 
 /// Lets a contributor point the app at their own backend instead of the official API.
 ///
@@ -25,15 +26,15 @@ enum ApiSettings {
     /// a change made from `SettingsView` must take effect on the very next request, not after the app is
     /// relaunched.
     static var baseURL: URL {
-        guard let raw = customRawValue, let url = validatedURL(raw) else {
+        guard let raw = customRawValue, let url = nutritionServerURL(raw) else {
             return PocketNutritionApi.defaultBaseURL
         }
         return url
     }
 
-    /// Validates `raw` and, if it parses, saves it as the override. Returns `false` without touching
-    /// storage otherwise — a bare host like `192.168.1.5` with no scheme would otherwise silently
-    /// become a relative path with no server at all, which is worse than rejecting it up front.
+    /// Validates `raw` (`nutritionServerURL`: https with a host) and, if it passes, saves it as the
+    /// override. Returns `false` without touching storage otherwise. A saved `http://` override from an
+    /// older version is ignored by `baseURL`, which then uses the official server.
     ///
     /// A blank string is treated as "reset", since that is what an emptied text field means.
     @discardableResult
@@ -43,7 +44,7 @@ enum ApiSettings {
             reset()
             return true
         }
-        guard validatedURL(trimmed) != nil else { return false }
+        guard nutritionServerURL(trimmed) != nil else { return false }
         UserDefaults.standard.set(trimmed, forKey: defaultsKey)
         return true
     }
@@ -51,14 +52,5 @@ enum ApiSettings {
     /// Restores the official server.
     static func reset() {
         UserDefaults.standard.removeObject(forKey: defaultsKey)
-    }
-
-    /// A URL only counts as a usable override if it has both a scheme and a host — `URL(string:)`
-    /// alone happily parses `"api.pocketnutrition.org"` into a relative path with neither, which would
-    /// then resolve every request against nothing.
-    private static func validatedURL(_ raw: String) -> URL? {
-        guard let url = URL(string: raw), let scheme = url.scheme, url.host != nil else { return nil }
-        guard ["http", "https"].contains(scheme.lowercased()) else { return nil }
-        return url
     }
 }

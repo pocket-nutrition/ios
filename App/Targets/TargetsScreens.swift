@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import PocketNutritionCore
+import PocketNutritionStrings
 import SwiftUI
 
 /// Settings → Daily targets: the questionnaire, the targets and watch list, the explanation and the weight.
@@ -29,7 +30,7 @@ struct TargetsSettingsView: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(PnColor.surfacePaper)
-        .navigationTitle(s.targetsTitle)
+        .navigationTitle(s.targetsDailyTitle)
         // The serif large title, as Nutriments affichés and Android's targets pages: never cut at 375 pt.
         .navigationBarTitleDisplayMode(.large)
         .task { await reference.refreshIfStale() }
@@ -56,8 +57,8 @@ struct TargetsScreen: View {
         let preset = WatchListPreset(rawValue: targets.watchList.preset)
 
         List {
-            Section(s.presetTitle) {
-                Picker(s.presetTitle, selection: Binding(
+            Section(s.presetsTitle) {
+                Picker(s.presetsTitle, selection: Binding(
                     get: { targets.watchList.preset },
                     set: { name in WatchListPreset(rawValue: name).map(targets.choosePreset) }
                 )) {
@@ -66,8 +67,8 @@ struct TargetsScreen: View {
                 }
                 if preset?.isMedical == true {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(s.presetMedicalBanner).font(.footnote).foregroundStyle(PnColor.inkDefault)
-                        Button(s.presetMedicalAction) { editing = preset?.leadKey ?? watched.first }
+                        Text(s.presetsMedicalBanner).font(.footnote).foregroundStyle(PnColor.inkDefault)
+                        Button(s.presetsMedicalAction) { editing = preset?.leadKey ?? watched.first }
                             .font(.footnote.weight(.semibold))
                     }
                     .padding(.vertical, 4)
@@ -77,7 +78,7 @@ struct TargetsScreen: View {
                     Text(s.targetsNeedConnection).font(.footnote).foregroundStyle(PnColor.inkSoft)
                 }
             }
-            Section(s.watchShown) {
+            Section(s.targetsWatchShown) {
                 ForEach(watched, id: \.self) { key in
                     row(key, target: dayTargets[key], s: s, lang: lang)
                 }
@@ -90,7 +91,7 @@ struct TargetsScreen: View {
                     targets.setWatchKeys(watched.enumerated().filter { !offsets.contains($0.offset) }.map(\.element))
                 }
             }
-            Section(s.watchHidden) {
+            Section(s.targetsWatchHidden) {
                 ForEach(hidden, id: \.self) { key in
                     HStack {
                         row(key, target: dayTargets[key], s: s, lang: lang)
@@ -100,13 +101,13 @@ struct TargetsScreen: View {
                             Image(systemName: "plus.circle.fill").foregroundStyle(PnColor.brandLeaf)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(s.watchShown)
+                        .accessibilityLabel(s.targetsWatchShown)
                     }
                 }
             }
             if !targets.currentOverrides.isEmpty {
                 Section {
-                    Button(s.targetResetAll) { targets.resetAllOverrides() }
+                    Button(s.targetsResetAll) { targets.resetAllOverrides() }
                 }
             }
         }
@@ -126,22 +127,22 @@ struct TargetsScreen: View {
         }
     }
 
-    private func row(_ key: String, target: DayTarget?, s: any AppStrings, lang: String) -> some View {
+    private func row(_ key: String, target: DayTarget?, s: AppTexts, lang: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(NutrientDisplay.ringName(key, s)).font(.subheadline.weight(.medium))
                 if target?.overridden == true {
-                    Text(s.targetOverridden).font(.caption2.weight(.semibold))
+                    Text(s.targetsOverridden).font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(PnColor.brandCarrotSoft, in: Capsule())
                 }
             }
-            Text(target.map { "\(NutrientDisplay.targetText($0, lang: lang)) · \(NutrientDisplay.kind($0, s))" } ?? s.targetKindNone)
+            Text(target.map { "\(NutrientDisplay.targetText($0, lang: lang)) · \(NutrientDisplay.kind($0, s))" } ?? s.targetsKindNone)
                 .font(.caption).foregroundStyle(PnColor.inkSoft)
             HStack(spacing: 16) {
-                Button(s.targetEdit) { editing = key }
+                Button(s.targetsEdit) { editing = key }
                 if target?.overridden == true {
-                    Button(s.targetReset) { targets.setOverride(key, nil) }
+                    Button(s.targetsReset) { targets.setOverride(key, nil) }
                 }
             }
             .font(.caption.weight(.semibold))
@@ -176,22 +177,22 @@ struct OverrideEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("\(s.targetMin) (\(unitLabel))") {
+                    LabeledContent("\(s.targetsMin) (\(unitLabel))") {
                         TextField("—", text: $minText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                     }
-                    LabeledContent("\(s.targetMax) (\(unitLabel))") {
+                    LabeledContent("\(s.targetsMax) (\(unitLabel))") {
                         TextField("—", text: $maxText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                     }
                 } footer: {
-                    Text(s.targetEditHint)
+                    Text(s.targetsEditHint)
                 }
             }
             .navigationTitle(NutrientDisplay.ringName(key, s))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(s.targetCancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(s.targetsCancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(s.qSave) {
+                    Button(s.questionnaireSave) {
                         onSave(TargetOverride(min: stored(minText), max: stored(maxText)))
                         dismiss()
                     }
@@ -252,7 +253,7 @@ struct ExplanationView: View {
                 if let profile {
                     // The narrowest band used is the one that says most about this person's age.
                     let band = bases.values.flatMap(\.ageBands).min { ($0.to - $0.from) < ($1.to - $1.from) }
-                    Text(s.explanationAge(profile.ageYears, band: band.map {
+                    Text(s.explanationAge(age: profile.ageYears, band: band.map {
                         s.ageBandLabel(from: Int($0.from), to: $0.to >= 999 ? nil : Int($0.to))
                     } ?? "–"))
                     Text(s.explanationPal(formatNumber(profile.pal, lang: lang)))
@@ -286,13 +287,13 @@ struct ExplanationView: View {
     }
 
     @ViewBuilder
-    private func targetRow(_ target: DayTarget, basis: TargetBasis?, efsa: NutrientTarget?, s: any AppStrings, lang: String) -> some View {
+    private func targetRow(_ target: DayTarget, basis: TargetBasis?, efsa: NutrientTarget?, s: AppTexts, lang: String) -> some View {
         HStack {
             Text(NutrientDisplay.targetText(target, lang: lang)).font(.subheadline.weight(.semibold))
             Text(NutrientDisplay.kind(target, s)).font(.caption).foregroundStyle(PnColor.inkSoft)
             Spacer()
             if target.overridden {
-                Text(s.targetOverridden).font(.caption2.weight(.semibold))
+                Text(s.targetsOverridden).font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(PnColor.brandCarrotSoft, in: Capsule())
             }
@@ -304,7 +305,7 @@ struct ExplanationView: View {
                     .font(.caption).foregroundStyle(PnColor.inkSoft)
             }
             if day == targets.today {
-                Button(s.targetReset) { targets.setOverride(target.nutrientKey, nil) }
+                Button(s.targetsReset) { targets.setOverride(target.nutrientKey, nil) }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(PnColor.brandLeafDeep)
             }
@@ -324,17 +325,17 @@ struct ExplanationView: View {
         }
     }
 
-    private func situationText(_ profile: TargetProfile, _ s: any AppStrings) -> String {
+    private func situationText(_ profile: TargetProfile, _ s: AppTexts) -> String {
         var text = s.situationName(profile.situation)
         if let trimester = profile.trimester, profile.situation == .pregnant { text += ", " + s.trimesterName(trimester) }
         if let lactation = profile.lactation, profile.situation == .lactating { text += ", " + s.lactationName(lactation) }
-        if profile.postmenopausal == true { text += ", " + s.qPostmenopausal.replacingOccurrences(of: "?", with: "").trimmingCharacters(in: .whitespaces) }
+        if profile.postmenopausal == true { text += ", " + s.questionnairePostmenopausal.replacingOccurrences(of: "?", with: "").trimmingCharacters(in: .whitespaces) }
         return text
     }
 
     private func formatDay(_ day: String, lang: String) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: lang == "en" ? "en_US" : "fr_FR")
+        formatter.locale = .app(lang)
         formatter.dateStyle = .long
         return formatter.string(from: TargetsReader.date(of: day))
     }

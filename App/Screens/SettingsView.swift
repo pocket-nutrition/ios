@@ -13,9 +13,6 @@ struct SettingsView: View {
 
     @State private var showVault = false
 
-    /// `nil` selects "Automatique"/"Automatic" — see `LanguageSettings.override`.
-    @State private var languageSelection: String? = LanguageSettings.shared.override
-
     /// The Serveurs card's first line, read again whenever Settings shows (a server may have changed below).
     @State private var serversSummary = ServerSettingsReading.summaryStatus
 
@@ -37,6 +34,7 @@ struct SettingsView: View {
             .background(PnColor.surfacePaper)
             .navigationTitle(Strings.active.settingsTitle)
             .onAppear { serversSummary = ServerSettingsReading.summaryStatus }
+            .onChange(of: ServerLinkFlow.shared.revision) { _, _ in serversSummary = ServerSettingsReading.summaryStatus }
         }
     }
 
@@ -81,26 +79,15 @@ struct SettingsView: View {
 
     // MARK: - Sections
 
-    /// Automatique/Français/English — an every-user setting, which is why it comes first.
+    /// An every-user setting, which is why it comes first.
     private var languageSection: some View {
-        section(Strings.active.aboutLanguageTitle) {
-            Picker(Strings.active.aboutLanguageTitle, selection: $languageSelection) {
-                Text(Strings.active.aboutLanguageAuto).tag(String?.none)
-                Text(Strings.active.aboutLanguageFr).tag(Optional("fr"))
-                Text(Strings.active.aboutLanguageEn).tag(Optional("en"))
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .onChange(of: languageSelection) { _, newValue in
-                LanguageSettings.shared.setOverride(newValue)
-            }
-        }
+        section(Strings.active.aboutLanguageTitle) { LanguageList() }
     }
 
     /// Daily targets, behind its preview switch. Off: nothing of the feature shows and nothing is fetched.
     private var targetsSection: some View {
         let t = Strings.active
-        return section(t.targetsTitle) {
+        return section(t.targetsDailyTitle) {
             Toggle(t.targetsPreviewToggle, isOn: $isTargetsEnabled)
                 .font(.subheadline)
                 .tint(PnColor.brandLeaf)
@@ -110,7 +97,7 @@ struct SettingsView: View {
                 NavigationLink {
                     TargetsSettingsView()
                 } label: {
-                    Text(t.targetsTitle)
+                    Text(t.targetsDailyTitle)
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("targets-open")

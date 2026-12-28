@@ -16,15 +16,16 @@ public struct LocalizedText: Equatable, Sendable, Decodable {
     }
 }
 
-/// Picks the text matching `lang`, falling back to French, then to whichever entry happens to be
-/// first. The one place this resolution rule is defined on this platform — every call site that used
-/// to read `.labelFr` directly goes through this instead, mirroring the server's own
-/// `preferred lang → fr → first` fallback in `IngredientSearchService.pickPreferred`.
-///
-/// Adding a third language never requires touching this function: it already treats `lang` as an
-/// opaque string, not a closed set.
+/// Picks the entry for `lang`, else English, else French, else the first there is, the same order as the
+/// server. The one place this resolution rule is defined on this platform.
+public func pickLocalizedText(_ items: [LocalizedText], preferring lang: String) -> LocalizedText? {
+    for code in [lang, "en", "fr"] {
+        if let match = items.first(where: { $0.lang == code }) { return match }
+    }
+    return items.first
+}
+
+/// The text of `pickLocalizedText`, for a caller that does not need to know its language.
 public func pickLocalized(_ items: [LocalizedText], preferring lang: String) -> String? {
-    items.first { $0.lang == lang }?.text
-        ?? items.first { $0.lang == "fr" }?.text
-        ?? items.first?.text
+    pickLocalizedText(items, preferring: lang)?.text
 }

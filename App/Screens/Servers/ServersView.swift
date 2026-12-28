@@ -58,6 +58,7 @@ struct ServersView: View {
         .background(PnColor.surfacePaper)
         .navigationTitle(t.serversTitle)
         .onAppear(perform: reload)
+        .onChange(of: ServerLinkFlow.shared.revision) { _, _ in reload() }
         .sheet(isPresented: $showVault, onDismiss: reload) { VaultView() }
     }
 
@@ -73,7 +74,7 @@ struct ServersView: View {
     private var recognitionChip: ServerStatusChip {
         switch recognitionRowStatus(isVaultLinked: isVaultLinked, address: recognitionStatus) {
         case .needsVault:
-            return ServerStatusChip(text: Strings.active.addLockedA11y, tone: .neutral, systemImage: "lock")
+            return ServerStatusChip(text: Strings.active.addScreenLockedA11y, tone: .neutral, systemImage: "lock")
         case .address(let status):
             return ServerStatusChip(address: status)
         }

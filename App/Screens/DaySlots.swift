@@ -2,6 +2,7 @@
 
 import SwiftUI
 import PocketNutritionCore
+import PocketNutritionStrings
 
 // The pieces Aujourd'hui (`TodayView`) and the Journal (`JournalDayView`) share: one day's meals and
 // captures, their slot and day sums, a slot's title line and its "+". Both screens print the same figures
@@ -20,10 +21,10 @@ struct DayMeals {
             .filter { calendar.isDate($0.savedAt, inSameDayAs: day) }
             .sorted { $0.savedAt < $1.savedAt }
         captures = recognition.entries
-            .filter { calendar.isDate(Date(timeIntervalSince1970: $0.createdAt), inSameDayAs: day) }
+            .filter { $0.filedDay(calendar: calendar) == localDay(day, calendar: calendar) }
             .sorted { $0.createdAt < $1.createdAt }
         // A food still waiting for its figures counts nothing yet: its slot shows no "0 kcal" for it.
-        sums = daySums(meals.filter { !$0.isAwaitingFigures }.map(\.slotMeal))
+        sums = daySums(meals.filter { !isAwaitingFigures($0.record) }.map(\.slotMeal))
         self.calendar = calendar
     }
 
@@ -42,13 +43,10 @@ struct DayMeals {
         return slotFoods(records, slot: slot, calendar: calendar).compactMap { items[$0.item.id] }
     }
 
-    /// A capture sits under the slot of the time it was made.
+    /// A capture sits under the meal it was made for.
     func captures(in slot: MealSlot) -> [RecognitionEntry] {
-        captures.filter { mealSlot(for: Date(timeIntervalSince1970: $0.createdAt), calendar: calendar) == slot }
+        captures.filter { $0.filedSlot(calendar: calendar) == slot }
     }
-
-    /// The day's unrounded kcal, for `kcalFigure` (which rounds it once, like `sums.day`).
-    var energyKcal: Double { meals.reduce(0) { $0 + $1.totals.energyKcal } }
 
     /// Whether the slot prints its P/G/L line (`showsMacros`): typed calorie figures and foods still awaiting
     /// theirs have no macros to show, never "P 0 g".
@@ -62,19 +60,33 @@ struct DayMeals {
 
 extension SavedMeal {
     var slotMeal: SlotMeal {
-        SlotMeal(
+        let totals = recordTotals(record)
+        return SlotMeal(
             slot: effectiveSlot, energyKcal: totals.energyKcal, proteinG: totals.proteinG,
             carbohydratesG: totals.carbohydratesG, fatG: totals.fatG)
     }
+}
 
-    /// A food saved without its figures yet ("calcul…", "à calculer"): nothing of it is known.
-    var isAwaitingFigures: Bool { isPending && totals == .zero }
+extension Sums {
+    /// "583 kcal", "≥ 583 kcal" when a food does not know its energy, "—" when none does.
+    func kcalText(lang: String) -> String {
+        formatKcal(energyKcal, lang: lang, minimum: minimum.contains("energyKcal"))
+    }
+}
+
+/// "P 37 g · G ≥ 78 g · L —": whole grams, as every total prints its macros.
+@MainActor
+func macroSummaryText(protein: NutrientSum, carbs: NutrientSum, fat: NutrientSum, lang: String) -> String {
+    func whole(_ sum: NutrientSum) -> String { formatWhole(sum.rounded, lang: lang, minimum: sum.minimum) }
+    return Strings.active.journalDayMacroSummary(protein: whole(protein), carbs: whole(carbs), fat: whole(fat))
+        // The template puts the unit after every figure: an unknown one has none.
+        .replacingOccurrences(of: "\(unknownFigure)\u{00A0}g", with: unknownFigure)
 }
 
 /// "Mercredi 2 décembre": the platform's long date in the active language, capitalised as a line start.
 func longDayDate(_ date: Date, lang: String) -> String {
     let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: lang == "en" ? "en_US" : "fr_FR")
+    formatter.locale = .app(lang)
     formatter.setLocalizedDateFormatFromTemplate("EEEE d MMMM")
     let text = formatter.string(from: date)
     return text.prefix(1).uppercased() + text.dropFirst()
@@ -93,7 +105,7 @@ struct SlotTitleLine: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if sums.meals > 0 {
-                Text(figures: formatKcal(sums.energyKcal, lang: LanguageSettings.shared.effective))
+                Text(figures: sums.kcalText(lang: LanguageSettings.shared.effective))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PnColor.inkDefault)
                     .monospacedDigit()
@@ -127,8 +139,6 @@ struct SlotAddButton: View {
 /// words (Android keeps its inline "Supprimer").
 struct SlotCaptureRow: View {
     let entry: RecognitionEntry
-    let isOpening: Bool
-    let isDisabled: Bool
     let open: () -> Void
     @Environment(RecognitionCoordinator.self) private var recognition
 
@@ -149,11 +159,9 @@ struct SlotCaptureRow: View {
             JournalCaptureRow(entry: entry, isOffline: recognition.isOffline)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 4)
-                .opacity(isOpening ? 0.5 : 1)
                 .pnPendingCard(cornerRadius: Self.cornerRadius)
         }
         .buttonStyle(.plain)
-        .disabled(isDisabled)
         .offset(x: offset)
         .accessibilityAction(named: Text(s.journalDelete)) { isConfirmingDelete = true }
         // Behind the row, at its height: uncovered as the row slides left.
@@ -172,7 +180,7 @@ struct SlotCaptureRow: View {
         }
     }
 
-    private func deleteButton(_ s: any AppStrings) -> some View {
+    private func deleteButton(_ s: AppTexts) -> some View {
         Button {
             isConfirmingDelete = true
         } label: {
@@ -189,13 +197,11 @@ struct SlotCaptureRow: View {
     }
 
     private func dragged(_ dx: CGFloat) {
-        guard !isDisabled else { return }
         offset = min(0, max(-Self.deleteWidth * 1.5, restingOffset + dx))
     }
 
     /// Opens past half the button's width, or on a quick flick to the left; closes otherwise.
     private func released(_ dx: CGFloat, velocity: CGFloat) {
-        guard !isDisabled else { return }
         settle(open: restingOffset + dx + velocity * 0.1 < -Self.deleteWidth / 2)
     }
 

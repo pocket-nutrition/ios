@@ -38,10 +38,9 @@ struct MealBuilderView: View {
 
     /// The slot's day (meal mode): a slot's "+" in the Journal carries the day it shows.
     let day: Date
-    /// A dictation or photo opened from Aujourd'hui or the Journal: its foods are added as the screen opens,
-    /// dated when it was captured, then the capture is deleted.
+    /// A dictation or photo opened from Aujourd'hui or the Journal: its foods are looked up as the screen opens
+    /// (`+Review`).
     let sourceCapture: RecognitionEntry?
-    let captureRows: [MealIngredient]
     /// A slot of a day, or a dish (meal-logging step 6, "dish mode").
     let mode: AddScreenMode
     /// Called with the dish once dish mode has saved it.
@@ -73,9 +72,6 @@ struct MealBuilderView: View {
     @State var addedRecipeIds: Set<String> = []
     /// Dishes added from Mes plats, for their tick.
     @State var appliedDishIds: Set<UUID> = []
-    /// The food whose sheet is open, from the live tray.
-    @State var editSlotFood: TrayFood?
-    @State var hasAddedCapture = false
     @State var isSavingSlotDish = false
     @State var isQuickAdding = false
     /// The last add, shown at the top of the slot bar until the next add or a new search, and the
@@ -114,13 +110,18 @@ struct MealBuilderView: View {
     // MARK: Captures
 
     @State var isScanningBarcode = false
-    /// Dictating or photographing a meal. The result is added to the slot as soon as it is ready; only a
-    /// failure or an empty result sends the person to a review.
+    /// Dictating or photographing a meal. Of its result, the foods the app is sure of are added as soon as it is
+    /// ready; the others wait under "À vérifier" (`+Review`).
     @State var dictation = DictationSession()
-    /// Dictations whose result has already been added (or set aside), so one is never added twice.
+    /// Captures whose result this screen has taken, so one is never taken twice.
     @State var handledDictations: Set<String> = []
-    @State var dictationNotice: DictationNotice?
-    @State var reviewTarget: DictationReviewTarget?
+    @State var review = CaptureReview()
+    /// The food of "À vérifier" that is open.
+    @State var openReviewId: String?
+    /// The food of "À vérifier" the next add replaces, while another is searched for it.
+    @State var replacing: CaptureReview.Food?
+    /// The open food's weight has the keyboard.
+    @FocusState var isReviewWeightFocused: Bool
     @State var libraryPhoto: PhotosPickerItem?
     /// Nil until read: Photo and Dicter wear a lock while no vault account is linked.
     @State var isVaultLinked: Bool?
@@ -130,10 +131,10 @@ struct MealBuilderView: View {
         self.init(mode: .meal, slot: slot, day: day)
     }
 
-    /// A ready capture: its slot and day, its rows added at once.
-    init(capture: RecognitionEntry, rows: [MealIngredient]) {
-        let date = Date(timeIntervalSince1970: capture.createdAt)
-        self.init(mode: .meal, slot: mealSlot(for: date), day: date, capture: capture, rows: rows)
+    /// A ready capture: the meal and day it was made for.
+    init(capture: RecognitionEntry) {
+        let day = startOfLocalDay(capture.filedDay()) ?? Date(timeIntervalSince1970: capture.createdAt)
+        self.init(mode: .meal, slot: capture.filedSlot(), day: day, capture: capture)
     }
 
     /// Dish mode: "Nouveau plat" (`dish` nil) or the foods of `dish`, at the quantities the dish is saved
@@ -147,13 +148,12 @@ struct MealBuilderView: View {
     }
 
     private init(
-        mode: AddScreenMode, slot: MealSlot, day: Date, capture: RecognitionEntry? = nil, rows: [MealIngredient] = [],
+        mode: AddScreenMode, slot: MealSlot, day: Date, capture: RecognitionEntry? = nil,
         dishRows: [MealIngredient] = []
     ) {
         self.mode = mode
         self.day = day
         sourceCapture = capture
-        captureRows = rows
         _slot = State(initialValue: slot)
         _items = State(initialValue: dishRows)
         _openedDishItems = State(initialValue: dishRows.map(DishItem.init(row:)))
@@ -167,6 +167,7 @@ struct MealBuilderView: View {
                 dictationStatus
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
+                        reviewContent
                         if isTyping { typingContent } else { emptyFieldContent }
                     }
                     .padding(.horizontal, 16)
@@ -198,12 +199,11 @@ struct MealBuilderView: View {
                 }
             }
             .sheet(isPresented: $isQuickAdding) { QuickAddSheet { addQuickAdd($0, fromQuery: false) } }
-            .sheet(item: $editSlotFood) { food in SlotFoodSheet(itemId: food.id) }
-            .alert(Strings.active.dishDiscardTitle, isPresented: $isConfirmingDiscard) {
-                Button(Strings.active.dishDiscardConfirm, role: .destructive) { dismiss() }
-                Button(Strings.active.dishDiscardKeep, role: .cancel) {}
+            .alert(Strings.active.addScreenDishDiscardTitle, isPresented: $isConfirmingDiscard) {
+                Button(Strings.active.addScreenDishDiscardConfirm, role: .destructive) { dismiss() }
+                Button(Strings.active.addScreenDishDiscardKeep, role: .cancel) {}
             } message: {
-                Text(Strings.active.dishDiscardBody)
+                Text(Strings.active.addScreenDishDiscardBody)
             }
             )
             // The dish's totals follow its rows. Reacting to `items` rather than calling `scheduleRecompute()`
@@ -212,6 +212,8 @@ struct MealBuilderView: View {
                 scheduleRecompute()
                 tray.rowsChanged(rows.map(\.id))
             }
+            // The food being replaced belongs to the meal the screen has just left.
+            .onChange(of: slot) { if replacing != nil { stopReplacing() } }
             .onChange(of: slotFoods.map(\.id)) { _, ids in
                 if !mode.isDish {
                     tray.rowsChanged(ids.map(\.uuidString))
@@ -233,7 +235,7 @@ struct MealBuilderView: View {
             .onAppear {
                 // An opened dish has its rows already: their total.
                 scheduleRecompute()
-                addCaptureOnce()
+                if let sourceCapture { takeCapture(sourceCapture.localId) }
                 recognition.start()
                 refreshVaultLink()
             }
@@ -245,15 +247,15 @@ struct MealBuilderView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { dictation.leave(store: recognitionStore, coordinator: recognition) }
             }
-            .onChange(of: readyDictationIds) { _, ids in ids.forEach(addDictation) }
+            .onChange(of: readyDictationIds) { _, ids in ids.forEach(takeCapture) }
         }
         // A dish with foods not saved in it cannot be swiped away: "Annuler" asks first. Nor can a recording:
         // it ends with a button of its panel.
         .interactiveDismissDisabled(hasUnsavedDish || dictation.recorder.isRecording)
         // Over the whole screen, bar included, as the mockup's pulled-up tray dims everything above it.
         .overlay {
-            if tray.isExpanded && MealTray.isShown(rowCount: trayRowCount) {
-                Group { if mode.isDish { expandedTray } else { expandedSlotTray } }
+            if tray.isExpanded && mode.isDish && MealTray.isShown(rowCount: trayRowCount) {
+                expandedTray
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -276,7 +278,7 @@ struct MealBuilderView: View {
                 Button(Strings.active.searchCancel, action: cancelDish)
             } else {
                 // Every add is already saved: nothing to cancel.
-                Button(Strings.active.addClose) { dismiss() }
+                Button(Strings.active.addScreenClose) { dismiss() }
                     .accessibilityIdentifier("add-close")
             }
         }
@@ -306,7 +308,8 @@ struct MealBuilderView: View {
                     .id(offer.id)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if MealTray.isShown(rowCount: trayRowCount) && !tray.isExpanded && !isQueryFocused {
+            if MealTray.isShown(rowCount: trayRowCount) && !tray.isExpanded && !isQueryFocused
+                && !isReviewWeightFocused {
                 Group { if mode.isDish { collapsedTray } else { collapsedSlotTray } }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
@@ -339,8 +342,8 @@ struct MealBuilderView: View {
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(PnColor.brandLeafDeep)
             }
         }
-        .accessibilityLabel(Strings.active.journalSlotPickerA11y(slot))
-        .accessibilityHint(Strings.active.journalSlotPickerHint)
+        .accessibilityLabel(Strings.active.journalDaySlotPickerA11y(Strings.active.mealSlotName(slot)))
+        .accessibilityHint(Strings.active.journalDaySlotPickerHint)
         .accessibilityIdentifier("meal-slot-control")
     }
 
@@ -349,27 +352,35 @@ struct MealBuilderView: View {
         DayMeals(day: day, journal: store, recognition: recognitionStore).foods(in: slot)
     }
 
-    /// When a food put into the slot is dated: the capture's time when it is that capture's slot, else
-    /// `slotTime` (the editor's default).
-    private var captureDate: Date? {
-        guard let sourceCapture else { return nil }
-        let date = Date(timeIntervalSince1970: sourceCapture.createdAt)
-        return mealSlot(for: date) == slot ? date : nil
+    /// The meal and day the screen is on, which the captures made here keep.
+    var captureMeal: CaptureMeal { CaptureMeal(slot: slot, day: localDay(day)) }
+
+    /// When a food put into the slot is dated: the time of the capture it comes from when that is in this meal,
+    /// else `slotTime` (the editor's default).
+    private func captureDate(_ capture: RecognitionEntry?) -> Date? {
+        guard let capture = capture ?? sourceCapture, capture.filedMeal() == captureMeal else { return nil }
+        return capture.mealDate()
     }
 
     /// Foods go in: into the slot at once (one action, one "Annuler"), or into the dish being composed. The
     /// keyboard goes down: the person sees the slot bar with the add's strip, and
     /// the query stays for the next food; typing in the field again brings the keyboard back.
-    func put(_ rows: [MealIngredient]) {
+    ///
+    /// `food` is the food of "À vérifier" they come from; while another is searched for one (`replacing`), any add
+    /// answers for it.
+    func put(_ rows: [MealIngredient], for food: CaptureReview.Food? = nil) {
         guard !rows.isEmpty else { return }
+        let reviewed = food ?? replacing
         isQueryFocused = false
         if mode.isDish {
             items.append(contentsOf: rows)
         } else if let patch = editor.add(
-            rows.map { $0.asMealItem() }, to: slot, on: day, at: captureDate, offersUndo: false) {
+            rows.map { $0.asMealItem() }, to: slot, on: day,
+            at: captureDate(reviewed.flatMap { recognitionStore.entry($0.captureId) }), offersUndo: false) {
             strip.added(patch.upserts.flatMap(\.items).map(\.id))
             lastAddPatch = patch
             ticksBeforeLastAdd = (addedRecipeIds, appliedDishIds)
+            if let reviewed { finishReview(of: reviewed) }
         }
     }
 
@@ -391,8 +402,9 @@ struct MealBuilderView: View {
         strip.dismiss()
     }
 
-    /// A tap on a ticked row: the food's sheet, for the slot's latest food with that ingredient; in
-    /// dish mode, the tray opens on its row.
+    /// A tap on a ticked row: the slot's latest food with that ingredient goes into the strip, as after its "+",
+    /// for its quantity (proposal E; its cooking and the rest are on the meal's page); in dish mode, the tray opens
+    /// on its row.
     func openAdded(ingredientId: String) {
         isQueryFocused = false
         if mode.isDish {
@@ -403,16 +415,9 @@ struct MealBuilderView: View {
             let foods = slotFoods
             guard let index = foodToOpen(ingredientId: ingredientId, slotIngredientIds: foods.map(\.ingredientId))
             else { return }
-            editSlotFood = TrayFood(id: foods[index].id)
+            lastAddPatch = nil
+            strip.added([foods[index].recordId])
         }
-    }
-
-    /// A capture's foods, once: the screen can appear again after a sheet over it.
-    private func addCaptureOnce() {
-        guard let sourceCapture, !hasAddedCapture else { return }
-        hasAddedCapture = true
-        put(captureRows)
-        recognition.delete(sourceCapture.localId)
     }
 
     // MARK: - Menu
@@ -424,12 +429,12 @@ struct MealBuilderView: View {
             Button {
                 isQuickAdding = true
             } label: {
-                Label(Strings.active.addMenuQuickAdd, systemImage: "bolt")
+                Label(Strings.active.addScreenMenuQuickAdd, systemImage: "bolt")
             }
             Button {
                 isSavingSlotDish = true
             } label: {
-                Label(Strings.active.saveAsDish, systemImage: "square.and.arrow.down")
+                Label(Strings.active.slotMenuSaveAsDish, systemImage: "square.and.arrow.down")
             }
             .disabled(!slotFoods.contains { !$0.isQuickAdd })
         } label: {
@@ -438,7 +443,7 @@ struct MealBuilderView: View {
                 .foregroundStyle(PnColor.inkDefault)
                 .frame(width: 32, height: 32)
         }
-        .accessibilityLabel(Strings.active.mealMenuA11y)
+        .accessibilityLabel(Strings.active.mealBuilderMenuA11y)
     }
 
     // MARK: - Dish mode
@@ -454,7 +459,7 @@ struct MealBuilderView: View {
 
     /// The whole energy of those foods from the API's last answer, when it is in and covers them all, so a
     /// dish saved from here shows its kcal per portion at once.
-    var answeredKcalTotal: Double? {
+    var answeredKcalTotal: NutrientSum? {
         guard let results, results.count == items.count, !hasNoCountableResult else { return nil }
         let foods = zip(items, results).filter { !$0.0.isQuickAddRow }.map(\.1)
         return DishNutrition.kcalTotal(foods)
@@ -486,11 +491,6 @@ struct MealBuilderView: View {
     }
 }
 
-/// A food of the live tray as a sheet item.
-struct TrayFood: Identifiable {
-    let id: UUID
-}
-
 /// "Saisie rapide": an energy figure with no food behind it, for the times a food cannot be found. The same
 /// bounds as typing "350" in the search field (`parseQuickAddKcal`, 1 to 5000).
 struct QuickAddSheet: View {
@@ -503,13 +503,13 @@ struct QuickAddSheet: View {
         let t = Strings.active
         NavigationStack {
             Form {
-                TextField(t.addQuickAddField, text: $text)
+                TextField(t.addScreenQuickAddField, text: $text)
                     .keyboardType(.numberPad)
                     .focused($isFocused)
-                    .accessibilityLabel(t.addQuickAddField)
+                    .accessibilityLabel(t.addScreenQuickAddField)
                 Text(t.quickAddNote).font(.footnote).foregroundStyle(PnColor.inkSoft)
             }
-            .navigationTitle(t.addMenuQuickAdd)
+            .navigationTitle(t.addScreenMenuQuickAdd)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(t.searchCancel) { dismiss() } }

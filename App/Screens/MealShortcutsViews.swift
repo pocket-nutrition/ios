@@ -32,13 +32,13 @@ struct SaveDishSheet: View {
                         .foregroundStyle(PnColor.inkSoft)
                 }
             }
-            .navigationTitle(t.saveAsDish)
+            .navigationTitle(t.slotMenuSaveAsDish)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // On two lines if need be: on one, "Enregistrer comme plat" was cut to "Enregistrer…" between
                 // the two buttons of a 375 pt wide phone.
                 ToolbarItem(placement: .principal) {
-                    Text(t.saveAsDish)
+                    Text(t.slotMenuSaveAsDish)
                         .font(.headline)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -63,7 +63,7 @@ struct SaveDishSheet: View {
 struct DishGroupHeader: View {
     let name: String
     let summary: String
-    let kcal: Double?
+    let kcal: NutrientSum?
     let servings: Int
     let parts: Double
     let isExpanded: Bool
@@ -81,7 +81,7 @@ struct DishGroupHeader: View {
                         .foregroundStyle(PnColor.inkSoft)
                     Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(PnColor.inkDefault)
                     Spacer()
-                    if let kcal { Text("\(roundHalfUp(kcal)) kcal").font(.subheadline).foregroundStyle(PnColor.brandLeafDeep) }
+                    if let kcal { Text(figures: formatKcal(kcal.rounded, lang: LanguageSettings.shared.effective, minimum: kcal.minimum)).font(.subheadline).foregroundStyle(PnColor.brandLeafDeep) }
                 }
             }
             .buttonStyle(.borderless)
@@ -100,7 +100,7 @@ struct DishGroupHeader: View {
                     }
                     .buttonStyle(.borderless)
                 }
-                Text(Strings.active.dishPartsUnit(servings: servings, parts: parts))
+                Text(Strings.active.dishPartsUnit(servings: servings))
                     .font(.caption)
                     .foregroundStyle(PnColor.inkSoft)
             }

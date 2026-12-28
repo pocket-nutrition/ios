@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import PocketNutritionCore
+import PocketNutritionStrings
 import SwiftUI
 
 /// Réglages → Nutriments affichés (meal-logging topic 1b, decision 11): tick and reorder the nutrients the day
@@ -32,7 +33,7 @@ struct NutrientsShownView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             }
-            Section(s.nutrientsShownChosen(state.chosen.count)) {
+            Section(s.nutrientsShownSectionChosen(state.chosen.count)) {
                 ForEach(rows, id: \.self) { row in
                     switch row {
                     case .band:
@@ -80,7 +81,7 @@ struct NutrientsShownView: View {
         return rows
     }
 
-    private func chosenRow(_ key: String, state: NutrientsShown, s: any AppStrings) -> some View {
+    private func chosenRow(_ key: String, state: NutrientsShown, s: AppTexts) -> some View {
         let index = state.chosen.firstIndex(of: key) ?? 0
         return Button {
             store.apply(state.toggling(key), targets: targets)
@@ -101,7 +102,7 @@ struct NutrientsShownView: View {
         }
     }
 
-    private func otherRow(_ key: String, state: NutrientsShown, s: any AppStrings) -> some View {
+    private func otherRow(_ key: String, state: NutrientsShown, s: AppTexts) -> some View {
         Button {
             store.apply(state.toggling(key), targets: targets)
         } label: {
@@ -113,7 +114,7 @@ struct NutrientsShownView: View {
     }
 
     /// The check circle, the name and the unit, as the mockup draws them.
-    private func label(_ key: String, isTicked: Bool, s: any AppStrings) -> some View {
+    private func label(_ key: String, isTicked: Bool, s: AppTexts) -> some View {
         HStack(spacing: 14) {
             Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
@@ -132,7 +133,7 @@ struct NutrientsShownView: View {
         .contentShape(Rectangle())
     }
 
-    private func band(_ s: any AppStrings) -> some View {
+    private func band(_ s: AppTexts) -> some View {
         Text(s.nutrientsShownCapBand)
             .font(.footnote)
             .foregroundStyle(PnColor.inkSoft)

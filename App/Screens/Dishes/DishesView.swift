@@ -288,7 +288,7 @@ struct DishListRow: View {
                             .foregroundStyle(PnColor.inkSoft)
                     }
                     Spacer(minLength: 8)
-                    DishKcalFigure(kcalPerPortion: dish.kcalPerPortion)
+                    DishKcalFigure(portionKcal: dish.portionKcal)
                 }
                 .contentShape(Rectangle())
             }
@@ -305,7 +305,7 @@ struct DishListRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isStarred ? t.addFavouriteRemove : t.addFavouriteAdd)
+            .accessibilityLabel(isStarred ? t.addScreenFavouriteRemove : t.addScreenFavouriteAdd)
             .accessibilityValue(dish.name)
         }
         .padding(.leading, 14)
@@ -314,24 +314,26 @@ struct DishListRow: View {
     }
 }
 
-/// "357 kcal" over "la portion", or "—" while the dish's kcal per portion is unknown. VoiceOver reads
+/// "357 kcal" over "la portion" ("≥ 357 kcal" when a food has no known energy), or "—" while the dish's kcal per portion is unknown. VoiceOver reads
 /// "357 kcal la portion", and nothing while unknown.
 struct DishKcalFigure: View {
-    let kcalPerPortion: Double?
+    let portionKcal: NutrientSum
 
     var body: some View {
         let t = Strings.active
+        let lang = LanguageSettings.shared.effective
         VStack(alignment: .trailing, spacing: 1) {
-            Text(kcalPerPortion.map { "\(roundHalfUp($0)) kcal" } ?? "—")
+            Text(figures: formatKcal(portionKcal.rounded, lang: lang, minimum: portionKcal.minimum))
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(kcalPerPortion == nil ? PnColor.inkSoft : PnColor.inkDefault)
+                .foregroundStyle(portionKcal.total == nil ? PnColor.inkSoft : PnColor.inkDefault)
                 .monospacedDigit()
             Text(t.dishesPerPortion)
                 .font(.caption)
                 .foregroundStyle(PnColor.inkSoft)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(kcalPerPortion.map { "\(roundHalfUp($0)) \(t.dishesKcalPerPortion)" } ?? "")
-        .accessibilityHidden(kcalPerPortion == nil)
+        .accessibilityLabel(
+            "\(formatWhole(portionKcal.rounded, lang: lang, minimum: portionKcal.minimum)) \(t.dishesKcalPerPortion)")
+        .accessibilityHidden(portionKcal.total == nil)
     }
 }

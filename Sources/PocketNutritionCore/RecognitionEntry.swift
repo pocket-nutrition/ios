@@ -102,13 +102,23 @@ public struct RecognitionEntry: Equatable, Sendable, Codable, Identifiable {
     /// A meal photo rather than a voice clip. Kept on the entry because the file (whose extension says
     /// it) is released once uploaded. Nil in entries written before photos existed: those are voice.
     public var isPhoto: Bool?
+    /// The meal and the day ("YYYY-MM-DD") of the add screen it was made from. They stay on the phone: nothing
+    /// sent to the recognition server carries them. Nil in entries written before they existed.
+    public var slot: String?
+    public var day: String?
+    /// The positions in `result` of the foods already added or ignored.
+    public var handledItems: [Int]?
 
     public var id: String { localId }
 
-    public init(localId: String, createdAt: Double, audioFile: String?) {
+    public init(
+        localId: String, createdAt: Double, audioFile: String?, slot: MealSlot? = nil, day: String? = nil
+    ) {
         self.localId = localId
         self.createdAt = createdAt
         self.audioFile = audioFile
+        self.slot = slot?.rawValue
+        self.day = day
         self.state = .pendingUpload
         if let audioFile, recognitionIsPhoto(fileName: audioFile) { isPhoto = true }
     }

@@ -46,6 +46,15 @@ struct JournalTimelineTests {
         #expect(days[0].day > days[1].day)
     }
 
+    @Test("a capture made for another day sits in that day")
+    func filedDay() {
+        let late = RecognitionEntry(
+            localId: "l", createdAt: nov2(13.95).timeIntervalSince1970, audioFile: "l.m4a", slot: .dinner,
+            day: "2026-11-01")
+        let days = journalTimeline(meals: [Meal](), dateOf: \.at, captures: [late], calendar: utc)
+        #expect(days.map(\.day) == [nov2(-24)])
+    }
+
     @Test("nothing in, nothing out")
     func empty() {
         #expect(journalTimeline(meals: [Meal](), dateOf: \.at, captures: [], calendar: utc).isEmpty)
@@ -76,7 +85,7 @@ struct JournalSlotGroupTests {
         }
     }
 
-    @Test("groups in day order, oldest first inside a slot; captures take their moment's slot")
+    @Test("groups in day order, oldest first inside a slot; an old capture takes its moment's slot")
     func ordering() {
         let meals = [
             Meal(name: "dinner", at: nov2(20), slot: .dinner),
@@ -87,6 +96,16 @@ struct JournalSlotGroupTests {
         let day = journalTimeline(meals: meals, dateOf: \.at, captures: [photo], calendar: utc)[0]
         let groups = groupBySlot(day, slotOf: \.slot, dateOf: \.at, includeEmptyMainSlots: false, calendar: utc)
         #expect(names(groups) == ["breakfast:toast,coffee", "lunch:capture-p", "dinner:dinner"])
+    }
+
+    @Test("a capture sits under the meal it was made for, whatever the time")
+    func filedSlot() {
+        let voice = RecognitionEntry(
+            localId: "v", createdAt: nov2(13.95).timeIntervalSince1970, audioFile: "v.m4a", slot: .breakfast,
+            day: "2026-11-02")
+        let day = journalTimeline(meals: [Meal](), dateOf: \.at, captures: [voice], calendar: utc)[0]
+        let groups = groupBySlot(day, slotOf: \.slot, dateOf: \.at, includeEmptyMainSlots: false, calendar: utc)
+        #expect(names(groups) == ["breakfast:capture-v"])
     }
 
     @Test("today shows empty main meals but never an empty snack")

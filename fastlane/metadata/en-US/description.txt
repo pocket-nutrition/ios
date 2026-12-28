@@ -1,28 +1,35 @@
-Nobody enjoys logging meals. So we made it fast.
+From store-bought to home-cooked, Pocket Nutrition does the math. It is a food journal that follows what you really eat: a packaged product scanned at the shop, or a dish you cooked yourself, with what cooking did to it.
 
-Pocket Nutrition is a food journal that gives you calories and macros for what you really ate, from store-bought products to home-cooked dishes.
+WHY USE IT
+• You cook, and you want the values of what is on your plate, not of the raw ingredients. Meat loses water, rice soaks it up, heat destroys some vitamins: each food is adjusted to how it was cooked.
+• You want to log a day in a few seconds: scan, search, reuse yesterday’s meal or one of your dishes.
+• You keep an eye on one nutrient: protein, fiber, salt, iron, vitamin D…
+• You want your journal to stay yours: no account is needed to keep it.
 
-FAST TO FILL IN
-• Search: type a food and pick it, with its usual portion already set.
-• Barcode: scan a packaged product.
-• Photo: take a picture of your plate and the dish is recognised.
-• Voice: say what you ate.
-• Recent foods for each meal, "Same as yesterday", and your own dishes with a portion stepper.
-• Portions in kitchen terms: half, one portion, double, or grams when you weigh.
+WHAT YOU CAN TRACK
+Energy and 23 nutrients: protein, carbohydrates, sugars, fiber, water, fat and its three kinds, cholesterol, and 13 vitamins and minerals (iron, calcium, magnesium, zinc, vitamins A, C, D, B12…). You choose up to six to show on Today; the others are in the day’s detail. Daily targets based on the reference values of the European Food Safety Authority are available as a preview in Settings.
 
-COOKING IS COUNTED
-100 g of raw rice is not 100 g of cooked rice. Pocket Nutrition knows how cooking changes the weight and the nutrients of a food: say how it was cooked, whether you weighed it raw or cooked, and the numbers follow.
+WHERE THE VALUES COME FROM
+The values are estimates computed by a nutrition server from each food, its weight and its cooking method. It relies on the public food tables of more than ten countries, including Ciqual (France), CoFID (United Kingdom), USDA (United States) and BLS (Germany). Packaged products come from Open Food Facts and keep the values of their label. Found a wrong value? Report it from the food (account required). Searching and computing need an internet connection.
 
-UP TO 24 NUTRIENTS, FROM PUBLIC SOURCES
-Every meal shows its energy, protein, carbohydrates and fat. Turn on Daily targets (preview) in Settings to follow 24 nutrients over the day: also sugars, saturated fat, fiber, salt and 13 vitamins and minerals. Values come from public scientific databases: Ciqual (ANSES), McCance & Widdowson's CoFID, USDA FoodData Central, and Open Food Facts for packaged products. Found a wrong value? Use "Report an inaccuracy" on the food.
+FEATURES
+• Search a food by name, or several at once (“rice chicken apple”), or scan a barcode.
+• Quantities in grams, milliliters or everyday portions: a slice, a spoonful, half, double.
+• Cooking method (raw, boiled, steamed, grilled, roasted or fried), weighed before or after cooking.
+• Today shows the day meal by meal; the journal keeps past days. Ate the same as yesterday, at lunch or last night? Tell the app, and it copies that meal.
+• My dishes: save your recipes with their portions, reuse them, import or export them as files.
+• Optional cloud vault (a username and a passphrase, no email): an end-to-end encrypted copy of the journal on all your devices, with two-factor login and an optional Face ID or Touch ID lock.
+• With a vault account, dictate or photograph a meal: the foods recognized are added, and you can correct them. On the project’s server, this service is not open to everyone yet, but you can host your own.
 
-YOUR JOURNAL STAYS ON YOUR PHONE
-• No account needed to search foods and log meals.
-• No ads, no trackers, no analytics.
-• Searches carry no identifier: no device ID, no account, no cookie.
-• Optional encrypted vault: keep a copy of your journal that we cannot read, and read it from a browser. It is required for voice and photo capture. It asks for a username and a passphrase, never an email.
+WHAT LEAVES THE PHONE
+• A search sends the text typed; a barcode, only its number; a meal total, its foods, weights and cooking methods. No account or identifier goes with them.
+• Product photos are downloaded from Open Food Facts.
+• The vault receives the journal, encrypted on the phone, but never the passphrase: whoever hosts it cannot read your data.
+• A recording (60 s at most) or a photo (without location or metadata) is analyzed by a recognition server. The official servers keep no copy and do not use it for training.
 
-FREE AND OPEN SOURCE
-The app is free software under the Mozilla Public License 2.0, and so are the servers it talks to, under the GNU Affero General Public License v3 or later. You can read the source code, and you can run your own servers.
+No ads, no trackers.
+
+SERVERS AND LICENSE
+The app uses the project’s servers at pocketnutrition.org by default. All three (nutrition, vault, recognition) are free software and can be self-hosted, and each address can be changed in Settings. The app is under MPL-2.0. The camera (barcodes, photos) and the microphone (dictation) are asked for on first use.
 
 Pocket Nutrition gives estimates for general information. It is not a medical device and does not replace advice from a doctor or a dietitian.

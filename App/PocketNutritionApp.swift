@@ -2,6 +2,7 @@
 
 import PocketNutritionCore
 import PocketNutritionVault
+import Combine
 import SwiftUI
 
 @main
@@ -21,10 +22,13 @@ struct PocketNutritionApp: App {
     @State private var targets: TargetsStore
     @State private var reference = ReferenceIntakesStore()
     @State private var nutrientsShown = NutrientsShownStore()
+    @State private var currentDay = CurrentDay()
     @State private var targetsSync: TargetsSyncCoordinator
     @AppStorage(TargetsFeature.defaultsKey) private var isTargetsEnabled = TargetsFeature.defaultEnabled
 
     init() {
+        // Before anything reads the Keychain: a reinstall must not inherit the previous install's session.
+        VaultFreshInstall.purgeKeychainIfNeeded()
         Self.useSerifLargeTitles()
         let journal = JournalStore()
         _journal = State(initialValue: journal)
@@ -82,6 +86,14 @@ struct PocketNutritionApp: App {
                 .environment(targets)
                 .environment(reference)
                 .environment(nutrientsShown)
+                .environment(currentDay)
+                // At midnight while the app is open, and when the clock or time zone changes.
+                .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                    currentDay.refresh()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                    currentDay.refresh()
+                }
                 .task { await journalSync.syncNow() }
                 .task { editor.watchNetwork() }
                 .task(id: isTargetsEnabled) {
@@ -93,6 +105,8 @@ struct PocketNutritionApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
+                        // Back the next day: the screens on "today" move to the new today.
+                        currentDay.refresh()
                         // Expire the vault session first, so a timeout logout never races a sync.
                         Task {
                             await sessionGuard.appDidBecomeActive()

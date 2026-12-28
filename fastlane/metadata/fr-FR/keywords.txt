@@ -1,1 +1,1 @@
-calories,macros,protéines,journal,repas,code-barres,ciqual,cuisson,vitamines,régime,kcal,diet
+calories,macros,protéines,repas,code-barres,cuisson,recettes,vitamines,fibres,régime,kcal,diet

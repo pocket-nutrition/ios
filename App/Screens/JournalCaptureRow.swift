@@ -82,7 +82,7 @@ struct JournalCaptureRow: View {
             default: return s.voiceStatusInProgress
             }
         case .ready:
-            return s.voiceReadyItems(entry.result?.items.count ?? 0)
+            return s.voiceReadyItems(entry.openItems.count)
         case .needsRetry:
             if let error = entry.error, !error.isEmpty { return error }
             switch entry.endReason {
@@ -98,7 +98,7 @@ struct JournalCaptureRow: View {
 
     private static func time(_ createdAt: Double) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: LanguageSettings.shared.effective == "en" ? "en_US" : "fr_FR")
+        formatter.locale = .app
         formatter.timeStyle = .short
         formatter.dateStyle = .none
         return formatter.string(from: Date(timeIntervalSince1970: createdAt))

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import PocketNutritionStrings
+
 /// One rung of the ladder as `describeQuantity` sees it: a label and the weight it resolves to.
 ///
 /// Deliberately not `ScaleStep`. By the time a row is being summarised the steps have already been
@@ -21,7 +23,8 @@ public struct QuantityContext: Equatable, Sendable {
     /// `describeQuantity`. Carried because the caller has it and a later suite may need it.
     public let servingMode: String?
     public let itemUnitG: Double?
-    public let itemLabel: String?
+    /// With its language: the label is pluralised by the rule of the language it is written in.
+    public let itemLabel: LocalizedText?
     public let portionG: Double
     /// "g" or "ml". Drives both which weight is read and how it is rendered.
     public let displayUnit: String
@@ -29,7 +32,7 @@ public struct QuantityContext: Equatable, Sendable {
     public init(
         servingMode: String? = nil,
         itemUnitG: Double? = nil,
-        itemLabel: String? = nil,
+        itemLabel: LocalizedText? = nil,
         portionG: Double,
         displayUnit: String
     ) {
@@ -99,7 +102,7 @@ public func describeQuantity(
         let count = currentG / itemUnitG
         if count >= minimumItemCount {
             let rounded = roundToOneDecimal(count)
-            let label = pluralize(itemLabel, count: rounded, lang: lang)
+            let label = pluralize(itemLabel, count: rounded)
             return QuantityDescription(
                 primary: "≈ \(formatNumber(rounded, lang: lang)) \(label)",
                 secondary: weight
@@ -114,12 +117,14 @@ public func describeQuantity(
             return QuantityDescription(primary: "≈ \(named.label)", secondary: weight)
         }
         let rounded = roundToOneDecimal(ratio)
-        // "portion"/"serving" is pluralised by the same rule as everything else in the active
-        // language. No vector reaches a ratio of 2 or more, so this is the consistent choice rather
+        // "portion"/"serving" is pluralised like a unit label, by the rule of its own language. No vector reaches a ratio of 2 or more, so this is the consistent choice rather
         // than a pinned one.
-        let portionWord = lang == "en" ? "serving" : "portion"
+        let texts = AppTexts(language: lang)
+        let portionWord = LocalizedText(
+            lang: texts.catalog.languageOfText("portionAnchors.portionUnit", in: lang),
+            text: texts.portionAnchorsPortionUnit)
         return QuantityDescription(
-            primary: "≈ \(formatNumber(rounded, lang: lang)) \(pluralize(portionWord, count: rounded, lang: lang))",
+            primary: "≈ \(formatNumber(rounded, lang: lang)) \(pluralize(portionWord, count: rounded))",
             secondary: weight
         )
     }

@@ -6,7 +6,7 @@ import Foundation
 ///
 /// None of them carries user-facing wording. The copy deck puts a message in front of the user after
 /// `errors.prefix` ("Erreur : {message}" / "Error: {message}"), so that message has to be in the
-/// language of the screen: the app's `AppStrings.apiError` words each case, as the Android app does.
+/// language of the screen: the app's `AppTexts.failureText` words each case, as the Android app does.
 /// In Core so `pendingOutcome(of:)` can classify them.
 public enum ApiError: Error, Equatable, Sendable {
     /// No connection: no network, a host name that does not resolve, no route to the host.

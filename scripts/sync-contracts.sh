@@ -13,9 +13,11 @@
 #
 # The pin is CONTRACTS_VERSION. Source defaults to the sibling clone; override with PN_CONTRACTS_DIR.
 #
-# contract/swift is a real SwiftPM target (see Package.swift), so the vendored Tokens.swift compiles
+# The app target compiles contract/swift directly, so the vendored Tokens.swift compiles
 # where it lands rather than being copied a second time into Sources/. That keeps contract/ a single
 # tree this script fully owns, which is what makes a byte-for-byte --verify possible.
+# contract/swift-strings is the SwiftPM target PocketNutritionStrings: the app's texts, free of SwiftUI so
+# that the shared rules can use them on Linux.
 
 set -euo pipefail
 
@@ -28,7 +30,9 @@ DEST="${REPO_ROOT}/contract"
 MAPPING=(
   "tokens/generated/Tokens.swift:swift/Tokens.swift"
   "openapi/openapi.patched.json:data/openapi.patched.json"
-  "strings/fr.json:data/strings/fr.json"
+  "strings/generated/Strings.swift:swift-strings/Strings.swift"
+  "strings/test/messages.json:data/strings/test/messages.json"
+  "strings/test/de.json:data/strings/test/de.json"
 )
 
 usage() { echo "usage: $0 --update | --verify" >&2; exit 2; }
@@ -67,6 +71,10 @@ for entry in "${MAPPING[@]}"; do
   mkdir -p "$(dirname "$dst")"
   cp "$src" "$dst"
 done
+
+# The permission prompts, one folder per language Automatic can follow. They sit in contract/swift, which the
+# app target compiles and copies as a whole.
+cp -R "${CONTRACTS_DIR}/strings/generated/prompts/." "${STAGE}/swift/"
 
 # The whole vector corpus, whatever it currently holds: hard-coding the suite list here would go
 # stale the moment a suite is added or dropped, which has already happened once.

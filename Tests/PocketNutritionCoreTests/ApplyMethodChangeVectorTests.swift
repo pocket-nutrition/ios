@@ -68,11 +68,10 @@ struct ApplyMethodChangeVectorTests {
         #expect(changed.id == original.id, "identity must survive a method change")
     }
 
-    /// Branch 3 leaves `measuredState` alone: the weight was cooked before and is still cooked after,
-    /// just cooked differently. Asserted by name because "fixing" it to `cooked` is a no-op today and
-    /// would be a lie the moment branch 3 became reachable from a raw weight.
-    @Test("a method swap on a cooked weight leaves the measured state alone")
-    func methodSwapLeavesMeasuredStateAlone() {
+    /// Branch 3 on a food with a yield for the new method: the weight was cooked before and is still
+    /// cooked after, just cooked differently. Without a yield it becomes raw, which the vectors pin.
+    @Test("a method swap on a cooked weight stays cooked when the new method has a yield")
+    func methodSwapStaysCookedWithAYield() {
         let row = MealIngredient(
             id: "row-1", label: "riz", ingredientId: "rice",
             cookingMethod: "boiled", quantity: 200, unit: "g", measuredState: "cooked",
@@ -84,7 +83,7 @@ struct ApplyMethodChangeVectorTests {
 
         let steamed = applyMethodChange(row, to: "steamed")
 
-        #expect(steamed.measuredState == "cooked", "branch 3 must not rewrite measuredState")
+        #expect(steamed.measuredState == "cooked", "a yield for the new method keeps the weight cooked")
         #expect(steamed.cookingMethod == "steamed")
         // 200 boiled -> 80 raw equivalent -> 160 steamed. Rounding lands once, at the end.
         #expect(steamed.quantity == 160)

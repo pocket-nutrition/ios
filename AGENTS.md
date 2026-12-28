@@ -11,7 +11,8 @@ The native iOS client, in two deliberately separated halves:
 | `PocketNutritionCore` | SwiftPM library, Foundation only. The behavioural contract shared with the web client and Android. | CI, on Linux, every push |
 | The app target | SwiftUI. Screens, navigation, design tokens. | A human, on a Mac |
 
-Today the core exists and asserts the `rounding` suite. There is no app target yet.
+The core asserts the whole shared corpus. The app target is the SwiftUI app shipped to the App Store,
+archived and uploaded by hand on a Mac.
 
 ## The rules that matter most here
 

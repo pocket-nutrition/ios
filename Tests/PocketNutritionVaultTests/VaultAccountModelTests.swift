@@ -482,4 +482,32 @@ struct VaultAccountModelTests {
         #expect((try? secrets.read()) ?? nil == nil)
         #expect(install.hasLaunchedBefore)
     }
+
+    @Test("the launch purge empties every Keychain item of a previous install, once")
+    func launchPurgeOnFreshInstall() {
+        let session = MemorySecrets("old session")
+        let recognitionKey = MemorySecrets("old key")
+        let install = MemoryInstall(launched: false)
+
+        #expect(VaultFreshInstall.purgeIfNeeded(install: install, secrets: [session, recognitionKey]))
+        #expect((try? session.read()) ?? nil == nil)
+        #expect((try? recognitionKey.read()) ?? nil == nil)
+        #expect(install.hasLaunchedBefore)
+
+        // What this installation writes afterwards survives the next launch.
+        try? session.write("new session")
+        #expect(!VaultFreshInstall.purgeIfNeeded(install: install, secrets: [session, recognitionKey]))
+        #expect((try? session.read()) ?? nil == "new session")
+    }
+
+    @Test("an update keeps the linked session: the purge runs on fresh installs only")
+    func launchPurgeKeepsSessionOnUpdate() async {
+        let server = FakeVault()
+        let secrets = MemorySecrets()
+        await createAccount(on: await checked(server, secrets: secrets))
+
+        #expect(!VaultFreshInstall.purgeIfNeeded(install: MemoryInstall(launched: true), secrets: [secrets]))
+        let model = makeModel(server, secrets: secrets, launched: true)
+        #expect(model.phase == .signedIn(VaultAccountSummary(username: "alice", serverURL: URL(string: serverURL)!)))
+    }
 }

@@ -30,7 +30,7 @@ public struct JournalSlotGroup<Meal> {
 }
 
 /// A day's entries grouped by slot, in day order (breakfast, lunch, snack, dinner), each oldest first.
-/// A capture's slot is the one of the moment it was taken. With `includeEmptyMainSlots` (today), a main
+/// A capture's slot is the one it was made for (`filedSlot`). With `includeEmptyMainSlots` (today), a main
 /// meal with nothing logged yet still gets its group, empty, so the journal can offer to fill it; snacks
 /// never do, since a day without one is not missing anything.
 public func groupBySlot<Meal>(
@@ -40,7 +40,7 @@ public func groupBySlot<Meal>(
     func slot(_ item: JournalTimelineItem<Meal>) -> MealSlot {
         switch item {
         case .meal(let meal): slotOf(meal)
-        case .capture(let entry): mealSlot(for: Date(timeIntervalSince1970: entry.createdAt), calendar: calendar)
+        case .capture(let entry): entry.filedSlot(calendar: calendar)
         }
     }
     func date(_ item: JournalTimelineItem<Meal>) -> Date {
@@ -57,15 +57,19 @@ public func groupBySlot<Meal>(
     }
 }
 
-/// Days newest first; within a day, meals and captures by time, newest first. A capture is dated when it
-/// was recorded or photographed, which is also when its meal will be dated once saved.
+/// Days newest first; within a day, meals and captures by time, newest first. A capture sits in the day it was
+/// made for (`filedDay`), at the time it was recorded or photographed.
 public func journalTimeline<Meal>(
     meals: [Meal], dateOf: (Meal) -> Date, captures: [RecognitionEntry], calendar: Calendar = .current
 ) -> [JournalTimelineDay<Meal>] {
-    let dated: [(date: Date, item: JournalTimelineItem<Meal>)] =
-        meals.map { (dateOf($0), .meal($0)) }
-        + captures.map { (Date(timeIntervalSince1970: $0.createdAt), .capture($0)) }
-    let byDay = Dictionary(grouping: dated) { calendar.startOfDay(for: $0.date) }
+    let dated: [(day: Date, date: Date, item: JournalTimelineItem<Meal>)] =
+        meals.map { (calendar.startOfDay(for: dateOf($0)), dateOf($0), .meal($0)) }
+        + captures.map {
+            let made = Date(timeIntervalSince1970: $0.createdAt)
+            let day = startOfLocalDay($0.filedDay(calendar: calendar), calendar: calendar)
+            return (day ?? calendar.startOfDay(for: made), made, .capture($0))
+        }
+    let byDay = Dictionary(grouping: dated, by: \.day)
     return byDay
         .map { day, entries in
             JournalTimelineDay(day: day, items: entries.sorted { $0.date > $1.date }.map(\.item))

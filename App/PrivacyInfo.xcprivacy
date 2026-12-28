@@ -28,9 +28,9 @@
       UserID      The vault account's username, which voice and photo capture require. Linked (it is the
                   account).
       OtherUserContent  "Report an inaccuracy" (POST /feedback): the food name, the flagged fields and
-                  suggested values, the free text and the cooking context. Stored with the date and the
-                  User-Agent, publicly listed by the API under the food. Not linked: no account, device
-                  or IP is stored with it. [J] the category: Customer Support would also fit.
+                  suggested values, the free text and the cooking context. Stored for 12 months with the date,
+                  the User-Agent and a code computed from the vault account, read by the team only. Linked:
+                  the code is always the same for one account. [J] the category: Customer Support would also fit.
       SearchHistory  [J] The search text and barcode numbers are in the request URL, which the proxy logs
                   with the IP address for 30 days. Declared as linked because Apple counts personal data
                   under privacy law (an IP address is) as linked. Drop the query string or the IP from
@@ -121,7 +121,7 @@
             <key>NSPrivacyCollectedDataType</key>
             <string>NSPrivacyCollectedDataTypeOtherUserContent</string>
             <key>NSPrivacyCollectedDataTypeLinked</key>
-            <false/>
+            <true/>
             <key>NSPrivacyCollectedDataTypeTracking</key>
             <false/>
             <key>NSPrivacyCollectedDataTypePurposes</key>

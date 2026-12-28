@@ -2,6 +2,7 @@
 
 import SwiftUI
 import PocketNutritionCore
+import PocketNutritionStrings
 
 /// What "Bilan du jour" shows (meal-logging topics 1 and 1b): the key figure, then the chosen nutrients'
 /// lines as `card-lines` picks them and `nutrient-line` words them.
@@ -20,6 +21,9 @@ struct DayCardModel {
     }
 
     let figure: KcalFigure
+    /// The figure's numbers as they print: "≥" on a minimum, "—" when unknown (`kcalFigureTexts`).
+    let kcalText: String
+    let consumedText: String
     let lines: [Line]
     let layout: CardLines.Layout
     /// "Voir les 4 autres", nil when every chosen nutrient fits.
@@ -30,22 +34,25 @@ struct DayCardModel {
     /// - Parameters:
     ///   - targets: the day's targets when daily targets are on, nil when they are off.
     ///   - chosen: the nutrients to show, in order.
-    init(meals: [SavedMeal], targets: [DayTarget]?, chosen: [String], lang: String, s: any AppStrings) {
-        let nutrients = meals.map { journalMealNutrients($0.record) }
+    init(meals: [SavedMeal], targets: [DayTarget]?, chosen: [String], lang: String, s: AppTexts) {
+        let records = meals.map(\.record)
+        let eaten = energySum(over: records)
         let byKey = Dictionary((targets ?? []).map { ($0.nutrientKey, $0) }, uniquingKeysWith: { first, _ in first })
         let energyTarget = byKey["energyKcal"].flatMap { $0.min ?? $0.max }
-        figure = kcalFigure(consumedKcal: meals.reduce(0) { $0 + $1.totals.energyKcal }, targetKcal: energyTarget)
+        figure = kcalFigure(consumedKcal: eaten.total ?? 0, targetKcal: energyTarget)
+        (kcalText, consumedText) = kcalFigureTexts(figure, eaten: eaten, lang: lang)
 
         let picked = cardLines(chosen, lang: lang)
         let progress = Dictionary(
-            dayProgress((targets ?? []).map(\.progressTarget), meals: nutrients, keys: picked.shown)
+            dayProgress((targets ?? []).map(\.progressTarget), meals: journalNutrients(records), keys: picked.shown)
                 .map { ($0.nutrientKey, $0) },
             uniquingKeysWith: { first, _ in first })
         lines = picked.shown.map { key in
             let target = byKey[key].map { LineTarget(min: $0.min, max: $0.max) }
             // A day with no meal yet is 0, not unknown; a day whose meals all lack the nutrient is unknown.
-            let total = meals.isEmpty ? 0 : dayTotal(nutrients, key: key)
-            let value = nutrientLine(lang: lang, nutrientKey: key, total: total, target: target)
+            let sum = nutrientSum(key, over: records)
+            let value = nutrientLine(
+                lang: lang, nutrientKey: key, total: sum.total, minimum: sum.minimum, target: target)
             let fill = value.bar ? min(Double(progress[key]?.percent ?? 0) / 100, 1) : nil
             return Line(key: key, name: NutrientDisplay.shortName(key, s), value: value, fill: fill)
         }
@@ -152,12 +159,12 @@ struct DayCardView: View {
     private var ring: some View {
         let s = Strings.active
         let figure = model.figure
-        let kcal = formatGroupedNumber(Double(figure.kcal), lang: lang)
+        let kcal = model.kcalText
         let target = formatKcal(figure.targetKcal ?? 0, lang: lang)
         return ZStack {
             KcalRing(fraction: figure.ringFraction ?? 0, lineWidth: 9)
             VStack(spacing: 0) {
-                Text(kcal)
+                Text(figures: kcal)
                     .font(.system(.title2, design: .serif))
                     .foregroundStyle(PnColor.inkDefault)
                     .monospacedDigit()
@@ -179,7 +186,7 @@ struct DayCardView: View {
     /// "1 215 / 2 100 kcal", the eaten figure in serif.
     private var consumedOverTarget: some View {
         let figure = model.figure
-        return (Text(formatGroupedNumber(Double(figure.consumedKcal), lang: lang))
+        return (Text(figures: model.consumedText)
             .font(.system(.title3, design: .serif))
             .foregroundStyle(PnColor.inkDefault)
             + Text(figures: " / \(formatKcal(figure.targetKcal ?? 0, lang: lang))")
@@ -205,7 +212,7 @@ struct DayCardView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Strings.active.dayCardConsumedToday).font(.footnote).foregroundStyle(PnColor.inkSoft)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(formatGroupedNumber(Double(model.figure.consumedKcal), lang: lang))
+                        Text(figures: model.consumedText)
                             .font(.system(size: 46, weight: .regular, design: .serif))
                             .foregroundStyle(PnColor.inkDefault)
                             .monospacedDigit()

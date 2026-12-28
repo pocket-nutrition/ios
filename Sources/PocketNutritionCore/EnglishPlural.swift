@@ -16,8 +16,13 @@ public func englishPlural(_ label: String, count: Double) -> String {
     return label + "s"
 }
 
-/// Pluralises `label` for `count` in whichever language `lang` names, defaulting to French for
-/// anything that is not `"en"`. The one dispatcher every call site routes through.
-public func pluralize(_ label: String, count: Double, lang: String) -> String {
-    lang == "en" ? englishPlural(label, count: count) : frenchPlural(label, count: count)
+/// Pluralises a food's label for `count` with the rule of the language the label is written in, which is not
+/// always the app's: a German app shows "cuillère" when Knowledge has no German name yet. A language without
+/// a rule here keeps the label as it is; its real plurals belong in Knowledge.
+public func pluralize(_ label: LocalizedText, count: Double) -> String {
+    switch label.lang {
+    case "en": englishPlural(label.text, count: count)
+    case "fr": frenchPlural(label.text, count: count)
+    default: label.text
+    }
 }

@@ -39,6 +39,17 @@ struct UserDefaultsInstallMarker: VaultInstallMarking {
     func markLaunched() { UserDefaults.standard.set(true, forKey: Self.key) }
 }
 
+extension VaultFreshInstall {
+
+    /// The launch-time purge with the production wiring: the vault session and the recognition server's
+    /// key, the two Keychain items the app writes. Android loses both with the app's data on uninstall.
+    static func purgeKeychainIfNeeded() {
+        purgeIfNeeded(
+            install: UserDefaultsInstallMarker(),
+            secrets: [KeychainSecretStore.vaultSession, KeychainSecretStore.recognitionApiKey])
+    }
+}
+
 extension VaultAccountModel {
 
     /// The production wiring: the real server client, the Keychain, and the saved address.

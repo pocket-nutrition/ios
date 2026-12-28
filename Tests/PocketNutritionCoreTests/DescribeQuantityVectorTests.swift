@@ -27,7 +27,7 @@ struct DescribeQuantityVectorTests {
             guard let currentG = VectorCorpus.double(testCase.input["currentG"]),
                   let rawAnchors = testCase.input["anchors"] as? [[String: Any]],
                   let rawContext = testCase.input["ctx"] as? [String: Any],
-                  let context = ScaleStepDecoding.quantityContext(rawContext)
+                  let context = ScaleStepDecoding.quantityContext(rawContext, lang: testCase.input["lang"] as? String ?? "fr")
             else {
                 mismatches.append("\(suiteName)/\(testCase.id): input is malformed")
                 continue
@@ -83,7 +83,7 @@ struct DescribeQuantityVectorTests {
         #expect(describeQuantity(currentG: 80, anchors: [], context: withMode, lang: "fr").primary == "≈ 1,3 portion")
 
         let withoutMode = QuantityContext(
-            servingMode: nil, itemUnitG: 74, itemLabel: "carotte", portionG: 74, displayUnit: "g"
+            servingMode: nil, itemUnitG: 74, itemLabel: LocalizedText(lang: "fr", text: "carotte"), portionG: 74, displayUnit: "g"
         )
         // Item unit present, no mode: takes the item branch anyway.
         #expect(describeQuantity(currentG: 81, anchors: [], context: withoutMode, lang: "fr").primary == "≈ 1,1 carotte")
@@ -94,7 +94,7 @@ struct DescribeQuantityVectorTests {
     @Test("a sub-quarter item falls through to grams, not to the portion ratio")
     func slverFallsThroughToGramsOnly() {
         let context = QuantityContext(
-            itemUnitG: 74, itemLabel: "carotte", portionG: 74, displayUnit: "g"
+            itemUnitG: 74, itemLabel: LocalizedText(lang: "fr", text: "carotte"), portionG: 74, displayUnit: "g"
         )
         let described = describeQuantity(currentG: 10, anchors: [], context: context, lang: "fr")
         #expect(described == QuantityDescription(primary: "10g", secondary: ""))

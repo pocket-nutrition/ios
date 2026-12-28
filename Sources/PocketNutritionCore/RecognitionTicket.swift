@@ -55,17 +55,34 @@ public struct RecognitionCandidate: Equatable, Sendable, Codable {
     public let ingredientId: String
     public let name: String?
     public let score: Double?
+    /// The fields below are missing from the results of a recognition worker from before December 2026.
+    public let brand: String?
+    /// "ingredient", "recipe" or "off_product", as in a search result.
+    public let productType: String?
+    /// True when the spoken name is exactly a name, an alias or a plural of this food. Said by the search.
+    public let exactMatch: Bool?
 
-    public init(ingredientId: String, name: String?, score: Double?) {
+    public init(
+        ingredientId: String, name: String?, score: Double?, brand: String? = nil, productType: String? = nil,
+        exactMatch: Bool? = nil
+    ) {
         self.ingredientId = ingredientId
         self.name = name
         self.score = score
+        self.brand = brand
+        self.productType = productType
+        self.exactMatch = exactMatch
     }
 
     private enum CodingKeys: String, CodingKey {
         case ingredientId = "ingredient_id"
-        case name, score
+        case name, score, brand
+        case productType = "product_type"
+        case exactMatch = "exact_match"
     }
+
+    /// An Open Food Facts product, also when an older worker did not say so.
+    public var isProduct: Bool { productType == "off_product" || ingredientId.hasPrefix("off:") }
 }
 
 public struct RecognitionItem: Equatable, Sendable, Codable {
@@ -234,5 +251,12 @@ private func isSafeSegment(_ s: String, maxLength: Int, allowDot: Bool) -> Bool 
 /// A server ticket id, safe to use as a path segment: `^[A-Za-z0-9_-]{1,64}$`.
 public func isValidTicketId(_ id: String) -> Bool { isSafeSegment(id, maxLength: 64, allowDot: false) }
 
-/// An ingredient id safe to use as a path segment: `^[A-Za-z0-9_.-]{1,128}$`, never `.` or `..`.
-public func isValidIngredientId(_ id: String) -> Bool { isSafeSegment(id, maxLength: 128, allowDot: true) }
+/// An ingredient id safe to use as a path segment: `^[A-Za-z0-9_.-]{1,128}$`, never `.` or `..`, or an
+/// Open Food Facts product, `off:` then its barcode's digits.
+public func isValidIngredientId(_ id: String) -> Bool {
+    if id.hasPrefix("off:") {
+        let digits = id.utf8.dropFirst(4)
+        return !digits.isEmpty && id.utf8.count <= 128 && digits.allSatisfy { $0 >= 48 && $0 <= 57 }
+    }
+    return isSafeSegment(id, maxLength: 128, allowDot: true)
+}

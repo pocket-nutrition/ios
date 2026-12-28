@@ -41,8 +41,8 @@ public func cookingMethodFor(_ typicalState: String?) -> String? {
 public func buildMealIngredient(_ item: AddItem, id: String) -> MealIngredient? {
     let suggestion = item.suggestion
 
-    // `basePortionG` is the anchor every portion control scales from; without it there is no row.
-    guard let base = suggestion.servingG else { return nil }
+    // The usual portion, in the state the server weighed it in; without it there is no row.
+    guard let serving = suggestion.servingG else { return nil }
 
     // A recipe component carries its own method, so `typicalState` is only consulted without one.
     guard let defaultCooking = item.cookingMethod ?? cookingMethodFor(suggestion.typicalState) else {
@@ -51,9 +51,9 @@ public func buildMealIngredient(_ item: AddItem, id: String) -> MealIngredient? 
 
     let isCooked = defaultCooking != "raw"
 
-    // Whether `base` is a pre- or post-cooking weight decides whether the yield factor applies, so it
-    // changes the number on screen. Refuse rather than assume. An overridden quantity needs no such
-    // check: a recipe weight is a pre-cooking weight by definition.
+    // Whether the portion is a pre- or post-cooking weight is what the row says it is. Refuse rather
+    // than assume. An overridden quantity needs no such check: a recipe weight is a pre-cooking weight
+    // by definition.
     if item.quantityG == nil && isCooked && suggestion.portionMeasuredState == nil { return nil }
 
     let measureRaw = item.quantityG != nil
@@ -65,19 +65,17 @@ public func buildMealIngredient(_ item: AddItem, id: String) -> MealIngredient? 
     let isMl = item.quantityG == nil && suggestion.displayUnit == "ml"
     let firstUnit = suggestion.servingUnits?.first
 
-    let quantity: Double
-    if let override = item.quantityG {
-        quantity = override
-    } else if isMl {
-        quantity = Double(roundHalfUp(base))
-    } else if measureRaw {
-        quantity = base
-    } else if isCooked {
-        let factor = resolveYieldFactor(suggestion.yieldFactors ?? [:], method: defaultCooking)
-        quantity = Double(roundHalfUp(base * factor))
-    } else {
-        quantity = base
-    }
+    // A weight stays in the state it was given in: 225 g of cooked rice is shown and sent as 225 g cooked.
+    let quantity = item.quantityG ?? (isMl ? Double(roundHalfUp(serving)) : serving)
+
+    // The anchor every portion control scales from is always a raw weight, so a cooked portion is divided
+    // by the yield of the row's method. Unrounded: "1 Part" multiplies it back. Millilitres are not
+    // converted.
+    let isCookedPortion =
+        isCooked && suggestion.portionMeasuredState == "cooked" && suggestion.displayUnit != "ml"
+    let basePortionG = isCookedPortion
+        ? serving / resolveYieldFactor(suggestion.yieldFactors ?? [:], method: defaultCooking)
+        : serving
 
     return MealIngredient(
         id: id,
@@ -87,8 +85,9 @@ public func buildMealIngredient(_ item: AddItem, id: String) -> MealIngredient? 
         quantity: quantity,
         unit: isMl ? "ml" : "g",
         measuredState: measureRaw ? "raw" : (isCooked ? "cooked" : "raw"),
-        basePortionG: base,
-        portionFactor: 1,
+        basePortionG: basePortionG,
+        // A recipe's weight is its own, not a multiple of the usual portion: it starts off the ladder.
+        portionFactor: item.quantityG == nil ? 1 : 0,
         servingUnits: suggestion.servingUnits ?? [],
         selectedUnit: isMl ? firstUnit : nil,
         unitCount: 1,

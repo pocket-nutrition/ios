@@ -36,12 +36,28 @@ struct NutrientTotalsTests {
         #expect(w.n.values == ["energyKcal": 195, "fiberG": 0.6])
     }
 
+    @Test("alcohol is a nutrient like any other: 0 is known, null is absent")
+    func alcohol() throws {
+        struct Wrapper: Decodable {
+            let n: NutrientTotals
+            init(from decoder: Decoder) throws { n = try NutrientTotals(profileFrom: decoder) }
+        }
+        let read = { (json: String) in try JSONDecoder().decode(Wrapper.self, from: Data(json.utf8)).n }
+        let beer = try read(#"{"alcoholG":7.12,"alcoholVolPct":3.61}"#)
+        let milk = try read(#"{"alcoholG":0}"#)
+        let unknown = try read(#"{"alcoholG":null}"#)
+        #expect(beer.values == ["alcoholG": 7.12])
+        #expect(milk["alcoholG"] == 0)
+        #expect(unknown["alcoholG"] == nil)
+        #expect((beer + milk + unknown)["alcoholG"] == 7.12)
+    }
+
     @Test("round-trips as a flat object and scales")
     func codable() throws {
         let t = NutrientTotals(["energyKcal": 100, "sodiumMg": 40])
         let back = try JSONDecoder().decode(NutrientTotals.self, from: JSONEncoder().encode(t))
         #expect(back == t)
         #expect(t.scaled(by: 0.5)["sodiumMg"] == 20)
-        #expect(NutrientTotals.keys.count == 24)
+        #expect(NutrientTotals.keys.count == 25)
     }
 }

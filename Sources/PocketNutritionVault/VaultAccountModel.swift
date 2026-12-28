@@ -108,11 +108,9 @@ public final class VaultAccountModel {
         self.rememberServerURL = rememberServerURL
 
         // The Keychain outlives the app: on a fresh install, whatever it still holds was not linked by
-        // this installation and must not come back as a signed-in session.
-        if !install.hasLaunchedBefore {
-            try? sessions.clear()
-            install.markLaunched()
-        }
+        // this installation and must not come back as a signed-in session. The app runs the same purge at
+        // launch; this one covers a model built before it, as in tests.
+        VaultFreshInstall.purgeIfNeeded(install: install, secrets: [sessions.secrets])
         if let stored = sessions.load() {
             session = stored
             phase = .signedIn(VaultAccountSummary(username: stored.username, serverURL: stored.serverURL))

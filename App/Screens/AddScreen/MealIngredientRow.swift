@@ -23,6 +23,8 @@ struct MealIngredientRow: View {
     /// The server could not compute this row (`available: false`): say so instead of letting the meal
     /// total read as if the row were 0 kcal. Removing it is the List's usual swipe.
     var isUnavailable = false
+    /// The server answered without the row's energy, protein, fat or carbohydrate: "Données incomplètes".
+    var isIncomplete = false
     /// The row's energy from the meal's last `POST /nutrition` answer, shown on its right (the tray,
     /// meal-logging topic 3). Nil while the answer is pending, for an unavailable row and a quick add.
     var kcal: Double?
@@ -46,7 +48,7 @@ struct MealIngredientRow: View {
         VStack(alignment: .leading, spacing: 10) {
             if isExpanded {
                 expandedHeader
-                if isUnavailable { unavailableNote }
+                if isUnavailable { unavailableNote } else if isIncomplete { IncompleteNote() }
                 PortionLadder(row: $row, onEditingChange: onEditingWeightChange, isValueFieldFocused: $isWeightFocused)
                 feedbackFooter
                 confirmButton
@@ -76,6 +78,7 @@ struct MealIngredientRow: View {
                         .font(.caption)
                         .foregroundStyle(PnColor.inkSoft)
                         .lineLimit(1)
+                    if isIncomplete { IncompleteNote() }
                 }
             }
             Spacer(minLength: 8)
@@ -106,6 +109,8 @@ struct MealIngredientRow: View {
                 .font(.subheadline.weight(weight))
                 .foregroundStyle(PnColor.inkDefault)
                 .monospacedDigit()
+        } else if isIncomplete {
+            Text(unknownFigure).font(.subheadline.weight(weight)).foregroundStyle(PnColor.inkSoft)
         }
     }
 
@@ -184,13 +189,13 @@ struct MealIngredientRow: View {
                 HStack(spacing: 4) {
                     Image(systemName: "flag")
                         .font(.caption2)
-                    Text(Strings.active.ingredientReport)
+                    Text(Strings.active.ingredientCardReport)
                         .font(.caption)
                 }
                 .foregroundStyle(PnColor.inkSoft)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Strings.active.ingredientReportAria)
+            .accessibilityLabel(Strings.active.ingredientCardReportAria)
         }
     }
 }

@@ -30,7 +30,7 @@ struct DictationPanel: View {
             VStack(spacing: 16) {
                 header
                 DictationRing(
-                    label: t.dictationPanelTitle(slot), elapsed: recorder.elapsed, phase: phase,
+                    label: t.dictationPanelTitle(t.mealSlotName(slot)), elapsed: recorder.elapsed, phase: phase,
                     animates: !reduceMotion)
                 DictationLevelMeter(levels: recorder.levels, isCalm: reduceMotion)
                 VStack(spacing: 4) {
@@ -69,7 +69,7 @@ struct DictationPanel: View {
         return VStack(spacing: 6) {
             HStack(spacing: 8) {
                 Circle().fill(PnColor.statusBad).frame(width: 10, height: 10).accessibilityHidden(true)
-                Text(t.dictationPanelTitle(slot))
+                Text(t.dictationPanelTitle(t.mealSlotName(slot)))
                     .font(.headline)
                     .foregroundStyle(PnColor.inkDefault)
                     .accessibilityAddTraits(.isHeader)
@@ -116,7 +116,7 @@ private struct DictationRing: View {
         .frame(width: 112, height: 112)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .accessibilityValue(t.dictationTimeA11y(shown, of: limit))
+        .accessibilityValue(t.dictationTimeA11y(seconds: shown, limit: limit))
         .accessibilityIdentifier("dictation-ring")
     }
 

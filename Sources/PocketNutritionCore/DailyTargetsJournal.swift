@@ -47,18 +47,37 @@ public func targetsForDay(
 // MARK: - What a meal contributes
 
 /// A saved meal's nutrients for progress (spec 05 §2): its saved `nutrients` (record v2); for a v1 meal
-/// without them, only its four macro totals; a meal made only of quick-add items contributes energy only.
-/// Absent keys are unknown, never 0.
+/// without them, only its energy and macros (`recordTotals`), a quick add's energy alone. Absent keys are
+/// unknown, never 0.
 public func journalMealNutrients(_ meal: MealRecordPayload) -> MealNutrients {
     if let nutrients = meal.nutrients { return MealNutrients(nutrients.values) }
-    let quickAdd = meal.items.compactMap { $0.ingredientId == nil ? $0.energyKcal : nil }
-    if !meal.items.isEmpty && quickAdd.count == meal.items.count {
-        return MealNutrients(["energyKcal": quickAdd.reduce(0, +)])
-    }
-    return MealNutrients([
-        "energyKcal": meal.totals.energyKcal, "proteinG": meal.totals.proteinG,
-        "carbohydratesG": meal.totals.carbohydratesG, "fatG": meal.totals.fatG,
-    ])
+    let totals = recordTotals(meal)
+    let known = [
+        "energyKcal": totals.energyKcal, "proteinG": totals.proteinG, "carbohydratesG": totals.carbohydratesG,
+        "fatG": totals.fatG,
+    ]
+    return MealNutrients(known.compactMapValues { $0 })
+}
+
+/// What the day's `meals` bring to progress and sums: one entry per meal, those still waiting for their figures
+/// left out.
+public func journalNutrients(_ meals: [MealRecordPayload]) -> [MealNutrients] {
+    meals.filter { !isAwaitingFigures($0) }.map(journalMealNutrients)
+}
+
+/// The sum of `key` over `meals` (`nutrientSum`), whatever the nutrient. No meal is 0; meals that all still wait
+/// for their figures are unknown.
+public func nutrientSum(_ key: String, over meals: [MealRecordPayload]) -> NutrientSum {
+    let counted = journalNutrients(meals)
+    if counted.isEmpty && !meals.isEmpty { return NutrientSum(total: nil, minimum: false) }
+    return nutrientSum(counted.map { $0.nutrients[key] })
+}
+
+/// The energy of `meals` as their slots add it up (`recordTotals`), the kcal of the key figure and the summaries.
+public func energySum(over meals: [MealRecordPayload]) -> NutrientSum {
+    let counted = meals.filter { !isAwaitingFigures($0) }
+    if counted.isEmpty && !meals.isEmpty { return NutrientSum(total: nil, minimum: false) }
+    return nutrientSum(counted.map { recordTotals($0).energyKcal })
 }
 
 /// The known total of `key` over `meals`, unrounded; nil when no meal knows it.

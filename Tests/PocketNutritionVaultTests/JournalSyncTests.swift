@@ -159,6 +159,23 @@ struct JournalSyncTests {
 
     // MARK: First sync
 
+    @Test("an unknown macro is still unknown after a sync, on this phone and on another one")
+    func unknownMacros() async throws {
+        let beer = MealRecordPayload.Totals(energyKcal: 570, proteinG: nil, carbohydratesG: nil, fatG: nil)
+        let local = MealRecordPayload(
+            id: "m1", savedAt: 50, updatedAt: 100,
+            items: [
+                .init(
+                    id: "i1", ingredientId: "off:1", label: "beer", quantityG: 750, cookingMethod: "raw",
+                    measuredState: "raw", macros: beer)
+            ],
+            totals: beer)
+        _ = await sync.run(local: [local], state: fresh())
+        let other = await sync.run(local: [], state: fresh())
+        #expect(other.upserts == [local])
+        #expect(other.upserts.first?.totals == beer)
+    }
+
     @Test("the first sync uploads every local meal, with nothing to switch on")
     func firstSyncUploadsEverything() async throws {
         let local = [meal("a"), meal("b"), meal("c")]

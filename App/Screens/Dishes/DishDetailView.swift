@@ -80,7 +80,7 @@ struct DishDetailView: View {
                 }
                 totalCard(dish)
                 if let loadError {
-                    Text(t.error(loadError)).font(.footnote).foregroundStyle(PnColor.onSoftBad)
+                    Text(t.errorsPrefix(loadError)).font(.footnote).foregroundStyle(PnColor.onSoftBad)
                 }
             }
             .padding(.horizontal, 16)
@@ -194,12 +194,12 @@ struct DishDetailView: View {
         return VStack(spacing: 0) {
             ForEach(Array(dish.items.enumerated()), id: \.element.id) { index, item in
                 if index > 0 { Divider().overlay(PnColor.inkLine).padding(.leading, 16) }
-                Button { editor = .item(item.id) } label: { foodRow(item, kcal: kcal(of: item, in: dish)) }
+                Button { editor = .item(item.id) } label: { foodRow(item, profile: profile(of: item, in: dish)) }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button(t.mealRemove, role: .destructive) { remove(item, from: dish) }
+                        Button(t.mealBuilderRemove, role: .destructive) { remove(item, from: dish) }
                     }
-                    .accessibilityAction(named: t.mealRemove) { remove(item, from: dish) }
+                    .accessibilityAction(named: t.mealBuilderRemove) { remove(item, from: dish) }
             }
             if !dish.items.isEmpty { Divider().overlay(PnColor.inkLine).padding(.leading, 16) }
             Button { editor = .add } label: {
@@ -216,8 +216,10 @@ struct DishDetailView: View {
         .pnCard()
     }
 
-    private func foodRow(_ item: DishItem, kcal: Double?) -> some View {
-        HStack(spacing: 12) {
+    /// `profile` is the answer for the dish as it is now, nil while that answer is pending.
+    private func foodRow(_ item: DishItem, profile: NutritionalProfile?) -> some View {
+        let kcal = profile?.totals.energyKcal
+        return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(item.label)
@@ -236,6 +238,7 @@ struct DishDetailView: View {
                 Text(Self.portionText(item))
                     .font(.caption)
                     .foregroundStyle(PnColor.inkSoft)
+                if profile?.isIncomplete == true { IncompleteNote() }
             }
             Spacer(minLength: 8)
             Text(kcal.map { "\(roundHalfUp($0)) kcal" } ?? "—")
@@ -255,13 +258,6 @@ struct DishDetailView: View {
         let quantity = "\(formatNumber(item.quantity, lang: lang)) \(item.unit == "ml" ? "mL" : "g")"
         guard !item.cookingMethod.isEmpty, item.cookingMethod != "raw" else { return quantity }
         return "\(quantity) · \(Strings.active.cookingMethod(item.cookingMethod).lowercased())"
-    }
-
-    /// A food's kcal from the answer for the dish as it is now; nil while that answer is pending, or for a
-    /// food the API could not compute.
-    private func kcal(of item: DishItem, in dish: Dish) -> Double? {
-        guard let profile = profile(of: item, in: dish), profile.isAvailable else { return nil }
-        return profile.energyKcal
     }
 
     private func profile(of item: DishItem, in dish: Dish) -> NutritionalProfile? {
@@ -300,7 +296,8 @@ struct DishDetailView: View {
 
     private func totalFigure(_ dish: Dish) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(dish.kcalPerPortion.map { "\(roundHalfUp($0))" } ?? "—")
+            Text(figures: formatWhole(
+                dish.portionKcal.rounded, lang: LanguageSettings.shared.effective, minimum: dish.kcalIsMinimum))
                 .font(.system(.title, design: .serif))
                 .foregroundStyle(PnColor.inkDefault)
                 .monospacedDigit()
@@ -313,10 +310,11 @@ struct DishDetailView: View {
 
     @ViewBuilder
     private func totalMacros(_ dish: Dish) -> some View {
-        if let portion = portionMacros(dish) {
-            Text(Strings.active.journalDayMacroSummary(
-                protein: "\(roundHalfUp(portion.proteinG))", carbs: "\(roundHalfUp(portion.carbohydratesG))",
-                fat: "\(roundHalfUp(portion.fatG))"))
+        let share = 1 / Double(dish.servings)
+        if let dishMacros = answeredMacros(dish) {
+            Text(figures: macroSummaryText(
+                protein: dishMacros.proteinG.scaled(by: share), carbs: dishMacros.carbohydratesG.scaled(by: share),
+                fat: dishMacros.fatG.scaled(by: share), lang: LanguageSettings.shared.effective))
                 .font(.caption)
                 .foregroundStyle(PnColor.inkSoft)
                 .fixedSize()
@@ -325,15 +323,10 @@ struct DishDetailView: View {
         }
     }
 
-    private func portionMacros(_ dish: Dish) -> Macros? {
-        guard let profiles, answeredItems == dish.items else { return nil }
-        let countable = profiles.countable
-        guard !countable.isEmpty else { return nil }
-        let total = countable.map(Macros.init).reduce(Macros.zero, +)
-        let share = 1 / Double(dish.servings)
-        return Macros(
-            energyKcal: total.energyKcal * share, proteinG: total.proteinG * share,
-            carbohydratesG: total.carbohydratesG * share, fatG: total.fatG * share)
+    /// The whole dish's macros, nil while its answer is pending or when the API could compute none of its foods.
+    private func answeredMacros(_ dish: Dish) -> MacroSums? {
+        guard let profiles, answeredItems == dish.items, !profiles.countable.isEmpty else { return nil }
+        return MacroSums(profiles.map(\.totals))
     }
 
     /// Asks the API for the dish's foods and keeps its kcal per portion from the answer.
@@ -368,7 +361,7 @@ struct DishDetailView: View {
             Image(systemName: isStarred ? "star.fill" : "star")
                 .foregroundStyle(isStarred ? PnColor.brandCarrot : PnColor.inkDefault)
         }
-        .accessibilityLabel(isStarred ? t.addFavouriteRemove : t.addFavouriteAdd)
+        .accessibilityLabel(isStarred ? t.addScreenFavouriteRemove : t.addScreenFavouriteAdd)
         .accessibilityValue(dish.name)
         .accessibilityIdentifier("dish-star")
     }
@@ -439,7 +432,7 @@ struct DishDetailView: View {
     /// "19:30" in French, "7:30 PM" in English: the app's language, not the phone's.
     private static func time(_ date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: LanguageSettings.shared.effective == "en" ? "en_US" : "fr_FR")
+        formatter.locale = .app
         formatter.timeStyle = .short
         formatter.dateStyle = .none
         return formatter.string(from: date)

@@ -108,7 +108,7 @@ struct VaultTwoFactorView: View {
 
     private func recoveryCard(_ codes: [String]) -> some View {
         let t = Strings.active
-        let text = t.vaultRecoveryCodesText(codes)
+        let text = t.vaultRecoveryCodesText(codes.joined(separator: "\n"))
         return VaultCard(title: t.vaultRecoveryCodesTitle) {
             VaultParagraph(t.vaultRecoveryCodesBody)
             VStack(alignment: .leading, spacing: 4) {

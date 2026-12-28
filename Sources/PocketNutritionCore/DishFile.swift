@@ -477,13 +477,13 @@ public func applyDishImport(
 }
 
 /// The default file name, "Mes plats 2026-12-02.pndishes": the date as YYYY-MM-DD in the phone's time
-/// zone, never localised, so files sort by name. `template` is `dishFile.fileName` with `{date}`.
-public func dishFileName(template: String, date: Date, timeZone: TimeZone = .current) -> String {
+/// zone, never localised, so files sort by name. `named` writes the name around it (`dishFile.fileName`).
+public func dishFileName(date: Date, timeZone: TimeZone = .current, named: (String) -> String) -> String {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = timeZone
     let parts = calendar.dateComponents([.year, .month, .day], from: date)
     let day = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-    return template.replacingOccurrences(of: "{date}", with: day)
+    return named(day)
 }
 
 /// "200 mL", "125 g": a logged food's quantity in its own unit, whole, as the Récents rows show it. The

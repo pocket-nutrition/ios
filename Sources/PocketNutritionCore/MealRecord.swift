@@ -81,13 +81,15 @@ public struct MealRecordPayload: Codable, Equatable, Sendable {
         }
     }
 
+    /// Energy and macros. Nil is unknown, never 0, and is written as `null` so that no reader mistakes it for
+    /// an omission; a missing key reads as nil too. Records saved before 2026-12 hold 0 for an unknown value.
     public struct Totals: Codable, Equatable, Sendable {
-        public var energyKcal: Double
-        public var proteinG: Double
-        public var carbohydratesG: Double
-        public var fatG: Double
+        public var energyKcal: Double?
+        public var proteinG: Double?
+        public var carbohydratesG: Double?
+        public var fatG: Double?
 
-        public init(energyKcal: Double, proteinG: Double, carbohydratesG: Double, fatG: Double) {
+        public init(energyKcal: Double?, proteinG: Double?, carbohydratesG: Double?, fatG: Double?) {
             self.energyKcal = energyKcal
             self.proteinG = proteinG
             self.carbohydratesG = carbohydratesG
@@ -99,6 +101,14 @@ public struct MealRecordPayload: Codable, Equatable, Sendable {
             case proteinG = "protein_g"
             case carbohydratesG = "carbohydrates_g"
             case fatG = "fat_g"
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(energyKcal, forKey: .energyKcal)
+            try c.encode(proteinG, forKey: .proteinG)
+            try c.encode(carbohydratesG, forKey: .carbohydratesG)
+            try c.encode(fatG, forKey: .fatG)
         }
     }
 

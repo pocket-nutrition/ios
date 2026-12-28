@@ -6,12 +6,10 @@ import PocketNutritionCore
 /// The slot, live, at the bottom of the add screen (the owner's "live view of the slot"):
 /// what the slot of that day holds now, including what was just added. Nothing waits for a save.
 ///
-/// Collapsed: the last add's strip (`AddStripView`) alone while it is open; once its
-/// "OK" closes it, "Déjeuner · 3 aliments ⌃", the slot's kcal and P/G/L, and "+ 1 en calcul…" (or "+ 1 à
-/// calculer" offline) for foods still waiting for their figures, which the total leaves out; "Terminé" on the
-/// right closes the screen. Pulled up: "Mon déjeuner", the slot's rows as Aujourd'hui and the Journal show them
-/// (tap for the food's sheet, swipe to delete with "Annuler"), and the slot's total. "Réduire" is its only
-/// button: it is a look at the slot, and one tap down brings "Terminé" back.
+/// The last add's strip (`AddStripView`) alone while it is open; once its "OK" closes it, "Déjeuner · 3 aliments",
+/// the slot's kcal and P/G/L, and "+ 1 en calcul…" (or "+ 1 à calculer" offline) for foods still waiting for their
+/// figures, which the total leaves out; "Terminé" on the right closes the screen. It does not pull up (proposal E):
+/// the slot's foods are on the meal's page under this screen, which "Terminé" goes back to.
 extension MealBuilderView {
 
     /// The slot's sums (`day-slot-totals`) and whether they print P/G/L (`showsMacros`), as its header on
@@ -25,28 +23,30 @@ extension MealBuilderView {
 
     var collapsedSlotTray: some View {
         VStack(alignment: .leading, spacing: 6) {
-            handle.frame(maxWidth: .infinity)
             if strip.isShown {
                 AddStripView(
-                    foods: stripFoods, strip: $strip, isWeightFocused: $isStripWeightFocused, onUndo: undoLastAdd,
-                    onDone: closeStrip)
+                    foods: stripFoods, strip: $strip, isWeightFocused: $isStripWeightFocused,
+                    onUndo: stripUndo, onDone: closeStrip)
                     .id(strip.foodIds)
             } else {
                 slotSummary
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 6)
+        .padding(.top, 14)
         .padding(.bottom, 12)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
                 .fill(PnColor.surfaceCard)
                 .shadow(color: .black.opacity(0.08), radius: 12, y: -2)
                 .ignoresSafeArea(edges: .bottom))
-        .gesture(DragGesture(minimumDistance: 12).onEnded { value in
-            if value.translation.height < -24 { tray.expand(rowCount: slotFoods.count) }
-        })
         .animation(.easeOut(duration: 0.2), value: isStripWeightFocused)
+    }
+
+    /// "Annuler" for a food just added; none for a food already in the slot, loaded by a tap on its ✓.
+    private var stripUndo: (() -> Void)? {
+        guard lastAddPatch != nil else { return nil }
+        return { undoLastAdd() }
     }
 
     /// The strip's foods as the slot holds them now, in the order they were added.
@@ -55,43 +55,27 @@ extension MealBuilderView {
         return strip.foodIds.compactMap { id in foods.first { $0.recordId == id } }
     }
 
-    /// "Déjeuner · 3 aliments ⌃", then the figure beside "Terminé".
+    /// "Déjeuner · 3 aliments", then the figure beside "Terminé".
     @ViewBuilder
     private var slotSummary: some View {
         let t = Strings.active
         // As in dish mode: the summary over the whole width, then the figure beside the button. The button keeps
         // its own width; the figure gives way first on a 375 pt phone.
-        Button(action: expandTray) {
-            HStack(spacing: 6) {
-                Text(t.addTraySummary(slot, count: slotFoods.count))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .font(.subheadline)
-                    .foregroundStyle(PnColor.inkSoft)
-                Image(systemName: "chevron.up")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(PnColor.inkSoft)
-            }
+        Text(t.addScreenTraySummary(slot: t.mealSlotName(slot), count: slotFoods.count))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .font(.subheadline)
+            .foregroundStyle(PnColor.inkSoft)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(t.addTrayExpandA11y)
-        .accessibilityIdentifier("tray-summary")
+            .accessibilityIdentifier("tray-summary")
         HStack(alignment: .center, spacing: 12) {
-            Button(action: expandTray) {
-                slotFigure
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(t.addTrayExpandA11y)
-            .accessibilityIdentifier("tray-figure")
+            slotFigure
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("tray-figure")
             // Everything is saved already: "Terminé" only says so and closes, as "Fermer" does.
             Button { dismiss() } label: {
-                Text(t.addDone).lineLimit(1).padding(.horizontal, 20)
+                Text(t.addScreenDone).lineLimit(1).padding(.horizontal, 20)
             }
             .buttonStyle(PrimaryButtonStyle())
             .fixedSize()
@@ -105,7 +89,9 @@ extension MealBuilderView {
         let (sums, showsMacros) = slotSums
         return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(formatGroupedNumber(Double(sums?.energyKcal ?? 0), lang: lang))
+                Text(figures: sums.map {
+                    formatWhole($0.energyKcal, lang: lang, minimum: $0.minimum.contains("energyKcal"))
+                } ?? formatWhole(0, lang: lang))
                     .font(.system(.title, design: .serif))
                     .foregroundStyle(PnColor.inkDefault)
                     .monospacedDigit()
@@ -131,73 +117,8 @@ extension MealBuilderView {
         let states = slotFoods.filter { $0.ownEnergyKcal == nil && $0.isAvailable }.map { editor.state(of: $0.id) }
         let computing = states.filter { $0 == .computing }.count
         let toCompute = states.filter { $0 == .toCompute }.count
-        if computing > 0 { return Strings.active.slotTrayComputing(computing + toCompute) }
-        if toCompute > 0 { return Strings.active.slotTrayToCompute(toCompute) }
+        if computing > 0 { return Strings.active.slotFoodsTrayComputing(computing + toCompute) }
+        if toCompute > 0 { return Strings.active.slotFoodsTrayToCompute(toCompute) }
         return nil
-    }
-
-    // MARK: - Pulled up
-
-    var expandedSlotTray: some View {
-        let t = Strings.active
-        return GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
-                PnRole.dialogScrim
-                    .ignoresSafeArea()
-                    .onTapGesture { tray.collapse() }
-                    .accessibilityHidden(true)
-                VStack(spacing: 0) {
-                    handle.padding(.top, 8)
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(t.trayTitle(slot))
-                                .font(.system(.title, design: .serif))
-                                .foregroundStyle(PnColor.inkDefault)
-                                .accessibilityAddTraits(.isHeader)
-                            Text(t.addTrayFoods(slotFoods.count))
-                                .font(.subheadline)
-                                .foregroundStyle(PnColor.inkSoft)
-                        }
-                        Spacer()
-                        Button(t.addTrayCollapse) { tray.collapse() }
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PnColor.brandLeafDeep)
-                            .accessibilityIdentifier("tray-collapse")
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
-                    .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance: 12).onEnded { value in
-                        if value.translation.height > 40 { tray.collapse() }
-                    })
-                    ScrollView {
-                        SlotFoodList(
-                            foods: slotFoods,
-                            editSlotFood: { editSlotFood = TrayFood(id: $0.id) },
-                            deleteFood: { food in Task { await editor.delete(food.id) } })
-                            .padding(16)
-                    }
-                    .accessibilityIdentifier("tray-rows")
-                    if let offer = editor.offer {
-                        UndoSnackbar(offer: offer) { editor.undo() }.id(offer.id)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(t.addMealTotal).font(.subheadline).foregroundStyle(PnColor.inkSoft)
-                        slotFigure
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(PnColor.surfaceCard.ignoresSafeArea(edges: .bottom))
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: geometry.size.height * 0.86)
-                .background(
-                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
-                        .fill(PnColor.surfacePaper)
-                        .ignoresSafeArea(edges: .bottom))
-            }
-        }
     }
 }

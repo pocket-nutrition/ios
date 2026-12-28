@@ -74,25 +74,44 @@ public func mealHolding(_ itemId: String, in meals: [MealRecordPayload]) -> Meal
 
 // MARK: - Figures
 
-/// What a food contributes to its meal's totals, from its own figures: its macros, a quick add's typed
-/// energy, nothing for a food the server could not compute. Nil for a computed food saved without per-food
+/// What a food knows of its own energy and macros: the server's figures, a quick add's typed energy only,
+/// nothing for a food the server could not compute. Nil for a computed food saved without per-food
 /// macros (a meal saved before them): its share of the meal is not known.
 public func foodFigures(_ item: MealRecordPayload.Item) -> MealRecordPayload.Totals? {
-    if !item.isAvailable { return .zero }
+    if !item.isAvailable { return .unknown }
     if item.ingredientId == nil, let energy = item.energyKcal {
-        return .init(energyKcal: energy, proteinG: 0, carbohydratesG: 0, fatG: 0)
+        return .init(energyKcal: energy, proteinG: nil, carbohydratesG: nil, fatG: nil)
     }
     return item.macros
 }
 
 /// A meal's totals summed from its foods' own figures; nil when one food's share is not known.
 public func figureTotals(_ items: [MealRecordPayload.Item]) -> MealRecordPayload.Totals? {
-    var sum = MealRecordPayload.Totals.zero
+    var sum = MealRecordPayload.Totals.unknown
     for item in items {
         guard let figures = foodFigures(item) else { return nil }
         sum = sum + figures
     }
     return sum
+}
+
+/// A meal's energy and macros: from its foods' own figures, so that a quick add saved with zeros by an older
+/// version still knows its energy only, else its saved totals.
+public func recordTotals(_ meal: MealRecordPayload) -> MealRecordPayload.Totals {
+    meal.items.isEmpty ? meal.totals : figureTotals(meal.items) ?? meal.totals
+}
+
+/// Whether a record has no figures yet ("calcul…", "à calculer"): it stays out of every sum until the server
+/// answers. A record written by an older version holds zeros instead of unknowns.
+public func isAwaitingFigures(_ meal: MealRecordPayload) -> Bool {
+    meal.isPending && (meal.totals == .unknown || meal.totals == .zero)
+}
+
+/// Whether a food carries the note "Données incomplètes": the server answered, but its energy, protein, fat or
+/// carbohydrate is unknown. Never a quick add, nor an unavailable food, which has its own text.
+public func hasIncompleteFigures(_ item: MealRecordPayload.Item) -> Bool {
+    guard item.isAvailable, !isQuickAdd(item), let macros = item.macros else { return false }
+    return macros.isIncomplete
 }
 
 /// The server's answer for one food of a meal (`POST /nutrition`, per item).
@@ -121,14 +140,14 @@ public func answering(
 ) -> MealRecordPayload? {
     guard answers.count == requestedFoods(meal).count else { return nil }
     var remaining = answers.makeIterator()
-    var totals = MealRecordPayload.Totals.zero
+    var totals = MealRecordPayload.Totals.unknown
     var nutrients = NutrientTotals.empty
     var answered = meal
     answered.items = meal.items.map { item in
         var food = item
         if isQuickAdd(item) {
             let energy = item.energyKcal ?? 0
-            totals = totals + .init(energyKcal: energy, proteinG: 0, carbohydratesG: 0, fatG: 0)
+            totals = totals + .init(energyKcal: energy, proteinG: nil, carbohydratesG: nil, fatG: nil)
             nutrients = nutrients + NutrientTotals(["energyKcal": energy])
             return food
         }
@@ -185,12 +204,12 @@ public func addingFoods(
             let energy = item.energyKcal ?? 0
             return MealRecordPayload(
                 id: newId(), savedAt: savedAt + Double(index), updatedAt: now, items: [item],
-                totals: .init(energyKcal: energy, proteinG: 0, carbohydratesG: 0, fatG: 0), slot: slot.rawValue,
+                totals: .init(energyKcal: energy, proteinG: nil, carbohydratesG: nil, fatG: nil), slot: slot.rawValue,
                 nutrients: NutrientTotals(["energyKcal": energy]))
         }
         return MealRecordPayload(
             id: newId(), savedAt: savedAt + Double(index), updatedAt: now, items: [awaitingFigures(item)],
-            totals: .zero, slot: slot.rawValue, nutrients: nil, pending: true)
+            totals: .unknown, slot: slot.rawValue, nutrients: nil, pending: true)
     }
     return JournalPatch(upserts: records)
 }
@@ -210,7 +229,7 @@ public func editingFood(
     if meal.items.count == 1 {
         var rewritten = meal
         rewritten.items = [edited]
-        rewritten.totals = .zero
+        rewritten.totals = .unknown
         rewritten.nutrients = nil
         rewritten.updatedAt = now
         rewritten.pending = true
@@ -218,7 +237,7 @@ public func editingFood(
     }
     guard var patch = removingFood(item.id, from: meal, now: now) else { return nil }
     patch.upserts.append(MealRecordPayload(
-        id: newMealId, savedAt: meal.savedAt, updatedAt: now, items: [edited], totals: .zero,
+        id: newMealId, savedAt: meal.savedAt, updatedAt: now, items: [edited], totals: .unknown,
         slot: recordSlot(meal, calendar: calendar).rawValue, nutrients: nil, pending: true))
     return patch
 }
@@ -348,17 +367,27 @@ private func awaitingFigures(_ item: MealRecordPayload.Item) -> MealRecordPayloa
 
 extension MealRecordPayload.Totals {
     public static let zero = Self(energyKcal: 0, proteinG: 0, carbohydratesG: 0, fatG: 0)
+    public static let unknown = Self(energyKcal: nil, proteinG: nil, carbohydratesG: nil, fatG: nil)
 
+    public var isIncomplete: Bool { energyKcal == nil || proteinG == nil || carbohydratesG == nil || fatG == nil }
+
+    /// Sum of the known values: a value is unknown only when unknown on both sides, as in `NutrientTotals`.
     public static func + (lhs: Self, rhs: Self) -> Self {
-        Self(
-            energyKcal: lhs.energyKcal + rhs.energyKcal, proteinG: lhs.proteinG + rhs.proteinG,
-            carbohydratesG: lhs.carbohydratesG + rhs.carbohydratesG, fatG: lhs.fatG + rhs.fatG)
+        func add(_ value: KeyPath<Self, Double?>) -> Double? {
+            guard let a = lhs[keyPath: value], let b = rhs[keyPath: value] else { return lhs[keyPath: value] ?? rhs[keyPath: value] }
+            return a + b
+        }
+        return Self(
+            energyKcal: add(\.energyKcal), proteinG: add(\.proteinG), carbohydratesG: add(\.carbohydratesG), fatG: add(\.fatG))
     }
 
     /// Never below zero: a meal's figures, rounded when they were saved, can be a hair under one food's.
     public static func - (lhs: Self, rhs: Self) -> Self {
-        Self(
-            energyKcal: max(0, lhs.energyKcal - rhs.energyKcal), proteinG: max(0, lhs.proteinG - rhs.proteinG),
-            carbohydratesG: max(0, lhs.carbohydratesG - rhs.carbohydratesG), fatG: max(0, lhs.fatG - rhs.fatG))
+        func subtract(_ value: KeyPath<Self, Double?>) -> Double? {
+            lhs[keyPath: value].map { max(0, $0 - (rhs[keyPath: value] ?? 0)) }
+        }
+        return Self(
+            energyKcal: subtract(\.energyKcal), proteinG: subtract(\.proteinG),
+            carbohydratesG: subtract(\.carbohydratesG), fatG: subtract(\.fatG))
     }
 }

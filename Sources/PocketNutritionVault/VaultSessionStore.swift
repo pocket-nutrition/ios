@@ -72,3 +72,20 @@ public protocol VaultInstallMarking: Sendable {
     var hasLaunchedBefore: Bool { get }
     func markLaunched()
 }
+
+/// The first-launch purge: on a fresh install, deletes the Keychain items this installation did not write.
+/// The Keychain outlives the app, unlike its `UserDefaults` and files, so a reinstall would otherwise find
+/// the old vault session (and anything else kept there) and act as if it were linked. Run it at launch,
+/// before anything reads the Keychain: the app's tiles and server rows read the session without ever
+/// opening the vault screen. An update keeps the marker, so it keeps the items.
+public enum VaultFreshInstall {
+
+    /// Deletes `secrets` and marks the installation as launched, once. Returns whether it purged.
+    @discardableResult
+    public static func purgeIfNeeded(install: any VaultInstallMarking, secrets: [any VaultSecretStoring]) -> Bool {
+        guard !install.hasLaunchedBefore else { return false }
+        for secret in secrets { try? secret.delete() }
+        install.markLaunched()
+        return true
+    }
+}

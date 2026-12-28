@@ -11,12 +11,13 @@ import Foundation
 /// was. Encoded as a flat JSON object of known keys.
 public struct NutrientTotals: Codable, Hashable, Sendable {
 
-    /// The 24 nutrient fields of `NutritionalProfileResponse`, in the schema's order.
+    /// The 25 nutrient fields of `NutritionalProfileResponse`, in the schema's order.
     public static let keys: [String] = [
         "energyKcal", "proteinG", "fatG", "carbohydratesG", "fiberG", "waterG", "sugarsG",
         "calciumMg", "ironMg", "magnesiumMg", "sodiumMg", "vitaminCMg", "saturatedFatG",
         "monounsaturatedFatG", "polyunsaturatedFatG", "cholesterolMg", "potassiumMg", "phosphorusMg",
         "zincMg", "vitaminAUg", "vitaminDUg", "vitaminB6Mg", "vitaminB12Ug", "niacinMg",
+        "alcoholG",
     ]
     private static let known = Set(keys)
 

@@ -68,6 +68,12 @@ public actor VaultClient: VaultServing, VaultSecurityServing {
         try decode(await call(segments: ["drops"], method: "POST", body: request, key: apiKey))
     }
 
+    /// Trades the device key for a one-hour token that can only send reports, to `audience` only. Only `ReportSender` needs it, so
+    /// it is not in `VaultServing`.
+    public func createContributorToken(apiKey: String, audience: String) async throws -> VaultContributorToken {
+        try decode(await call(segments: ["contributor-tokens"], method: "POST", body: ["audience": audience], key: apiKey))
+    }
+
     public func sync(apiKey: String, since: Int) async throws -> VaultSyncPage {
         try decode(
             await call(

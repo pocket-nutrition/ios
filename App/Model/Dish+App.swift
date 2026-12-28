@@ -37,10 +37,10 @@ extension DishItem {
 extension Array where Element == MealItem {
     /// The whole energy of logged foods, from the API's answer kept with each one: nil unless every food
     /// kept it, since a partial sum would read as the dish's kcal.
-    var loggedKcalTotal: Double? {
+    var loggedKcalTotal: NutrientSum? {
         let foods = filter { !$0.isQuickAdd }
         guard !foods.isEmpty, foods.allSatisfy({ $0.macros != nil }) else { return nil }
-        return foods.reduce(0) { $0 + ($1.macros?.energyKcal ?? 0) }
+        return dishKcalTotal(itemKcal: foods.map { $0.macros?.energyKcal })
     }
 }
 
@@ -54,9 +54,9 @@ enum DishNutrition {
         return try await PocketNutritionApi.shared.analyse(items.map { $0.asRequest() })
     }
 
-    /// The whole dish's energy from that answer (`dishKcalTotal`): the foods the API could compute.
-    static func kcalTotal(_ profiles: [NutritionalProfile]) -> Double? {
-        dishKcalTotal(itemKcal: profiles.map { $0.isAvailable ? $0.energyKcal : nil })
+    /// The whole dish's energy from that answer (`dishKcalTotal`), a minimum when it could not compute them all.
+    static func kcalTotal(_ profiles: [NutritionalProfile]) -> NutrientSum? {
+        dishKcalTotal(itemKcal: profiles.map(\.totals.energyKcal))
     }
 
     /// Asks the API for every dish whose kcal per portion is unknown (older dishes, edited ones), one dish

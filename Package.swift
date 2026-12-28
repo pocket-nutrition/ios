@@ -15,7 +15,7 @@
 
 import PackageDescription
 
-// PocketNutritionCore deliberately depends on Foundation and nothing else — no SwiftUI, no UIKit.
+// PocketNutritionCore deliberately depends on Foundation and this package's own texts — no SwiftUI, no UIKit.
 //
 // That is what lets this package build and test on Linux, in a container, in CI. The behavioural
 // contract shared with the web client and Android lives here, so it is the part that most needs a
@@ -43,13 +43,23 @@ import PackageDescription
 // Approved by the maintainer for this one purpose; do not widen it, and keep Core free of it.
 var dependencies: [Package.Dependency] = []
 var products: [Product] = [
-    .library(name: "PocketNutritionCore", targets: ["PocketNutritionCore"])
+    .library(
+        name: "PocketNutritionCore",
+        targets: ["PocketNutritionCore", "PocketNutritionStrings", "PocketNutritionMessages"])
 ]
 var targets: [Target] = [
-    .target(name: "PocketNutritionCore"),
+    // The app's texts: PocketNutritionMessages reads a message and picks its language, and
+    // PocketNutritionStrings is the generated file of the contract, one accessor per key. Core uses both for
+    // the words its rules return ("1 part", "limite").
+    .target(name: "PocketNutritionMessages"),
+    .target(
+        name: "PocketNutritionStrings", dependencies: ["PocketNutritionMessages"], path: "contract/swift-strings"),
+    .target(name: "PocketNutritionCore", dependencies: ["PocketNutritionMessages", "PocketNutritionStrings"]),
+    .testTarget(
+        name: "PocketNutritionMessagesTests", dependencies: ["PocketNutritionMessages", "PocketNutritionStrings"]),
     .testTarget(
         name: "PocketNutritionCoreTests",
-        dependencies: ["PocketNutritionCore"],
+        dependencies: ["PocketNutritionCore", "PocketNutritionMessages", "PocketNutritionStrings"],
         // Read through #filePath, like the corpus: the meal-record fixture is shared byte for byte with
         // the Android repo, so it is a plain file rather than a bundled resource.
         exclude: ["Fixtures"]

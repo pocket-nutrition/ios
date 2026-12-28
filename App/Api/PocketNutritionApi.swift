@@ -38,21 +38,22 @@ struct NutritionalProfile: Decodable, Sendable, NutritionAnalysedItem {
     let unit: String
     let cookingMethod: String
     let measuredState: String
-    let energyKcal: Double
-    let proteinG: Double
-    let fatG: Double
-    let carbohydratesG: Double
+    /// Nil is unknown, never 0, as for every other nutrient (contract 3.0.0).
+    let energyKcal: Double?
+    let proteinG: Double?
+    let fatG: Double?
+    let carbohydratesG: Double?
     let fiberG: Double?
     let sugarsG: Double?
     /// Every nutrient of the response, including the ones not shown yet, so a saved meal keeps them.
     let nutrients: NutrientTotals
-    /// False when the server could not compute the item. Its macros are then placeholder zeros and
-    /// count in no total — see `NutritionAvailability`. A response without the field counts as true.
+    /// False when the server could not compute the item. Its figures are then unknown, whatever the
+    /// macros say (zeros before contract 3.0.0) — see `NutritionAvailability`. A response without the field counts as true.
     let isAvailable: Bool
 
     init(
         name: String, quantity: Double, unit: String, cookingMethod: String, measuredState: String,
-        energyKcal: Double, proteinG: Double, fatG: Double, carbohydratesG: Double, fiberG: Double?,
+        energyKcal: Double?, proteinG: Double?, fatG: Double?, carbohydratesG: Double?, fiberG: Double?,
         sugarsG: Double?, nutrients: NutrientTotals, isAvailable: Bool = true
     ) {
         self.name = name
@@ -83,16 +84,26 @@ struct NutritionalProfile: Decodable, Sendable, NutritionAnalysedItem {
             unit: try c.decode(String.self, forKey: .unit),
             cookingMethod: try c.decode(String.self, forKey: .cookingMethod),
             measuredState: try c.decode(String.self, forKey: .measuredState),
-            energyKcal: try c.decode(Double.self, forKey: .energyKcal),
-            proteinG: try c.decode(Double.self, forKey: .proteinG),
-            fatG: try c.decode(Double.self, forKey: .fatG),
-            carbohydratesG: try c.decode(Double.self, forKey: .carbohydratesG),
+            energyKcal: try c.decodeIfPresent(Double.self, forKey: .energyKcal),
+            proteinG: try c.decodeIfPresent(Double.self, forKey: .proteinG),
+            fatG: try c.decodeIfPresent(Double.self, forKey: .fatG),
+            carbohydratesG: try c.decodeIfPresent(Double.self, forKey: .carbohydratesG),
             fiberG: try c.decodeIfPresent(Double.self, forKey: .fiberG),
             sugarsG: try c.decodeIfPresent(Double.self, forKey: .sugarsG),
             nutrients: try NutrientTotals(profileFrom: decoder),
             isAvailable: try NutritionAvailability(from: decoder).available)
     }
+
+    /// The energy and macros a sum may count: none for an item the server could not compute.
+    var totals: MealRecordPayload.Totals {
+        guard isAvailable else { return .unknown }
+        return .init(energyKcal: energyKcal, proteinG: proteinG, carbohydratesG: carbohydratesG, fatG: fatG)
+    }
+
+    /// Computed, but its energy, protein, fat or carbohydrate is unknown: the note "Données incomplètes".
+    var isIncomplete: Bool { isAvailable && totals.isIncomplete }
 }
+
 /// `GET /reference-intakes` response. The rows decode into Core's `ReferenceRow`, which keeps only the fields
 /// the calculation reads; the others (`raw`, `note`, `ageLabel`…) decode away.
 struct ReferenceIntakesResponse: Codable, Sendable {
@@ -112,19 +123,25 @@ struct FeedbackCorrection: Encodable, Sendable {
     let unit: String?
 }
 
-/// `POST /feedback` request body: a report against an ingredient by name, not by id — the server
-/// resolves the match itself, which is what lets a report about an ingredient the search never found
-/// still be sent. `cookingMethod`/`measuredState`/`source` come from whatever context the report was
+/// `POST /feedback` request body. `ingredientId` is the food on screen, and the server stores the report
+/// on it: the name alone can mean another food ("raisin" is grapes in French, raisins in English).
+/// It is nil only when there is no such food, as for a barcode the catalogue does not
+/// hold. `name` is what the user saw. `cookingMethod`/`measuredState`/`source` come from whatever context the report was
 /// opened from and are omitted, not sent as an empty string, when that context does not have them —
 /// same rule the sandbox's `FeedbackDialog` follows, because a server-minted enum value the client
 /// invented is worse than an absent optional field.
 struct FeedbackRequest: Encodable, Sendable {
     let name: String
+    let ingredientId: String?
     let corrections: [FeedbackCorrection]
     let comment: String?
     let cookingMethod: String?
     let measuredState: String?
     let source: String?
+    /// Which client the report came from, for triage. Fixed here rather than passed by each caller, so
+    /// no call site can forget it: a report without it is stored under the server's fallback, which is
+    /// not this app. One of the API's allowed surfaces (`FeedbackController.ALLOWED_SOURCE_SURFACES`).
+    let sourceSurface = "ios"
 }
 
 /// Reference macro-nutrient values per 100 g, from `GET /ingredients/{id}`'s `referenceNutrition`.
@@ -136,11 +153,9 @@ struct ReferenceNutrition: Decodable, Sendable {
     let fiberG: Double?
 }
 
-/// `GET /ingredients/{id}` response — the knowledge-base detail behind one ingredient, fetched only to
-/// enrich the feedback form's current-value hints for the categories `MealIngredient` cannot answer on
-/// its own (nutrition, identity — see `FeedbackCurrentValueHint`). Declares only what the form reads;
-/// `aliases`/`servingUnits`/`referenceWeightG`/etc. the server also sends decode away harmlessly, same
-/// as every other type in this file that only names a subset of its response schema.
+/// `GET /ingredients/{id}` response — one food by its id: what the feedback form's current-value hints read
+/// (see `FeedbackCurrentValueHint`), and what turns a dictated food's id into a meal row. Declares only what the
+/// app reads; the other fields the server sends decode away harmlessly, as for every type in this file.
 ///
 /// `names` replaced the old fixed `nameFr`/`nameEn` fields in contract 2.0.0 — a generic
 /// `[LocalizedText]` rather than a field pair, so a third language never needs another field added
@@ -150,15 +165,22 @@ struct IngredientDetail: Decodable, Sendable {
     let foodGroup: String?
     let referenceNutrition: ReferenceNutrition?
 
-    // Declared for the voice-capture import, which has to turn a bare ingredient id into a meal row and
-    // `GET /ingredients/{id}` is the only by-id lookup there is. All optional: a response that omits
-    // them still decodes, exactly as before for the feedback form.
+    // Declared for the dictated foods (`asSuggestion`). All optional: a response that omits them still decodes.
     let referenceWeightG: Double?
     let displayUnit: String?
     let servingUnits: [ServingUnit]?
     let canEatRaw: Bool?
     let canEatCooked: Bool?
     let typicalState: String?
+    // Since contract 4.1.0: what a search result carries, with the same defaults.
+    let servingG: Double?
+    let portionMeasuredState: String?
+    let yieldFactors: [String: Double]?
+    let servingMode: String?
+    let brand: String?
+    let productType: String?
+    let imageUrl: String?
+    let recipeComponents: [RecipeComponent]?
 }
 
 /// Client for the public Pocket Nutrition API.
@@ -264,12 +286,16 @@ actor PocketNutritionApi {
     /// `POST /feedback`. The 201 body is an untyped acknowledgement (`additionalProperties: string`)
     /// with nothing the app renders, so it is discarded rather than decoded — decoding a value only to
     /// never read it would just be one more way for a server-side field rename to break this silently.
-    func submitFeedback(_ request: FeedbackRequest) async throws {
+    ///
+    /// `token` is the vault's one-hour token, never the device key. A refusal is thrown as a `ReportRefusal`.
+    func submitFeedback(_ request: FeedbackRequest, token: String, vaultURL: URL) async throws {
         var urlRequest = URLRequest(url: baseURL.appendingPathComponent("feedback"))
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        urlRequest.setValue(vaultURL.absoluteString, forHTTPHeaderField: "X-Vault-Url")
         urlRequest.httpBody = try encoder.encode(request)
-        try await sendDiscardingBody(urlRequest)
+        try await sendReport(urlRequest)
     }
 
     /// `GET /ingredients/barcode/{ean13}`. `nil` means the barcode is not in the Open Food Facts
@@ -291,15 +317,20 @@ actor PocketNutritionApi {
     /// not a server failure" reasoning as `lookupBarcode`'s 404. Callers treat a `nil`/thrown result as
     /// "no extra hints available" rather than surfacing an error, since this only enriches a form that
     /// works without it.
-    func ingredientDetail(_ id: String) async throws -> IngredientDetail? {
+    ///
+    /// `lang` picks the language of a recipe's component names; the food's own names come in every language.
+    func ingredientDetail(_ id: String, lang: String? = nil) async throws -> IngredientDetail? {
         // `appendingPathComponent` does not encode "/", so an id from outside could climb the path.
         // Encoded as ONE segment here, with "." and ".." refused; the voice import applies the stricter
         // `isValidIngredientId` before it ever gets this far.
         let allowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
         guard !id.isEmpty, id != ".", id != "..",
               let segment = id.addingPercentEncoding(withAllowedCharacters: allowed),
-              let url = URL(string: baseURL.appendingPathComponent("ingredients").absoluteString + "/" + segment)
+              var components = URLComponents(
+                  string: baseURL.appendingPathComponent("ingredients").absoluteString + "/" + segment)
         else { throw ApiError.malformedResponse }
+        if let lang { components.queryItems = [URLQueryItem(name: "lang", value: lang)] }
+        guard let url = components.url else { throw ApiError.malformedResponse }
         return try await sendAllowingNotFound(URLRequest(url: url))
     }
 
@@ -314,19 +345,25 @@ actor PocketNutritionApi {
         return decoded
     }
 
-    /// The same transport as `send`, without decoding a response body — for the one endpoint whose
-    /// response the app never reads. Every other endpoint's response is the entire point of calling it,
-    /// so this stays private to `submitFeedback` rather than becoming a third general-purpose sibling.
-    private func sendDiscardingBody(_ request: URLRequest) async throws {
+    /// The same transport as `send`, for the one endpoint whose answer matters only when it refuses: the
+    /// refusal's `error` and `Retry-After` say what to tell the person.
+    private func sendReport(_ request: URLRequest) async throws {
+        struct Refusal: Decodable { let error: String }
+        let data: Data
         let response: URLResponse
         do {
-            (_, response) = try await session.data(for: request)
+            (data, response) = try await session.data(for: request)
         } catch let error as URLError {
             throw ApiError(error)
         }
 
         guard let http = response as? HTTPURLResponse else { throw ApiError.malformedResponse }
-        guard (200..<300).contains(http.statusCode) else { throw ApiError.badStatus(http.statusCode) }
+        guard (200..<300).contains(http.statusCode) else {
+            throw classifyReportRefusal(
+                status: http.statusCode,
+                errorCode: try? JSONDecoder().decode(Refusal.self, from: data).error,
+                retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
+        }
     }
 
     /// The same transport as `sendWithResponse`, except a 404 is a valid outcome (`nil`) rather than

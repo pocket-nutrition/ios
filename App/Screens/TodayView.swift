@@ -14,15 +14,14 @@ import PocketNutritionCore
 /// `JournalView` owns the sheets, the builder and the food editor; this view reports taps through its closures.
 struct TodayView<Header: View, Footer: View>: View {
 
-    /// A slot's "+".
+    /// A slot's "+": its page, with the add screen over it.
     let add: (MealSlot) -> Void
-    /// A food's row: its sheet.
-    let editSlotFood: (MealItem) -> Void
+    /// A slot's header (nil) or one of its foods: the meal's page, selected on that food.
+    let open: (MealSlot, MealItem?) -> Void
     let deleteFood: (MealItem) -> Void
     let saveDish: ([MealItem]) -> Void
     /// "J'ai mangé la même chose qu'hier": yesterday's meals of the slot, to copy into today's.
     let copyYesterday: ([MealRecordPayload], MealSlot) -> Void
-    let openingCaptureId: String?
     let openCapture: (RecognitionEntry) -> Void
     /// The card, or its "Voir les N autres": Détail du jour for "YYYY-MM-DD".
     let openDayDetail: (String) -> Void
@@ -36,12 +35,14 @@ struct TodayView<Header: View, Footer: View>: View {
     @Environment(TargetsStore.self) private var targets
     @Environment(ReferenceIntakesStore.self) private var reference
     @Environment(NutrientsShownStore.self) private var nutrientsShown
+    /// The day shown: moves on when the calendar does, even if the app stayed open or in memory.
+    @Environment(CurrentDay.self) private var currentDay
     @AppStorage(TargetsFeature.defaultsKey) private var isTargetsEnabled = TargetsFeature.defaultEnabled
 
     private var lang: String { LanguageSettings.shared.effective }
 
     var body: some View {
-        let now = Date()
+        let now = currentDay.now
         let day = DayMeals(day: now, journal: store, recognition: recognitionStore)
         let yesterday = DayMeals(
             day: Calendar.current.date(byAdding: .day, value: -1, to: now) ?? now, journal: store,
@@ -49,7 +50,7 @@ struct TodayView<Header: View, Footer: View>: View {
         let card = cardModel(day: day, on: localDay(now))
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                titleBlock(now, figure: card.figure)
+                titleBlock(now, card: card)
                 header()
                 sectionLabel(Strings.active.todayMealsHeader)
                 slots(day, yesterday: yesterday)
@@ -72,32 +73,35 @@ struct TodayView<Header: View, Footer: View>: View {
 
     // MARK: - Title and key figure
 
-    private func titleBlock(_ now: Date, figure: KcalFigure) -> some View {
+    private func titleBlock(_ now: Date, card: DayCardModel) -> some View {
         // The title itself is the navigation bar's large title (serif, see PocketNutritionApp), so it
         // turns into the bar's small title on scroll instead of sliding under the status bar.
         VStack(alignment: .leading, spacing: 4) {
             Text(longDayDate(now, lang: lang))
                 .font(.subheadline)
                 .foregroundStyle(PnColor.inkSoft)
-            keyFigure(figure).padding(.top, 4)
+            keyFigure(card).padding(.top, 4)
         }
         .padding(.bottom, 6)
     }
 
     /// "885 kcal restantes · 1 215 / 2 100" with a small ring (targets on), "1 215 kcal aujourd'hui" without:
     /// the figure in serif, the words in sans, what follows the "·" softer.
-    private func keyFigure(_ figure: KcalFigure) -> some View {
+    private func keyFigure(_ card: DayCardModel) -> some View {
         let s = Strings.active
-        let kcal = formatGroupedNumber(Double(figure.kcal), lang: lang)
-        let consumed = formatGroupedNumber(Double(figure.consumedKcal), lang: lang)
+        let figure = card.figure
+        let kcal = card.kcalText
+        let consumed = card.consumedText
         let target = formatGroupedNumber(Double(figure.targetKcal ?? 0), lang: lang)
         let full = switch figure.kind {
         case .remaining: s.todayHeaderRemaining(kcal: kcal, consumed: consumed, target: target)
         case .beyond: s.todayHeaderBeyond(kcal: kcal, consumed: consumed, target: target)
-        case .consumed: s.todayHeaderConsumed(kcal: kcal)
+        case .consumed: s.todayHeaderConsumed(kcal)
         }
-        // Every template starts with {kcal}; the part after " · " is the consumed / target reminder.
-        let rest = full.hasPrefix(kcal) ? String(full.dropFirst(kcal.count)) : " " + full
+        // The figure stands wherever the language puts it; the part after " · " is the consumed / target reminder.
+        let place = full.range(of: kcal)
+        let lead = place.map { String(full[..<$0.lowerBound]) } ?? ""
+        let rest = place.map { String(full[$0.upperBound...]) } ?? " " + full
         let split = rest.range(of: " · ")
         let words = split.map { String(rest[..<$0.lowerBound]) } ?? rest
         let tail = split.map { String(rest[$0.lowerBound...]) } ?? ""
@@ -105,7 +109,8 @@ struct TodayView<Header: View, Footer: View>: View {
             if let fraction = figure.ringFraction {
                 KcalRing(fraction: fraction, lineWidth: 2.5).frame(width: 18, height: 18)
             }
-            (Text(kcal).font(.system(.title3, design: .serif)).foregroundStyle(PnColor.inkDefault)
+            (Text(figures: lead).font(.body.weight(.medium)).foregroundStyle(PnColor.inkDefault)
+                + Text(figures: kcal).font(.system(.title3, design: .serif)).foregroundStyle(PnColor.inkDefault)
                 + Text(figures: words).font(.body.weight(.medium)).foregroundStyle(PnColor.inkDefault)
                 + Text(figures: tail).font(.subheadline).foregroundStyle(PnColor.inkSoft))
                 .monospacedDigit()
@@ -136,10 +141,9 @@ struct TodayView<Header: View, Footer: View>: View {
                 let captures = day.captures(in: slot)
                 SlotSection(
                     slotSums: slotSums, foods: day.foods(in: slot), showsMacros: day.showsMacros(in: slot), captures: captures,
-                    openingCaptureId: openingCaptureId,
                     yesterdayOffers: captures.isEmpty ? yesterdayOffers(slot, today: day, yesterday: yesterday) : [],
                     actions: SlotActions(
-                        add: { add(slot) }, openCapture: openCapture, editSlotFood: editSlotFood, deleteFood: deleteFood,
+                        add: { add(slot) }, openCapture: openCapture, open: { open(slot, $0) }, deleteFood: deleteFood,
                         saveDish: saveDish, deleteSlot: { day.meals(in: slot).forEach(store.delete) }))
             }
         }
@@ -151,10 +155,10 @@ struct TodayView<Header: View, Footer: View>: View {
     private func yesterdayOffers(_ slot: MealSlot, today: DayMeals, yesterday: DayMeals) -> [YesterdayOfferLine] {
         sameAsYesterday(today: today.records, yesterday: yesterday.records, slot: slot).map { offer in
             let foods = offer.meals.flatMap(\.items).map(\.label).joined(separator: " · ")
-            let kcal = roundHalfUp(offer.meals.reduce(0) { $0 + $1.totals.energyKcal })
+            let kcal = energySum(over: offer.meals)
             return YesterdayOfferLine(
                 source: offer.source, title: Strings.active.slotFoodYesterdayOffer(offer),
-                summary: "\(foods) · \(formatKcal(kcal, lang: lang))"
+                summary: "\(foods) · \(formatKcal(kcal.rounded, lang: lang, minimum: kcal.minimum))"
             ) { copyYesterday(offer.meals, slot) }
         }
     }

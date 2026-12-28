@@ -15,11 +15,10 @@ import PocketNutritionCore
 struct JournalDayView<Header: View, Footer: View>: View {
 
     @Binding var selectedDay: Date
-    let openingCaptureId: String?
     /// A slot's "+", for the selected day.
     let add: (MealSlot, Date) -> Void
-    /// A food's row: its sheet.
-    let editSlotFood: (MealItem) -> Void
+    /// A slot's header (nil) or one of its foods: the meal's page on that day, selected on that food.
+    let open: (MealSlot, Date, MealItem?) -> Void
     let deleteFood: (MealItem) -> Void
     let openCapture: (RecognitionEntry) -> Void
     /// The slot menu's "Enregistrer comme plat", with every food of the slot.
@@ -57,9 +56,8 @@ struct JournalDayView<Header: View, Footer: View>: View {
                     SlotSection(
                         slotSums: slotSums, foods: day.foods(in: slot), showsMacros: day.showsMacros(in: slot),
                         captures: day.captures(in: slot),
-                        openingCaptureId: openingCaptureId,
                         actions: SlotActions(
-                            add: { add(slot, selectedDay) }, openCapture: openCapture, editSlotFood: editSlotFood,
+                            add: { add(slot, selectedDay) }, openCapture: openCapture, open: { open(slot, selectedDay, $0) },
                             deleteFood: deleteFood, saveDish: saveDish,
                             deleteSlot: { day.meals(in: slot).forEach(store.delete) }))
                 }
@@ -80,7 +78,7 @@ struct JournalDayView<Header: View, Footer: View>: View {
                     .foregroundStyle(PnColor.inkDefault)
                 Spacer(minLength: 8)
                 if day.meals > 0 {
-                    Text(figures: formatKcal(day.energyKcal, lang: lang))
+                    Text(figures: day.kcalText(lang: lang))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(PnColor.inkDefault)
                 }
@@ -169,13 +167,13 @@ struct WeekStripView: View {
 
     private func letter(_ date: Date) -> String {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: lang == "en" ? "en_US" : "fr_FR")
+        calendar.locale = .app(lang)
         let weekday = Calendar.current.component(.weekday, from: date)
         return calendar.veryShortStandaloneWeekdaySymbols[weekday - 1]
     }
 
     private func label(_ day: WeekStripDay) -> String {
         let date = longDayDate(day.date, lang: lang)
-        return day.isLogged ? Strings.active.journalDayLoggedA11y(date) : date
+        return day.isLogged ? Strings.active.journalDayLoggedDayA11y(date) : date
     }
 }

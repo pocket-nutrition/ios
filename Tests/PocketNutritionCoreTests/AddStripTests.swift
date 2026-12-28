@@ -84,9 +84,11 @@ struct AddStripTests {
 
     @Test("several foods show their sum once every one has its figures")
     func totalKcal() {
-        #expect(AddStrip.totalKcal([98, 480.4]) == 578)
-        #expect(AddStrip.totalKcal([98, nil]) == nil)
-        #expect(AddStrip.totalKcal([]) == nil)
+        #expect(AddStrip.totalKcal([98, 480.4], isAwaiting: false) == NutrientSum(total: 578.4, minimum: false))
+        #expect(AddStrip.totalKcal([98, nil], isAwaiting: true) == nil)
+        #expect(AddStrip.totalKcal([], isAwaiting: false) == nil)
+        // Answered, and one food has no energy figure: at least 98 kcal.
+        #expect(AddStrip.totalKcal([98, nil], isAwaiting: false) == NutrientSum(total: 98, minimum: true))
     }
 
     @Test("a ticked row opens the slot's latest food with that ingredient")

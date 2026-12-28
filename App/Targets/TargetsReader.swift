@@ -2,6 +2,7 @@
 
 import Foundation
 import PocketNutritionCore
+import PocketNutritionStrings
 
 /// Reads the daily-targets view of the journal: the targets of a day, its progress, the person's own recent
 /// days, the week and the trends. Every number comes from the cached reference table, the person's own data,
@@ -18,8 +19,9 @@ struct TargetsReader {
         journal.meals.filter { localDay($0.savedAt) == day }.sorted { $0.savedAt < $1.savedAt }
     }
 
+    /// The day's meals with figures: a food still waiting for its own is left out (`journalNutrients`).
     func nutrients(on day: String) -> [MealNutrients] {
-        meals(on: day).map { journalMealNutrients($0.record) }
+        journalNutrients(meals(on: day).map(\.record))
     }
 
     func outcome(on day: String) -> DayTargetsOutcome {
@@ -116,12 +118,12 @@ struct TargetsReader {
 enum NutrientDisplay {
 
     /// The day detail's groups, covering every key of `NutrientTotals.keys` once.
-    static func groups(_ s: any AppStrings) -> [(title: String, keys: [String])] {
+    static func groups(_ s: AppTexts) -> [(title: String, keys: [String])] {
         [
-            (s.groupMacros, ["energyKcal", "proteinG", "carbohydratesG", "sugarsG", "fiberG", "fatG", "waterG"]),
-            (s.groupFats, ["saturatedFatG", "monounsaturatedFatG", "polyunsaturatedFatG", "cholesterolMg"]),
-            (s.groupMinerals, ["calciumMg", "ironMg", "magnesiumMg", "sodiumMg", "potassiumMg", "phosphorusMg", "zincMg"]),
-            (s.groupVitamins, ["vitaminAUg", "vitaminCMg", "vitaminDUg", "vitaminB6Mg", "vitaminB12Ug", "niacinMg"]),
+            (s.nutrientGroupsMacros, ["energyKcal", "proteinG", "carbohydratesG", "sugarsG", "fiberG", "fatG", "alcoholG", "waterG"]),
+            (s.nutrientGroupsFats, ["saturatedFatG", "monounsaturatedFatG", "polyunsaturatedFatG", "cholesterolMg"]),
+            (s.nutrientGroupsMinerals, ["calciumMg", "ironMg", "magnesiumMg", "sodiumMg", "potassiumMg", "phosphorusMg", "zincMg"]),
+            (s.nutrientGroupsVitamins, ["vitaminAUg", "vitaminCMg", "vitaminDUg", "vitaminB6Mg", "vitaminB12Ug", "niacinMg"]),
         ]
     }
 
@@ -132,13 +134,13 @@ enum NutrientDisplay {
     static func isSalt(_ key: String) -> Bool { key == "sodiumMg" }
 
     /// The ring label: salt for sodium, else the nutrient name.
-    static func ringName(_ key: String, _ s: any AppStrings) -> String {
-        isSalt(key) ? s.saltName : s.nutrientName(key)
+    static func ringName(_ key: String, _ s: AppTexts) -> String {
+        isSalt(key) ? s.nutrientsSalt : s.nutrientName(key)
     }
 
     /// The short name of the day card's lines and of Nutriments affichés: salt for sodium, "AG saturés".
-    static func shortName(_ key: String, _ s: any AppStrings) -> String {
-        key == "saturatedFatG" ? s.saturatedFatShortName : ringName(key, s)
+    static func shortName(_ key: String, _ s: AppTexts) -> String {
+        key == "saturatedFatG" ? s.nutrientsSaturatedFatShort : ringName(key, s)
     }
 
     /// The unit a line reads in: grams for salt, else the key's own.
@@ -149,6 +151,11 @@ enum NutrientDisplay {
         "\(formatNumber(roundTargetValue(value, unit: unit), lang: lang)) \(unit.rawValue)"
     }
 
+    /// A day's total in a ring's words, "≥" in front when some meals do not know it; nil when none does.
+    static func ringTotal(_ p: NutrientProgress, lang: String) -> String? {
+        p.total.map { minimumText(formatForRing($0, key: p.nutrientKey, unit: p.unit, lang: lang), minimum: p.isMinimum) }
+    }
+
     /// As the rings show it: sodium becomes salt in grams, one decimal.
     static func formatForRing(_ value: Double, key: String, unit: TargetUnit, lang: String) -> String {
         guard isSalt(key) else { return format(value, unit: unit, lang: lang) }
@@ -157,13 +164,13 @@ enum NutrientDisplay {
     }
 
     /// The kind of a target: goal (min only), limit (max only), range or point.
-    static func kind(_ target: DayTarget?, _ s: any AppStrings) -> String {
-        guard let target else { return s.targetKindNone }
+    static func kind(_ target: DayTarget?, _ s: AppTexts) -> String {
+        guard let target else { return s.targetsKindNone }
         switch (target.min, target.max) {
-        case (nil, nil): return s.targetKindNone
-        case (_?, nil): return s.targetKindGoal
-        case (nil, _?): return s.targetKindLimit
-        case (let lo?, let hi?): return lo == hi ? s.targetKindGoal : s.targetKindRange
+        case (nil, nil): return s.targetsKindNone
+        case (_?, nil): return s.targetsKindGoal
+        case (nil, _?): return s.targetsKindLimit
+        case (let lo?, let hi?): return lo == hi ? s.targetsKindGoal : s.targetsKindRange
         }
     }
 

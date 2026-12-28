@@ -62,12 +62,4 @@ struct EnglishPluralVectorTests {
     func wordsEndingInSAreLeftAlone() {
         #expect(englishPlural("hummus", count: 3) == "hummus")
     }
-
-    /// `pluralize` is the dispatcher every call site actually uses.
-    @Test("the pluralize dispatcher picks the right language")
-    func dispatcherPicksTheRightLanguage() {
-        #expect(pluralize("carrot", count: 1.5, lang: "en") == "carrots")
-        #expect(pluralize("carotte", count: 1.5, lang: "fr") == "carotte")
-        #expect(pluralize("carotte", count: 1.5, lang: "und") == "carotte", "an unrecognised language falls back to French")
-    }
 }

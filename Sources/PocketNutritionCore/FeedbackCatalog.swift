@@ -1,25 +1,29 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import PocketNutritionStrings
+
+/// A text of the form, read in the language on screen: `texts[keyPath: error.label]`. The deck holds the words
+/// (`feedback.category.*`, `feedback.error.*`, `feedback.placeholder.*`, `feedback.option.*`), this file the codes.
+public typealias FeedbackLabel = KeyPath<AppTexts, String> & Sendable
+
 /// One typed input a correction can take, and what it needs to render.
 ///
-/// `.select`'s options and `.numberUnit`'s units are inline arrays rather than a lookup into a shared
-/// table, mirroring `contract/data/strings/fr.json`'s `feedback.catalog.optionLists`: the deck
-/// indirects through named lists (`"options": "foodGroups"`) only because JSON has no way to share a
-/// literal; Swift does, so each error definition below just points at the same `let` array directly.
+/// `.select`'s options and `.numberUnit`'s units are inline arrays: each error definition below points at the
+/// `let` array it needs.
 public enum FeedbackInputKind: Equatable, Sendable {
     case number(suffix: String?)
     case numberUnit(units: [String])
     case select(options: [FeedbackOption])
-    case text(placeholder: String?)
+    case text(placeholder: FeedbackLabel?)
 }
 
-/// One choice in a `.select` input — a code the server allowlist knows, and its French label.
+/// One choice in a `.select` input — a code the server allowlist knows, and its label.
 public struct FeedbackOption: Equatable, Sendable, Identifiable {
     public var id: String { code }
     public let code: String
-    public let label: String
+    public let label: FeedbackLabel
 
-    public init(code: String, label: String) {
+    public init(code: String, label: FeedbackLabel) {
         self.code = code
         self.label = label
     }
@@ -30,7 +34,7 @@ public struct FeedbackOption: Equatable, Sendable, Identifiable {
 /// `CurrentValueHint` and resolve from data the row already holds locally (the `MealIngredient` from
 /// `/ingredients/search`). The rest are this client's own addition — a hint has no wire meaning, it is
 /// never sent to the server, only `category`+`code`+`value`+`unit` are — so extending this enum beyond
-/// the shared deck's five is safe and does not need mirroring back into `fr.json` or the TS catalog.
+/// the shared deck's five is safe and does not need mirroring back into the TS catalog.
 /// They resolve from a `GET /ingredients/{id}` fetch instead, because neither the raw nutrient profile
 /// nor the canonical name/food group are present on a search-result row.
 public enum FeedbackCurrentValueHint: String, Equatable, Sendable {
@@ -54,14 +58,13 @@ public enum FeedbackCurrentValueHint: String, Equatable, Sendable {
 /// One specific, reportable error within a category — "Poids de référence", not just "Mesures".
 public struct FeedbackErrorDef: Equatable, Sendable, Identifiable {
     public var id: String { code }
-    /// Part of the server's allowlist together with the owning category's code. Transcribed verbatim
-    /// from the deck — never paraphrase or invent one, or the submission is rejected with 400.
+    /// Part of the server's allowlist together with the owning category's code. Never paraphrase or invent one, or the submission is rejected with 400.
     public let code: String
-    public let label: String
+    public let label: FeedbackLabel
     public let input: FeedbackInputKind
     public let hint: FeedbackCurrentValueHint?
 
-    public init(code: String, label: String, input: FeedbackInputKind, hint: FeedbackCurrentValueHint? = nil) {
+    public init(code: String, label: FeedbackLabel, input: FeedbackInputKind, hint: FeedbackCurrentValueHint? = nil) {
         self.code = code
         self.label = label
         self.input = input
@@ -74,10 +77,10 @@ public struct FeedbackCategory: Equatable, Sendable, Identifiable {
     public var id: String { code }
     /// Same allowlist rule as `FeedbackErrorDef.code`.
     public let code: String
-    public let label: String
+    public let label: FeedbackLabel
     public let errors: [FeedbackErrorDef]
 
-    public init(code: String, label: String, errors: [FeedbackErrorDef]) {
+    public init(code: String, label: FeedbackLabel, errors: [FeedbackErrorDef]) {
         self.code = code
         self.label = label
         self.errors = errors
@@ -87,82 +90,81 @@ public struct FeedbackCategory: Equatable, Sendable, Identifiable {
 /// The guided-correction taxonomy behind "Signaler une imprécision": five categories of common
 /// mistakes, each listing specific errors, each with the input its value needs.
 ///
-/// Transcribed verbatim from `contract/data/strings/fr.json`'s `feedback.catalog` — the same source
+/// The codes and their order are written here; the words are the deck's. The codes are those
 /// `pocket-nutrition-sandbox/src/lib/feedbackCatalog.ts` transcribes into TypeScript, so all three
 /// clients report against the identical codes the server's `FeedbackController` allowlists.
 public enum FeedbackCatalog {
 
     // MARK: - Option lists
     //
-    // Each mirrors one entry of the deck's `feedback.catalog.optionLists`.
+    // The words are the deck's `feedback.option.<list>.*`.
 
     /// Mirrors `pocket-nutrition/knowledge/serving_unit_types.yaml`. A closed vocabulary — do not
     /// extend it client-side.
     public static let servingUnits: [FeedbackOption] = [
-        FeedbackOption(code: "pinch", label: "pincée"),
-        FeedbackOption(code: "teaspoon", label: "cuillère à café"),
-        FeedbackOption(code: "tablespoon", label: "cuillère à soupe"),
-        FeedbackOption(code: "cup", label: "tasse"),
-        FeedbackOption(code: "handful", label: "poignée"),
-        FeedbackOption(code: "small_handful", label: "petite poignée"),
-        FeedbackOption(code: "glass", label: "verre"),
+        FeedbackOption(code: "pinch", label: \.feedbackOptionServingUnitPinch),
+        FeedbackOption(code: "teaspoon", label: \.feedbackOptionServingUnitTeaspoon),
+        FeedbackOption(code: "tablespoon", label: \.feedbackOptionServingUnitTablespoon),
+        FeedbackOption(code: "cup", label: \.feedbackOptionServingUnitCup),
+        FeedbackOption(code: "handful", label: \.feedbackOptionServingUnitHandful),
+        FeedbackOption(code: "small_handful", label: \.feedbackOptionServingUnitSmallHandful),
+        FeedbackOption(code: "glass", label: \.feedbackOptionServingUnitGlass),
     ]
 
-    /// Mirrors the `food_group` enum in `ingredient.schema.json`. No French label for a food group
-    /// exists elsewhere in this app — `FoodGroupIcon.swift` maps the same 21 codes to an emoji, never
-    /// to text — so this is the first place these words are written down for the app to display.
+    /// Mirrors the `food_group` enum in `ingredient.schema.json`. `FoodGroupIcon.swift` maps the
+    /// same 21 codes to an emoji.
     public static let foodGroups: [FeedbackOption] = [
-        FeedbackOption(code: "meat", label: "viande"),
-        FeedbackOption(code: "fish", label: "poisson"),
-        FeedbackOption(code: "shellfish", label: "fruits de mer"),
-        FeedbackOption(code: "vegetable", label: "légume"),
-        FeedbackOption(code: "cereal", label: "céréale"),
-        FeedbackOption(code: "dairy", label: "produit laitier"),
-        FeedbackOption(code: "beverage", label: "boisson"),
-        FeedbackOption(code: "egg", label: "œuf"),
-        FeedbackOption(code: "fat", label: "matière grasse"),
-        FeedbackOption(code: "fruit", label: "fruit"),
-        FeedbackOption(code: "legume", label: "légumineuse"),
-        FeedbackOption(code: "nut_seed", label: "fruit à coque / graine"),
-        FeedbackOption(code: "spice_herb", label: "épice / herbe"),
-        FeedbackOption(code: "sweetener", label: "édulcorant"),
-        FeedbackOption(code: "baked_good", label: "produit de boulangerie"),
-        FeedbackOption(code: "sauce", label: "sauce"),
-        FeedbackOption(code: "processed_meat", label: "charcuterie"),
-        FeedbackOption(code: "prepared_dish", label: "plat préparé"),
-        FeedbackOption(code: "seaweed", label: "algue"),
-        FeedbackOption(code: "alcohol", label: "alcool"),
-        FeedbackOption(code: "other", label: "autre"),
+        FeedbackOption(code: "meat", label: \.feedbackOptionFoodGroupMeat),
+        FeedbackOption(code: "fish", label: \.feedbackOptionFoodGroupFish),
+        FeedbackOption(code: "shellfish", label: \.feedbackOptionFoodGroupShellfish),
+        FeedbackOption(code: "vegetable", label: \.feedbackOptionFoodGroupVegetable),
+        FeedbackOption(code: "cereal", label: \.feedbackOptionFoodGroupCereal),
+        FeedbackOption(code: "dairy", label: \.feedbackOptionFoodGroupDairy),
+        FeedbackOption(code: "beverage", label: \.feedbackOptionFoodGroupBeverage),
+        FeedbackOption(code: "egg", label: \.feedbackOptionFoodGroupEgg),
+        FeedbackOption(code: "fat", label: \.feedbackOptionFoodGroupFat),
+        FeedbackOption(code: "fruit", label: \.feedbackOptionFoodGroupFruit),
+        FeedbackOption(code: "legume", label: \.feedbackOptionFoodGroupLegume),
+        FeedbackOption(code: "nut_seed", label: \.feedbackOptionFoodGroupNutSeed),
+        FeedbackOption(code: "spice_herb", label: \.feedbackOptionFoodGroupSpiceHerb),
+        FeedbackOption(code: "sweetener", label: \.feedbackOptionFoodGroupSweetener),
+        FeedbackOption(code: "baked_good", label: \.feedbackOptionFoodGroupBakedGood),
+        FeedbackOption(code: "sauce", label: \.feedbackOptionFoodGroupSauce),
+        FeedbackOption(code: "processed_meat", label: \.feedbackOptionFoodGroupProcessedMeat),
+        FeedbackOption(code: "prepared_dish", label: \.feedbackOptionFoodGroupPreparedDish),
+        FeedbackOption(code: "seaweed", label: \.feedbackOptionFoodGroupSeaweed),
+        FeedbackOption(code: "alcohol", label: \.feedbackOptionFoodGroupAlcohol),
+        FeedbackOption(code: "other", label: \.feedbackOptionFoodGroupOther),
     ]
 
-    /// Lowercase forms, used in this form only. `Fr.cookingMethod(_:)` has the capitalised forms the
+    /// Lowercase forms, used in this form only. `cookingMethods.*` has the capitalised forms the
     /// method picker uses — a different string for a different control, not a duplicate to collapse.
     public static let cookingMethodsLowercase: [FeedbackOption] = [
-        FeedbackOption(code: "raw", label: "cru"),
-        FeedbackOption(code: "boiled", label: "bouilli"),
-        FeedbackOption(code: "steamed", label: "vapeur"),
-        FeedbackOption(code: "grilled", label: "grillé"),
-        FeedbackOption(code: "roasted", label: "rôti"),
-        FeedbackOption(code: "fried", label: "frit"),
-        FeedbackOption(code: "cooked", label: "cuit (générique)"),
+        FeedbackOption(code: "raw", label: \.feedbackOptionCookingMethodRaw),
+        FeedbackOption(code: "boiled", label: \.feedbackOptionCookingMethodBoiled),
+        FeedbackOption(code: "steamed", label: \.feedbackOptionCookingMethodSteamed),
+        FeedbackOption(code: "grilled", label: \.feedbackOptionCookingMethodGrilled),
+        FeedbackOption(code: "roasted", label: \.feedbackOptionCookingMethodRoasted),
+        FeedbackOption(code: "fried", label: \.feedbackOptionCookingMethodFried),
+        FeedbackOption(code: "cooked", label: \.feedbackOptionCookingMethodCooked),
     ]
 
     public static let servingModes: [FeedbackOption] = [
-        FeedbackOption(code: "item", label: "à l’unité"),
-        FeedbackOption(code: "weight", label: "au poids"),
-        FeedbackOption(code: "volume", label: "au volume"),
-        FeedbackOption(code: "measure", label: "à la mesure"),
+        FeedbackOption(code: "item", label: \.feedbackOptionServingModeItem),
+        FeedbackOption(code: "weight", label: \.feedbackOptionServingModeWeight),
+        FeedbackOption(code: "volume", label: \.feedbackOptionServingModeVolume),
+        FeedbackOption(code: "measure", label: \.feedbackOptionServingModeMeasure),
     ]
 
     public static let displayUnits: [FeedbackOption] = [
-        FeedbackOption(code: "g", label: "grammes (g)"),
-        FeedbackOption(code: "ml", label: "millilitres (ml)"),
+        FeedbackOption(code: "g", label: \.feedbackOptionDisplayUnitG),
+        FeedbackOption(code: "ml", label: \.feedbackOptionDisplayUnitMl),
     ]
 
     public static let rawCooked: [FeedbackOption] = [
-        FeedbackOption(code: "raw", label: "cru"),
-        FeedbackOption(code: "cooked", label: "cuit"),
-        FeedbackOption(code: "both", label: "les deux"),
+        FeedbackOption(code: "raw", label: \.feedbackOptionRawCookedRaw),
+        FeedbackOption(code: "cooked", label: \.feedbackOptionRawCookedCooked),
+        FeedbackOption(code: "both", label: \.feedbackOptionRawCookedBoth),
     ]
 
     // MARK: - Categories
@@ -170,100 +172,100 @@ public enum FeedbackCatalog {
     public static let categories: [FeedbackCategory] = [
         FeedbackCategory(
             code: "nutrition",
-            label: "Valeurs nutritionnelles",
+            label: \.feedbackCategoryNutrition,
             errors: [
-                FeedbackErrorDef(code: "energy", label: "Énergie", input: .number(suffix: "kcal"), hint: .energy),
-                FeedbackErrorDef(code: "protein", label: "Protéines", input: .number(suffix: "g"), hint: .protein),
-                FeedbackErrorDef(code: "fat", label: "Lipides", input: .number(suffix: "g"), hint: .fat),
-                FeedbackErrorDef(code: "carbs", label: "Glucides", input: .number(suffix: "g"), hint: .carbs),
-                FeedbackErrorDef(code: "fiber", label: "Fibres", input: .number(suffix: "g"), hint: .fiber),
+                FeedbackErrorDef(code: "energy", label: \.feedbackErrorEnergy, input: .number(suffix: "kcal"), hint: .energy),
+                FeedbackErrorDef(code: "protein", label: \.feedbackErrorProtein, input: .number(suffix: "g"), hint: .protein),
+                FeedbackErrorDef(code: "fat", label: \.feedbackErrorFat, input: .number(suffix: "g"), hint: .fat),
+                FeedbackErrorDef(code: "carbs", label: \.feedbackErrorCarbs, input: .number(suffix: "g"), hint: .carbs),
+                FeedbackErrorDef(code: "fiber", label: \.feedbackErrorFiber, input: .number(suffix: "g"), hint: .fiber),
                 FeedbackErrorDef(
                     code: "other_nutrient",
-                    label: "Autre nutriment",
-                    input: .text(placeholder: "ex\u{00A0}: vitamine C ~ 12 mg")
+                    label: \.feedbackErrorOtherNutrient,
+                    input: .text(placeholder: \AppTexts.feedbackPlaceholderOtherNutrient)
                 ),
             ]
         ),
         FeedbackCategory(
             code: "identity",
-            label: "Identité",
+            label: \.feedbackCategoryIdentity,
             errors: [
                 FeedbackErrorDef(
                     code: "name_fr",
-                    label: "Nom (français)",
-                    input: .text(placeholder: "nom correct en français"),
+                    label: \.feedbackErrorNameFr,
+                    input: .text(placeholder: \AppTexts.feedbackPlaceholderNameFr),
                     hint: .nameFr
                 ),
                 FeedbackErrorDef(
                     code: "name_en",
-                    label: "Nom (anglais)",
-                    input: .text(placeholder: "correct English name"),
+                    label: \.feedbackErrorNameEn,
+                    input: .text(placeholder: \AppTexts.feedbackPlaceholderNameEn),
                     hint: .nameEn
                 ),
                 FeedbackErrorDef(
                     code: "food_group",
-                    label: "Groupe alimentaire",
+                    label: \.feedbackErrorFoodGroup,
                     input: .select(options: foodGroups),
                     hint: .foodGroup
                 ),
                 FeedbackErrorDef(
                     code: "aliases",
-                    label: "Noms alternatifs / synonymes",
-                    input: .text(placeholder: "ex\u{00A0}: poivre, poivre moulu")
+                    label: \.feedbackErrorAliases,
+                    input: .text(placeholder: \AppTexts.feedbackPlaceholderAliases)
                 ),
                 FeedbackErrorDef(
                     code: "wrong_ingredient",
-                    label: "Mauvais ingrédient reconnu",
-                    input: .text(placeholder: "le bon ingrédient serait…")
+                    label: \.feedbackErrorWrongIngredient,
+                    input: .text(placeholder: \AppTexts.feedbackPlaceholderWrongIngredient)
                 ),
             ]
         ),
         FeedbackCategory(
             code: "measures",
-            label: "Mesures & portions",
+            label: \.feedbackCategoryMeasures,
             errors: [
                 FeedbackErrorDef(
                     code: "reference_weight",
-                    label: "Poids de référence",
+                    label: \.feedbackErrorReferenceWeight,
                     input: .numberUnit(units: ["g", "ml"]),
                     hint: .referenceWeight
                 ),
                 FeedbackErrorDef(
                     code: "serving_unit",
-                    label: "Unité de mesure manquante (ex\u{00A0}: pincée)",
+                    label: \.feedbackErrorServingUnit,
                     input: .select(options: servingUnits),
                     hint: .servingUnits
                 ),
                 FeedbackErrorDef(
                     code: "display_unit",
-                    label: "Unité d’affichage",
+                    label: \.feedbackErrorDisplayUnit,
                     input: .select(options: displayUnits),
                     hint: .displayUnit
                 ),
                 FeedbackErrorDef(
                     code: "serving_mode",
-                    label: "Mode de portion",
+                    label: \.feedbackErrorServingMode,
                     input: .select(options: servingModes)
                 ),
-                FeedbackErrorDef(code: "density", label: "Densité", input: .number(suffix: "g/ml")),
+                FeedbackErrorDef(code: "density", label: \.feedbackErrorDensity, input: .number(suffix: "g/ml")),
             ]
         ),
         FeedbackCategory(
             code: "cooking",
-            label: "Cuisson",
+            label: \.feedbackCategoryCooking,
             errors: [
                 FeedbackErrorDef(
-                    code: "yield", label: "Rendement après cuisson", input: .number(suffix: "%"), hint: .yieldFactor
+                    code: "yield", label: \.feedbackErrorYield, input: .number(suffix: "%"), hint: .yieldFactor
                 ),
                 FeedbackErrorDef(
                     code: "cooking_method",
-                    label: "Méthode de cuisson manquante",
+                    label: \.feedbackErrorCookingMethod,
                     input: .select(options: cookingMethodsLowercase),
                     hint: .cookingMethod
                 ),
                 FeedbackErrorDef(
                     code: "raw_cooked",
-                    label: "Se mange cru / cuit",
+                    label: \.feedbackErrorRawCooked,
                     input: .select(options: rawCooked),
                     hint: .rawCooked
                 ),
@@ -271,96 +273,14 @@ public enum FeedbackCatalog {
         ),
         FeedbackCategory(
             code: "other",
-            label: "Autre / nouvelle information",
+            label: \.feedbackCategoryOther,
             errors: [
                 FeedbackErrorDef(
                     code: "free",
-                    label: "Autre remarque",
-                    input: .text(placeholder: "décrivez le problème ou la nouvelle information")
+                    label: \.feedbackErrorFree,
+                    input: .text(placeholder: \AppTexts.feedbackPlaceholderFree)
                 )
             ]
         ),
-    ]
-
-    // MARK: - English
-    //
-    // The deck's `en` and `placeholderEn` for every French label and placeholder above, keyed by the
-    // French text. Codes are what the server receives; these only change what is shown.
-
-    public static let english: [String: String] = [
-        "Valeurs nutritionnelles": "Nutrition values",
-        "Énergie": "Energy",
-        "Protéines": "Protein",
-        "Lipides": "Fat",
-        "Glucides": "Carbohydrates",
-        "Fibres": "Fibre",
-        "Autre nutriment": "Other nutrient",
-        "ex\u{00A0}: vitamine C ~ 12 mg": "e.g. vitamin C ~ 12 mg",
-        "Identité": "Identity",
-        "Nom (français)": "Name (French)",
-        "nom correct en français": "correct French name",
-        "Nom (anglais)": "Name (English)",
-        "correct English name": "correct English name",
-        "Groupe alimentaire": "Food group",
-        "Noms alternatifs / synonymes": "Other names / synonyms",
-        "ex\u{00A0}: poivre, poivre moulu": "e.g. pepper, ground pepper",
-        "Mauvais ingrédient reconnu": "Wrong food recognised",
-        "le bon ingrédient serait…": "the right food would be…",
-        "Mesures & portions": "Measures & portions",
-        "Poids de référence": "Reference weight",
-        "Unité de mesure manquante (ex\u{00A0}: pincée)": "Missing measure (e.g. pinch)",
-        "Unité d’affichage": "Display unit",
-        "Mode de portion": "Portion mode",
-        "Densité": "Density",
-        "Cuisson": "Cooking",
-        "Rendement après cuisson": "Weight after cooking",
-        "Méthode de cuisson manquante": "Missing cooking method",
-        "Se mange cru / cuit": "Eaten raw / cooked",
-        "Autre / nouvelle information": "Other / new information",
-        "Autre remarque": "Other remark",
-        "décrivez le problème ou la nouvelle information": "describe the problem or the new information",
-        "pincée": "pinch",
-        "cuillère à café": "teaspoon",
-        "cuillère à soupe": "tablespoon",
-        "tasse": "cup",
-        "poignée": "handful",
-        "petite poignée": "small handful",
-        "verre": "glass",
-        "viande": "meat",
-        "poisson": "fish",
-        "fruits de mer": "shellfish",
-        "légume": "vegetable",
-        "céréale": "cereal",
-        "produit laitier": "dairy",
-        "boisson": "drink",
-        "œuf": "egg",
-        "matière grasse": "fat",
-        "fruit": "fruit",
-        "légumineuse": "legume",
-        "fruit à coque / graine": "nut / seed",
-        "épice / herbe": "spice / herb",
-        "édulcorant": "sweetener",
-        "produit de boulangerie": "baked good",
-        "sauce": "sauce",
-        "charcuterie": "cured meat",
-        "plat préparé": "prepared dish",
-        "algue": "seaweed",
-        "alcool": "alcohol",
-        "autre": "other",
-        "cru": "raw",
-        "bouilli": "boiled",
-        "vapeur": "steamed",
-        "grillé": "grilled",
-        "rôti": "roasted",
-        "frit": "fried",
-        "cuit (générique)": "cooked (generic)",
-        "à l’unité": "by the piece",
-        "au poids": "by weight",
-        "au volume": "by volume",
-        "à la mesure": "by the measure",
-        "grammes (g)": "grams (g)",
-        "millilitres (ml)": "millilitres (ml)",
-        "cuit": "cooked",
-        "les deux": "both",
     ]
 }

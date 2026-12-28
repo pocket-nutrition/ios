@@ -5,8 +5,8 @@ import Foundation
 /// Whether `POST /nutrition` could compute an item: its `available` field.
 ///
 /// When it could not (`available: false`, `source: "unavailable"`), the server still answers the item,
-/// with placeholder 0.0 macros and null nutrients. Those zeros are not a measurement: the item's
-/// nutrients are unknown. The contract's own copy deck says so (`results.unavailable`: "Must NOT be
+/// with null nutrients (a server before contract 3.0.0 sends 0.0 macros, which are not a measurement): the
+/// item's nutrients are unknown. The contract's own copy deck says so (`results.unavailable`: "Must NOT be
 /// replaced by zeros").
 ///
 /// Decoded on its own so the tolerance rule lives in one tested place: a response without the field

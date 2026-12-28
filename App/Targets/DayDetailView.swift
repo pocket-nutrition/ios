@@ -2,6 +2,7 @@
 
 import Charts
 import PocketNutritionCore
+import PocketNutritionStrings
 import SwiftUI
 
 /// Every nutrient of one day against its target (spec 05 §6), with its coverage and the meals that contributed
@@ -73,13 +74,13 @@ struct DayDetailView: View {
         nutrientsShown.chosen(targets: reader.targets, isTargetsEnabled: isTargetsEnabled)
     }
 
-    private func row(_ p: NutrientProgress, target: DayTarget?, s: any AppStrings, lang: String) -> some View {
+    private func row(_ p: NutrientProgress, target: DayTarget?, s: AppTexts, lang: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(s.nutrientName(p.nutrientKey)).font(.subheadline.weight(.medium)).foregroundStyle(PnColor.inkDefault)
                 Spacer()
                 // "inconnu" only when meals exist and none knows it; a day with no meal yet reads "–", as on Android.
-                Text(p.total.map { NutrientDisplay.format($0, unit: p.unit, lang: lang) } ?? (p.isUnknown ? s.unknownValue : "–"))
+                Text(p.total.map { minimumText(NutrientDisplay.format($0, unit: p.unit, lang: lang), minimum: p.isMinimum) } ?? (p.isUnknown ? s.dayDetailUnknownValue : "–"))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PnColor.inkDefault)
                     .monospacedDigit()
@@ -87,33 +88,33 @@ struct DayDetailView: View {
             HStack(spacing: 6) {
                 if let target, p.status != .noTarget {
                     // The row is sodium in mg, so its target is too; the salt line below converts.
-                    Text("\(s.targetLabel) \(NutrientDisplay.targetText(target, lang: lang, asSalt: false))")
+                    Text("\(s.dayDetailTarget) \(NutrientDisplay.targetText(target, lang: lang, asSalt: false))")
                     // Unknown is never "0 % · under target": the value above already reads "unknown".
                     if !p.isUnknown {
                         if let percent = p.percent { Text("· \(percent) %") }
                         Text("· \(s.statusName(p.status))")
                     }
                 } else {
-                    Text(s.targetKindNone)
+                    Text(s.targetsKindNone)
                 }
             }
             .font(.caption)
             .foregroundStyle(PnColor.inkSoft)
-            if NutrientDisplay.isSalt(p.nutrientKey), let total = p.total {
-                Text("\(s.saltName) \(NutrientDisplay.formatForRing(total, key: p.nutrientKey, unit: p.unit, lang: lang))")
+            if NutrientDisplay.isSalt(p.nutrientKey), let salt = NutrientDisplay.ringTotal(p, lang: lang) {
+                Text("\(s.nutrientsSalt) \(salt)")
                     .font(.caption).foregroundStyle(PnColor.inkSoft)
             }
             if p.totalMeals > 0 && !p.isFullyCovered {
-                Text(s.coverage(p.knownMeals, of: p.totalMeals)).font(.caption).foregroundStyle(PnColor.inkSoft)
+                Text(s.targetsCoverage(known: p.knownMeals, total: p.totalMeals)).font(.caption).foregroundStyle(PnColor.inkSoft)
             }
             if p.aboveUpperLimit, let ul = target?.upperLimit {
-                Text(s.aboveUpperLimit(NutrientDisplay.format(ul, unit: p.unit, lang: lang)))
+                Text(s.targetsAboveUpperLimit(NutrientDisplay.format(ul, unit: p.unit, lang: lang)))
                     .font(.caption).foregroundStyle(PnColor.inkSoft)
             }
             let top = reader.topContributors(for: p.nutrientKey, on: day)
             if !top.isEmpty {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(s.topContributors).font(.caption2.weight(.semibold))
+                    Text(s.dayDetailTopContributors).font(.caption2.weight(.semibold))
                     ForEach(Array(top.enumerated()), id: \.offset) { _, item in
                         Text("\(item.label) · \(NutrientDisplay.format(item.value, unit: p.unit, lang: lang))")
                             .font(.caption2).lineLimit(1)
@@ -122,7 +123,7 @@ struct DayDetailView: View {
                 .foregroundStyle(PnColor.inkSoft)
             }
             if NutrientDisplay.weeklyKeys.contains(p.nutrientKey) {
-                NavigationLink(s.readWeekly) { WeekView(day: day, reader: reader) }
+                NavigationLink(s.dayDetailReadWeekly) { WeekView(day: day, reader: reader) }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(PnColor.brandLeafDeep)
             }
@@ -192,19 +193,19 @@ struct TrendsView: View {
                 }
                 .pickerStyle(.menu)
                 Picker(s.trendsTitle, selection: $range) {
-                    ForEach([7, 30, 90], id: \.self) { Text(s.trendRange($0)).tag($0) }
+                    ForEach([7, 30, 90], id: \.self) { Text(s.trendsRange($0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 Chart {
                     ForEach(points) { point in
                         if let total = point.total {
-                            BarMark(x: .value("day", point.date, unit: .day), y: .value(s.trendTotal, total))
+                            BarMark(x: .value("day", point.date, unit: .day), y: .value(s.trendsTotal, total))
                                 .foregroundStyle(PnColor.brandLeaf.opacity(0.75))
                         }
                     }
                     ForEach(points) { point in
                         if let target = point.target {
-                            LineMark(x: .value("day", point.date, unit: .day), y: .value(s.trendTarget, target))
+                            LineMark(x: .value("day", point.date, unit: .day), y: .value(s.trendsTarget, target))
                                 .interpolationMethod(.stepCenter)
                                 .foregroundStyle(PnColor.inkSoft)
                                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))

@@ -117,7 +117,7 @@ struct DishFileTests {
                 DishItem(ingredientId: "banana", label: "Banane", quantity: 120, unit: "g",
                          cookingMethod: "raw", measuredState: "raw"),
             ],
-            now: now, kcalTotal: 382)
+            now: now, kcalTotal: NutrientSum(total: 382, minimum: false))
         let yoghurt = FavouriteFood(
             ingredientId: "plain_yogurt", label: "Yaourt nature", quantity: 125, unit: "g", cookingMethod: "raw",
             measuredState: "raw")
@@ -252,7 +252,7 @@ struct DishFileTests {
         let paris = try #require(TimeZone(identifier: "Europe/Paris"))
         // 2 December 2026, 23:30 UTC, already the 3rd in Paris.
         let date = Date(timeIntervalSince1970: 1_796_254_200)
-        #expect(dishFileName(template: "Mes plats {date}.pndishes", date: date, timeZone: paris)
+        #expect(dishFileName(date: date, timeZone: paris) { "Mes plats \($0).pndishes" }
                 == "Mes plats 2026-12-03.pndishes")
         #expect(dishFileTimestamp(date) == "2026-12-02T23:30:00Z")
         #expect(dishFileExtension == "pndishes")

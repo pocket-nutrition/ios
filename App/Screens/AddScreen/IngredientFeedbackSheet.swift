@@ -2,6 +2,7 @@
 
 import SwiftUI
 import PocketNutritionCore
+import PocketNutritionStrings
 
 /// The guided-correction form behind a meal row's "Signaler": pick a category, pick the specific error,
 /// type the corrected value, repeat for as many fields as apply, then an optional free comment.
@@ -15,6 +16,9 @@ struct IngredientFeedbackSheet: View {
     @State private var feedbackCorrections: [FeedbackCorrection] = []
     @State private var feedbackComment = ""
     @State private var feedbackStatus: FeedbackSubmitStatus = .idle
+    /// A report needs a vault account: without one the sheet says so instead of showing the form.
+    @State private var hasAccount = ReportSender.hasAccount
+    @State private var isShowingVault = false
     /// Fetched once per sheet presentation, purely to enrich `feedbackCurrentValue`'s hints for the
     /// nutrition/identity categories — `MealIngredient` carries neither a raw nutrient profile nor the
     /// canonical name/food group, only what `/ingredients/search` returns. `nil` (fetch still pending,
@@ -25,7 +29,12 @@ struct IngredientFeedbackSheet: View {
         case idle
         case sending
         case done
-        case error
+        case error(ReportRefusal)
+
+        var isError: Bool {
+            if case .error = self { return true }
+            return false
+        }
     }
 
     var body: some View { feedbackSheet }
@@ -40,7 +49,9 @@ struct IngredientFeedbackSheet: View {
     private var feedbackSheet: some View {
         NavigationStack {
             Group {
-                if feedbackStatus == .done {
+                if !hasAccount {
+                    accountNeededView
+                } else if feedbackStatus == .done {
                     feedbackSuccessView
                 } else {
                     feedbackFormView
@@ -59,6 +70,24 @@ struct IngredientFeedbackSheet: View {
         // Runs once per presentation (SwiftUI re-runs `.task` each time this view appears, and cancels
         // it on dismiss) — best-effort only, so a slow or failed fetch never blocks the form itself.
         .task { await loadIngredientDetail() }
+        // Back from the vault screen, the form opens at once if an account was created or logged in to.
+        .sheet(isPresented: $isShowingVault, onDismiss: { hasAccount = ReportSender.hasAccount }) { VaultView() }
+    }
+
+    private var accountNeededView: some View {
+        VStack(spacing: 12) {
+            Text(Strings.active.feedbackAccountTitle)
+                .font(.headline)
+                .foregroundStyle(PnColor.inkDefault)
+            Text(Strings.active.feedbackAccountBody)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(PnColor.inkSoft)
+            Button(Strings.active.feedbackAccountAction) { isShowingVault = true }
+                .buttonStyle(PrimaryButtonStyle())
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(PnColor.surfacePaper.ignoresSafeArea())
     }
 
     private func loadIngredientDetail() async {
@@ -94,7 +123,7 @@ struct IngredientFeedbackSheet: View {
                             Spacer()
                             Button {
                                 feedbackCorrections.remove(at: index)
-                                if feedbackStatus == .error { feedbackStatus = .idle }
+                                if feedbackStatus.isError { feedbackStatus = .idle }
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .foregroundStyle(PnColor.inkSoft)
@@ -116,12 +145,16 @@ struct IngredientFeedbackSheet: View {
                 }
             }
 
-            Section(Strings.active.feedbackComment) {
+            Section {
                 TextField(Strings.active.feedbackComment, text: $feedbackComment, axis: .vertical)
                     .lineLimit(2...4)
                     .onChange(of: feedbackComment) {
-                        if feedbackStatus == .error { feedbackStatus = .idle }
+                        if feedbackStatus.isError { feedbackStatus = .idle }
                     }
+            } header: {
+                Text(Strings.active.feedbackComment)
+            } footer: {
+                Text(Strings.active.feedbackPrivacyNote)
             }
 
             Section {
@@ -140,8 +173,8 @@ struct IngredientFeedbackSheet: View {
                 }
                 .disabled(!canSendFeedback)
 
-                if feedbackStatus == .error {
-                    Text(Strings.active.feedbackFailure)
+                if case .error(let refusal) = feedbackStatus {
+                    Text(Strings.active.reportRefusalText(refusal))
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
@@ -203,11 +236,7 @@ struct IngredientFeedbackSheet: View {
         .padding(.leading, 8)
     }
 
-    /// A catalog label or placeholder in the app's language. The catalog is written in French, like the
-    /// deck it mirrors; its English comes from the deck's `en` / `placeholderEn` (`FeedbackCatalog.english`).
-    private static func feedbackText(_ french: String) -> String {
-        LanguageSettings.shared.effective == "en" ? FeedbackCatalog.english[french] ?? french : french
-    }
+    private static func feedbackText(_ label: FeedbackLabel) -> String { Strings.active[keyPath: label] }
 
     /// The typed input, labelled "Correct value" rather than repeating the field name just above it.
     @ViewBuilder
@@ -265,7 +294,7 @@ struct IngredientFeedbackSheet: View {
             feedbackDataRow(t.feedbackTechEatability, eat)
         }
         feedbackDataRow(t.feedbackTechYields, feedbackYieldsText)
-        feedbackDataRow(t.feedbackTechReferenceWeight, "\(Int(row.basePortionG.rounded())) g")
+        feedbackDataRow(t.feedbackTechReferenceWeight, "\(roundHalfUp(portionWeight(row, factor: 1))) g")
         if let units = feedbackCurrentValue(for: .servingUnits) { feedbackDataRow(t.feedbackTechUnits, units) }
         if let group = feedbackCurrentValue(for: .foodGroup) { feedbackDataRow(t.feedbackTechFoodGroup, group) }
         if let nutrition = detail?.referenceNutrition {
@@ -292,12 +321,13 @@ struct IngredientFeedbackSheet: View {
     }
 
     private func feedbackNutritionText(_ n: ReferenceNutrition) -> String {
+        let t = Strings.active
         var parts: [String] = []
-        if let v = n.energyKcal { parts.append("\(Int(v.rounded())) kcal") }
-        if let v = n.proteinG { parts.append("P \(formatFrenchNumber(v)) g") }
-        if let v = n.carbohydratesG { parts.append("G \(formatFrenchNumber(v)) g") }
-        if let v = n.fatG { parts.append("L \(formatFrenchNumber(v)) g") }
-        if let v = n.fiberG { parts.append("F \(formatFrenchNumber(v)) g") }
+        if let v = n.energyKcal { parts.append(t.feedbackNutritionEnergy(String(Int(v.rounded())))) }
+        if let v = n.proteinG { parts.append(t.feedbackNutritionProtein(formatNumber(v, lang: t.language))) }
+        if let v = n.carbohydratesG { parts.append(t.feedbackNutritionCarbs(formatNumber(v, lang: t.language))) }
+        if let v = n.fatG { parts.append(t.feedbackNutritionFat(formatNumber(v, lang: t.language))) }
+        if let v = n.fiberG { parts.append(t.feedbackNutritionFiber(formatNumber(v, lang: t.language))) }
         return parts.joined(separator: " · ")
     }
 
@@ -332,7 +362,7 @@ struct IngredientFeedbackSheet: View {
         expandedFeedbackDraft = nil
         feedbackDraftValue = ""
         feedbackDraftUnit = ""
-        if feedbackStatus == .error { feedbackStatus = .idle }
+        if feedbackStatus.isError { feedbackStatus = .idle }
     }
 
     /// "Mesures & portions › Poids de référence : 180 g" — resolves the label back out of
@@ -343,8 +373,7 @@ struct IngredientFeedbackSheet: View {
         let error = category?.errors.first { $0.code == correction.code }
         var text = "\(category.map { Self.feedbackText($0.label) } ?? correction.category) › \(error.map { Self.feedbackText($0.label) } ?? correction.code)"
         if let value = correction.value {
-            // French sets a no-break space before the colon; English has none.
-            text += (LanguageSettings.shared.effective == "en" ? ": " : "\u{00A0}: ") + value
+            text = Strings.active.feedbackCorrection(field: text, value: value)
             if let unit = correction.unit { text += " \(unit)" }
         }
         return text
@@ -358,11 +387,11 @@ struct IngredientFeedbackSheet: View {
         guard let hint else { return nil }
         switch hint {
         case .referenceWeight:
-            return "\(Int(row.basePortionG.rounded())) g"
+            return "\(roundHalfUp(portionWeight(row, factor: 1))) g"
         case .displayUnit:
             return row.displayUnit
         case .servingUnits:
-            return row.servingUnits.isEmpty ? "aucune" : row.servingUnits
+            return row.servingUnits.isEmpty ? Strings.active.feedbackNoUnits : row.servingUnits
                 .map { pickLocalized($0.labels, preferring: LanguageSettings.shared.effective) ?? $0.unit }
                 .joined(separator: ", ")
         case .rawCooked:
@@ -375,16 +404,16 @@ struct IngredientFeedbackSheet: View {
             return "\(Int(value.rounded())) kcal"
         case .protein:
             guard let value = fetchedIngredientDetail?.referenceNutrition?.proteinG else { return nil }
-            return "\(formatFrenchNumber(value)) g"
+            return "\(formatNumber(value, lang: LanguageSettings.shared.effective)) g"
         case .fat:
             guard let value = fetchedIngredientDetail?.referenceNutrition?.fatG else { return nil }
-            return "\(formatFrenchNumber(value)) g"
+            return "\(formatNumber(value, lang: LanguageSettings.shared.effective)) g"
         case .carbs:
             guard let value = fetchedIngredientDetail?.referenceNutrition?.carbohydratesG else { return nil }
-            return "\(formatFrenchNumber(value)) g"
+            return "\(formatNumber(value, lang: LanguageSettings.shared.effective)) g"
         case .fiber:
             guard let value = fetchedIngredientDetail?.referenceNutrition?.fiberG else { return nil }
-            return "\(formatFrenchNumber(value)) g"
+            return "\(formatNumber(value, lang: LanguageSettings.shared.effective)) g"
         case .nameFr:
             // A strict lookup, not `pickLocalized`: this hint asks specifically "what French name does
             // Knowledge have", and `pickLocalized`'s fallback would show the English name mislabelled
@@ -414,6 +443,7 @@ struct IngredientFeedbackSheet: View {
         let trimmedComment = feedbackComment.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = FeedbackRequest(
             name: row.label,
+            ingredientId: row.ingredientId.isEmpty ? nil : row.ingredientId,
             corrections: feedbackCorrections,
             comment: trimmedComment.isEmpty ? nil : trimmedComment,
             cookingMethod: row.cookingMethod,
@@ -421,10 +451,12 @@ struct IngredientFeedbackSheet: View {
             source: nil
         )
         do {
-            try await PocketNutritionApi.shared.submitFeedback(request)
+            try await ReportSender.send(request)
             feedbackStatus = .done
+        } catch let refusal as ReportRefusal {
+            feedbackStatus = .error(refusal)
         } catch {
-            feedbackStatus = .error
+            feedbackStatus = .error(.unavailable)
         }
     }
 }

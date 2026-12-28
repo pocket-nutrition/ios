@@ -191,6 +191,8 @@ public func classifyVaultHTTP(
     case 409 where errorCode == "revision_conflict": return .revisionConflict
     case 413 where errorCode == "quota_exceeded": return .quotaExceeded
     case 429: return .tooManyAttempts(retryAfter: retryAfter.flatMap { Int($0) })
+    // Not a passing failure: the operator has not set this vault up for reports.
+    case 503 where errorCode == "contributor_tokens_disabled": return .other(503)
     case 500...599: return .serverError
     default: return .other(status)
     }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import PocketNutritionStrings
+
 // Aujourd'hui's figures (meal-logging topics 1, 1b and 1d): the day's key kcal figure, salt from sodium, the
 // value text of each nutrient line of "Bilan du jour", and which lines the card draws. Ported from the
 // sandbox reference (`todayCard.ts`); the `kcal-figure`, `salt-from-sodium`, `nutrient-line` and
@@ -54,6 +56,17 @@ public func kcalFigure(consumedKcal: Double, targetKcal: Double?) -> KcalFigure 
         : KcalFigure(kind: .beyond, kcal: -left, consumedKcal: consumed, targetKcal: target)
 }
 
+/// The key figure's two numbers as they print, without their unit. "≥" goes on what was eaten, and on the kcal
+/// past the target, which are then a minimum too. The kcal left are a difference, not a sum: they stay plain.
+/// Both are "—" when no food of the day knows its energy.
+public func kcalFigureTexts(_ figure: KcalFigure, eaten: NutrientSum, lang: String) -> (kcal: String, consumed: String) {
+    guard eaten.total != nil else { return (unknownFigure, unknownFigure) }
+    return (
+        formatWhole(figure.kcal, lang: lang, minimum: eaten.minimum && figure.kind != .remaining),
+        formatWhole(figure.consumedKcal, lang: lang, minimum: eaten.minimum)
+    )
+}
+
 // MARK: - Salt
 
 /// Salt in grams from sodium in mg: sodiumMg x 2.5 / 1000, in that order, rounded half-up to one decimal.
@@ -104,7 +117,10 @@ private func lineUnit(_ key: String) -> String {
 /// too). Unknown total: "—". No target: "17 g". Limit (max only): "0,5 g · limite 5 g". Any other target:
 /// "17 / 25 g" against min, else max, the same reference as day-progress's percent. A U+00A0 no-break space joins
 /// every figure to its unit.
-public func nutrientLine(lang: String, nutrientKey: String, total: Double?, target: LineTarget?) -> NutrientLine {
+/// A total that is only a minimum (`nutrientSum`) gets "≥" in front: "≥ 17 / 25 g".
+public func nutrientLine(
+    lang: String, nutrientKey: String, total: Double?, minimum: Bool = false, target: LineTarget?
+) -> NutrientLine {
     let isSalt = nutrientKey == "sodiumMg"
     let unit = isSalt ? "g" : lineUnit(nutrientKey)
     func round(_ value: Double) -> Double {
@@ -115,16 +131,18 @@ public func nutrientLine(lang: String, nutrientKey: String, total: Double?, targ
     let min = target?.min
     let max = target?.max
 
-    guard let total else { return NutrientLine(text: "—", bar: false, limit: false) }
+    guard let total else { return NutrientLine(text: unknownFigure, bar: false, limit: false) }
+    let eaten = minimumText(show(total), minimum: minimum)
     if min == nil && max == nil {
-        return NutrientLine(text: "\(show(total))\u{00A0}\(unit)", bar: false, limit: false)
+        return NutrientLine(text: "\(eaten)\u{00A0}\(unit)", bar: false, limit: false)
     }
     if min == nil, let max {
-        let word = lang == "en" ? "limit" : "limite"
-        return NutrientLine(text: "\(show(total))\u{00A0}\(unit) · \(word) \(show(max))\u{00A0}\(unit)", bar: true, limit: true)
+        let text = AppTexts(language: lang)
+            .dayCardLineLimit(value: "\(eaten)\u{00A0}\(unit)", limit: "\(show(max))\u{00A0}\(unit)")
+        return NutrientLine(text: text, bar: true, limit: true)
     }
     let reference = min ?? max ?? 0
-    return NutrientLine(text: "\(show(total)) / \(show(reference))\u{00A0}\(unit)", bar: true, limit: false)
+    return NutrientLine(text: "\(eaten) / \(show(reference))\u{00A0}\(unit)", bar: true, limit: false)
 }
 
 // MARK: - Card lines
@@ -166,11 +184,6 @@ public func cardLines(_ chosen: [String], lang: String) -> CardLines {
     }
     let shown = Array(keys.prefix(maxCardLines))
     let hidden = keys.count - shown.count
-    let english = lang == "en"
-    let more: String? = switch hidden {
-    case 0: nil
-    case 1: english ? "See 1 more" : "Voir l’autre"
-    default: english ? "See \(hidden) more" : "Voir les \(hidden) autres"
-    }
+    let more = hidden == 0 ? nil : AppTexts(language: lang).dayCardSeeOthers(hidden)
     return CardLines(layout: keys.count <= 3 ? .compact : .list, shown: shown, hidden: hidden, more: more)
 }

@@ -41,6 +41,9 @@ final class DictationSession {
     /// Entries recorded from this screen, oldest first.
     private(set) var recordedIds: [String] = []
 
+    /// The meal the capture under way is for: the add screen's when its tile was tapped, whatever
+    /// it shows by the time the capture is made.
+    private var meal: CaptureMeal?
     private let authorizer: any MicrophoneAuthorizing
     private let checkAccess: @MainActor () async -> RecognitionAccess
 
@@ -54,7 +57,8 @@ final class DictationSession {
 
     /// Voice needs a linked vault account (that is where the result is delivered). Without one the mic
     /// explains so and offers the onboarding, never an upload.
-    func tapMic(store: RecognitionEntryStore, coordinator: RecognitionCoordinator) {
+    func tapMic(for meal: CaptureMeal, store: RecognitionEntryStore, coordinator: RecognitionCoordinator) {
+        self.meal = meal
         guard requireVault() else { return }
         whenAllowed { [weak self] in
             guard let self else { return }
@@ -129,7 +133,8 @@ final class DictationSession {
     private static let photoExplainedKey = "mealPhotoExplained"
 
     /// A photo is delivered through the vault like a dictation, so it needs the same linked account.
-    func tapPhoto() {
+    func tapPhoto(for meal: CaptureMeal) {
+        self.meal = meal
         guard requireVault() else { return }
         whenAllowed { [weak self] in
             guard let self else { return }
@@ -215,7 +220,7 @@ final class DictationSession {
             guard let self else { return }
             guard let url else {
                 isConfirmingErase = false
-                errorMessage = Strings.active.voiceMicFailed
+                errorMessage = Strings.active.microphoneFailed
                 return
             }
             keep(url, store: store, coordinator: coordinator)
@@ -224,7 +229,7 @@ final class DictationSession {
             try recorder.start(writingTo: store.newRecordingURL())
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         } catch {
-            errorMessage = Strings.active.voiceMicFailed
+            errorMessage = Strings.active.microphoneFailed
         }
     }
 
@@ -232,7 +237,7 @@ final class DictationSession {
     private func keep(_ url: URL, store: RecognitionEntryStore, coordinator: RecognitionCoordinator) {
         isConfirmingErase = false
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        guard let entry = try? store.createEntry(adopting: url) else {
+        guard let meal, let entry = try? store.createEntry(adopting: url, for: meal) else {
             errorMessage = Strings.active.voiceSaveFailed
             return
         }
@@ -242,7 +247,7 @@ final class DictationSession {
 
     /// A photo is sent at once: it has no "Annuler" window.
     private func persist(_ url: URL, store: RecognitionEntryStore, coordinator: RecognitionCoordinator) -> Bool {
-        guard let entry = try? store.createEntry(adopting: url) else { return false }
+        guard let meal, let entry = try? store.createEntry(adopting: url, for: meal) else { return false }
         recordedIds.append(entry.localId)
         coordinator.track(entry.localId)
         return true

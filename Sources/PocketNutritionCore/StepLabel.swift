@@ -17,8 +17,8 @@ public func stepLabel(_ step: ScaleStep, lang: String) -> String {
     case .factor(_, let label):
         return label
     case .unit(let unit, let count):
-        let label = pickLocalized(unit.labels, preferring: lang) ?? unit.unit
-        return "\(countLabel(count, lang: lang)) \(pluralize(label, count: count, lang: lang))"
+        let label = pickLocalizedText(unit.labels, preferring: lang) ?? LocalizedText(lang: lang, text: unit.unit)
+        return "\(countLabel(count, lang: lang)) \(pluralize(label, count: count))"
     }
 }
 

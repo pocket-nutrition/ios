@@ -14,10 +14,8 @@ extension MealBuilderView {
     /// Summed here rather than requested: `POST /nutrition` answers per item, and summing on the client
     /// keeps the total honest when one row fails to resolve — the visible rows always add up to the
     /// total shown. Ported from the former `ResultsView`. A row the server could not compute
-    /// (`available: false`) is left out: its placeholder zeros are not a measurement.
-    var totals: Macros {
-        (results ?? []).countable.map(Macros.init).reduce(Macros.zero, +)
-    }
+    /// (`available: false`) knows nothing, so it makes every sum a minimum.
+    var totals: MacroSums { MacroSums((results ?? []).map(\.totals)) }
 
     /// Rows the server answered with `available: false`, by row id. Read from `profileCache`, which
     /// keeps each row's last server answer under its id, rather than by zipping `results` with `items`:
@@ -36,9 +34,9 @@ extension MealBuilderView {
 
     /// "P 37 g · G 78 g · L 14 g": whole grams, as the Journal writes a meal (`journalDay.macroSummary`).
     var macroSummary: String {
-        Strings.active.journalDayMacroSummary(
-            protein: "\(roundHalfUp(totals.proteinG))", carbs: "\(roundHalfUp(totals.carbohydratesG))",
-            fat: "\(roundHalfUp(totals.fatG))")
+        macroSummaryText(
+            protein: totals.proteinG, carbs: totals.carbohydratesG, fat: totals.fatG,
+            lang: LanguageSettings.shared.effective)
     }
 
     /// Debounced the same way `scheduleSearch` is, and for the same reason: a burst of changes — every
@@ -126,7 +124,7 @@ extension MealBuilderView {
     static func quickAddProfile(_ row: MealIngredient) -> NutritionalProfile {
         NutritionalProfile(
             name: row.label, quantity: row.quantity, unit: "kcal", cookingMethod: "", measuredState: "",
-            energyKcal: row.quantity, proteinG: 0, fatG: 0, carbohydratesG: 0, fiberG: nil, sugarsG: nil,
+            energyKcal: row.quantity, proteinG: nil, fatG: nil, carbohydratesG: nil, fiberG: nil, sugarsG: nil,
             nutrients: NutrientTotals(["energyKcal": row.quantity]))
     }
 
@@ -167,10 +165,19 @@ extension MealBuilderView {
     /// A row's energy from the meal's last answer, for the tray's rows. Nil while the answer does not line
     /// up with the rows (a request in flight), and for a row the server could not compute.
     func rowKcal(_ id: String) -> Double? {
-        guard let results, results.count == items.count,
-              let index = items.firstIndex(where: { $0.id == id }), results[index].isAvailable
+        answer(for: id)?.totals.energyKcal
+    }
+
+    /// The rows the server answered without their energy, protein, fat or carbohydrate ("Données incomplètes").
+    func isRowIncomplete(_ id: String) -> Bool {
+        guard let row = items.first(where: { $0.id == id }), !row.isQuickAddRow else { return false }
+        return answer(for: id)?.isIncomplete ?? false
+    }
+
+    private func answer(for id: String) -> NutritionalProfile? {
+        guard let results, results.count == items.count, let index = items.firstIndex(where: { $0.id == id })
         else { return nil }
-        return results[index].energyKcal
+        return results[index]
     }
 
     // MARK: - Dishes
@@ -217,11 +224,9 @@ extension MealBuilderView {
         items.filter { group.base[$0.id] != nil }
     }
 
-    func groupKcal(_ group: DishGroup) -> Double? {
+    func groupKcal(_ group: DishGroup) -> NutrientSum? {
         guard let results, results.count == items.count else { return nil }
-        return zip(items, results).reduce(0) { sum, pair in
-            group.base[pair.0.id] != nil && pair.1.isAvailable ? sum + pair.1.energyKcal : sum
-        }
+        return nutrientSum(zip(items, results).filter { group.base[$0.0.id] != nil }.map(\.1.totals.energyKcal))
     }
 
     func deleteEntry(_ entry: ListEntry) {
@@ -255,10 +260,10 @@ extension NutritionalProfile {
             unit: unit,
             cookingMethod: cookingMethod,
             measuredState: measuredState,
-            energyKcal: energyKcal * ratio,
-            proteinG: proteinG * ratio,
-            fatG: fatG * ratio,
-            carbohydratesG: carbohydratesG * ratio,
+            energyKcal: energyKcal.map { $0 * ratio },
+            proteinG: proteinG.map { $0 * ratio },
+            fatG: fatG.map { $0 * ratio },
+            carbohydratesG: carbohydratesG.map { $0 * ratio },
             fiberG: fiberG.map { $0 * ratio },
             sugarsG: sugarsG.map { $0 * ratio },
             nutrients: nutrients.scaled(by: ratio),

@@ -22,7 +22,7 @@ struct PendingRetryLine: View {
         case .idle:
             EmptyView()
         case .attempting:
-            line(s.slotFoodComputing, accessibility: s.slotFoodComputing, canRetry: false)
+            line(s.slotFoodsComputing, accessibility: s.slotFoodsComputing, canRetry: false)
         case .waiting(let reason, let next):
             // Ticks on the countdown's own whole seconds, counted from the failure 30 s before `next`.
             TimelineView(.periodic(from: Date(timeIntervalSince1970: next - PendingRetry.interval), by: 1)) { context in
@@ -42,7 +42,7 @@ struct PendingRetryLine: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(accessibility)
                 .accessibilityIdentifier("pending-retry-status")
-            Button(Strings.active.retry) { editor.retry.retryNow() }
+            Button(Strings.active.errorsRetry) { editor.retry.retryNow() }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(canRetry ? PnColor.brandLeafDeep : PnColor.inkSoft)
                 .frame(minWidth: 44, minHeight: 44)

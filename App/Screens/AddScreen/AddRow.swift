@@ -42,6 +42,9 @@ struct AddRow: View {
     /// What a tap on the ticked row does: the food's sheet. Nil where an added row has nothing to open (a
     /// recipe, a dish): the tick then stays inert.
     var onOpen: (() -> Void)?
+    /// What a tap on the row beside its "+" does, when that is not adding: a food of "À vérifier" opens to be
+    /// checked.
+    var onTapRow: (() -> Void)?
     let onAdd: () -> Void
 
     enum Badge { case product, recipe(Int) }
@@ -67,7 +70,7 @@ struct AddRow: View {
                 if let dishKcal { dishKcal }
             }
             .contentShape(Rectangle())
-            .onTapGesture { tap() }
+            .onTapGesture { if let onTapRow { onTapRow() } else { tap() } }
             .accessibilityElement(children: .combine)
 
             if let isStarred {
@@ -79,7 +82,7 @@ struct AddRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isStarred ? t.addFavouriteRemove : t.addFavouriteAdd)
+                .accessibilityLabel(isStarred ? t.addScreenFavouriteRemove : t.addScreenFavouriteAdd)
                 .accessibilityValue(title)
             }
             Button(action: tap) {
@@ -95,8 +98,8 @@ struct AddRow: View {
             }
             .buttonStyle(.plain)
             .disabled(isAdded && onOpen == nil)
-            .accessibilityLabel(isAdded ? t.addedA11y(title) : addA11yLabel ?? t.addA11y(title))
-            .accessibilityHint(isAdded && onOpen != nil ? t.slotFoodEditA11y : "")
+            .accessibilityLabel(isAdded ? t.addScreenAddedA11y(title) : addA11yLabel ?? t.addScreenAddA11y(title))
+            .accessibilityHint(isAdded && onOpen != nil ? t.slotFoodsEditA11y : "")
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)
@@ -152,7 +155,7 @@ struct AddRow: View {
                 .foregroundStyle(PnColor.onSoftSea)
                 .clipShape(Capsule())
         case .recipe(let count):
-            Text(String(format: Strings.active.searchRecipeComponentCount, count))
+            Text(Strings.active.searchRecipeComponentCount(count))
                 .font(.caption2.weight(.medium))
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background(PnColor.huePlumSoft)
@@ -174,7 +177,7 @@ extension AddRow {
     ) {
         let lang = LanguageSettings.shared.effective
         let title = suggestion.isRecipe
-            ? String(format: Strings.active.searchRecipePrefix, suggestion.label)
+            ? Strings.active.searchRecipePrefix(suggestion.label)
             : suggestion.label
         let detail: String?
         if suggestion.isRecipe {

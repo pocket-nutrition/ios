@@ -16,6 +16,9 @@
   org.pocketnutrition.dishes (extension .pndishes, media type application/vnd.pocketnutrition.dishes+json,
   conforming to JSON) and opens it from Files, Mail or AirDrop. Opened files are copied into the app
   (LSSupportsOpeningDocumentsInPlace NO), read once by Mes plats' import sheet, then removed.
+
+  The pocketnutrition:// scheme: a pocketnutrition://servers link, usually scanned as a QR
+  code, configures self-hosted servers after one confirmation (App/ServerLink/ServerLinkFlow.swift).
 -->
 <plist version="1.0">
 <dict>
@@ -31,6 +34,19 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>org.pocketnutrition.dishes</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>org.pocketnutrition.link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>pocketnutrition</string>
 			</array>
 		</dict>
 	</array>

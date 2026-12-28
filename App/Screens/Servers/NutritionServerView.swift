@@ -42,6 +42,12 @@ struct NutritionServerView: View {
         }
         .background(PnColor.surfacePaper)
         .serverScreenNavigation(t.serversNutritionTitle)
+        // A server link was accepted over this screen: the field too, or saving it would undo it.
+        .onChange(of: ServerLinkFlow.shared.revision) { _, _ in
+            addressInput = ApiSettings.customRawValue ?? ""
+            isAddressInvalid = false
+            reload()
+        }
     }
 
     @ViewBuilder

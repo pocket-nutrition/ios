@@ -63,7 +63,7 @@ struct AboutView: View {
             LogoIcon(size: 72)
                 .accessibilityHidden(true)
                 .padding(.bottom, 8)
-            Text(Strings.active.brand)
+            Text(Strings.active.appBrand)
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(PnColor.inkDefault)
             Text(Strings.active.aboutVersion(Self.marketingVersion))

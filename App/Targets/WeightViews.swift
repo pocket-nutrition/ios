@@ -41,7 +41,7 @@ struct WeightView: View {
                 }
                 ForEach(entries.reversed(), id: \.date) { entry in
                     HStack {
-                        Text(TargetsReader.date(of: entry.date), format: .dateTime.day().month().year())
+                        Text(TargetsReader.date(of: entry.date), format: .dateTime.day().month().year().locale(.app))
                         Spacer()
                         Text("\(formatNumber(entry.kg, lang: lang)) kg").monospacedDigit()
                     }
@@ -92,12 +92,12 @@ struct WeightEntrySheet: View {
                         .accessibilityIdentifier("weight-kg")
                 }
                 DatePicker(s.weightDate, selection: $date, in: ...Date(), displayedComponents: .date)
-                    .mondayFirstWeek()
+                    .mondayFirstWeek(locale: .app)
             }
             .navigationTitle(s.weightLog)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(s.targetCancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(s.targetsCancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(s.weightSave) {
                         guard let kg else { return }

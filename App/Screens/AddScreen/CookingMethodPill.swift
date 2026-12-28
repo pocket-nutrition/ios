@@ -49,7 +49,7 @@ struct CookingMethodPill: View {
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Strings.active.changeCooking)
+        .accessibilityLabel(Strings.active.ingredientCardChangeCooking)
         .accessibilityValue(pillText)
     }
 
@@ -61,7 +61,7 @@ struct CookingMethodPill: View {
         // food is the same number either way, so appending "(pesé avant cuisson)" there would be noise
         // dressed as information. The sandbox makes the same call.
         guard row.cookingMethod != "raw" else { return "\(emoji) \(label)" }
-        return "\(emoji) \(label) \(Strings.active.weighedInline(Strings.active.measuredWhen(row.measuredState)))"
+        return "\(emoji) \(label) \(Strings.active.weighedInline(measuredState: row.measuredState))"
     }
 
     private var pillBackground: Color {
@@ -109,19 +109,22 @@ struct CookingMethodPill: View {
                 // that can be wrong by 15–40% while every screen still looks correct. Listed as two
                 // rows rather than the two side-by-side capsules this used to be, so it reads the same
                 // way as the method list above it instead of switching shape halfway down the sheet.
-                // Hidden for raw rows, where there is nothing to convert and the question has no answer.
-                if row.cookingMethod != "raw" {
-                    Section(Strings.active.weighedLabel) {
+                // Hidden for raw rows, where there is nothing to convert and the question has no answer,
+                // and when Knowledge has no yield for the food: the grams could not be
+                // converted, so offering the choice would only pretend to.
+                if row.cookingMethod != "raw",
+                   resolveYield(row.yieldFactors, method: row.cookingMethod) != nil {
+                    Section(Strings.active.ingredientCardWeighedLabel) {
                         methodOptionRow(
                             emoji: "🌿",
-                            label: Strings.active.measuredBeforeLong,
+                            label: Strings.active.measuredStateBeforeLong,
                             selected: row.measuredState == "raw"
                         ) {
                             row = switchMeasuredState(row, to: "raw")
                         }
                         methodOptionRow(
                             emoji: "🍽️",
-                            label: Strings.active.measuredAfterLong,
+                            label: Strings.active.measuredStateAfterLong,
                             selected: row.measuredState == "cooked"
                         ) {
                             row = switchMeasuredState(row, to: "cooked")
@@ -129,7 +132,7 @@ struct CookingMethodPill: View {
                     }
                 }
             }
-            .navigationTitle(Strings.active.mealCooking)
+            .navigationTitle(Strings.active.mealBuilderCooking)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -150,12 +153,17 @@ struct CookingMethodPill: View {
     /// reading `yieldFactors` directly — so this always describes the ratio that will actually apply,
     /// generic-`cooked`-key fallback included. Nil rather than "1x" when Knowledge has no data at all:
     /// a fabricated "no change" reads as a measured fact, and the corpus does not invent yields.
+    ///
+    /// A factor borrowed from a neighbouring method (`resolveYield`'s `estimated`) reads "≈2,2x".
     private func yieldHint(for methodId: String) -> String? {
-        let factor = resolveYieldFactor(row.yieldFactors, method: methodId)
-        guard factor != 1 else { return nil }
+        guard let resolved = resolveYield(row.yieldFactors, method: methodId), resolved.factor != 1 else {
+            return nil
+        }
+        let factor = resolved.factor
         let ratio = factor > 1 ? factor : 1 / factor
         let lang = LanguageSettings.shared.effective
-        let display = formatNumber((ratio * 10).rounded() / 10, lang: lang)
+        let number = formatNumber((ratio * 10).rounded() / 10, lang: lang)
+        let display = resolved.estimated ? "≈\(number)" : number
         return Strings.active.yieldHint(display: display, heavier: factor > 1)
     }
 

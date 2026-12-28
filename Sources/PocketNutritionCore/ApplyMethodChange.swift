@@ -8,13 +8,13 @@
 ///
 /// 1. Target is `raw` — recompute from the portion factor if there is one, otherwise invert the
 ///    current yield if the weight was cooked, otherwise leave the quantity alone.
-/// 2. A portion factor is present — recompute from the base and force the result cooked.
-/// 3. The weight was cooked — convert through the raw equivalent, leaving `measuredState` untouched.
+/// 2. A portion factor is present — recompute from the base.
+/// 3. The weight was cooked — convert through the raw equivalent.
 /// 4. Otherwise only the method changes.
 ///
-/// Branch 3 leaving `measuredState` alone is deliberate and easy to "fix" wrongly: the weight was
-/// cooked before and is still cooked after, just cooked a different way. Setting it to `cooked` there
-/// would be a no-op today and a lie if branch 3 ever became reachable from a raw weight.
+/// Branches 2 and 3 give a cooked weight only when `resolveYield` answers for the new method. Without a
+/// yield nothing can be converted, so the weight stays the raw one, marked `raw`: calling
+/// the unchanged number cooked would claim a weighing nobody made.
 ///
 /// The round trip is *through* the raw equivalent rather than a ratio of the two factors, so the
 /// half-up rounding lands once, at the end, on the value the user sees. Rounding the intermediate
@@ -42,24 +42,25 @@ public func applyMethodChange(_ ingredient: MealIngredient, to newMethod: String
     }
 
     if ingredient.portionFactor > 0 {
-        let rawBase = ingredient.basePortionG * ingredient.portionFactor
-        let factor = resolveYieldFactor(ingredient.yieldFactors, method: newMethod)
-        updated.cookingMethod = newMethod
-        updated.measuredState = "cooked"
-        updated.quantity = Double(roundHalfUp(rawBase * factor))
-        return updated
+        return cooked(ingredient, by: newMethod, rawWeight: ingredient.basePortionG * ingredient.portionFactor)
     }
 
     if ingredient.measuredState == "cooked" {
         let currentFactor = resolveYieldFactor(ingredient.yieldFactors, method: ingredient.cookingMethod)
-        let rawEquivalent = ingredient.quantity / currentFactor
-        let targetFactor = resolveYieldFactor(ingredient.yieldFactors, method: newMethod)
-        updated.cookingMethod = newMethod
-        updated.quantity = Double(roundHalfUp(rawEquivalent * targetFactor))
-        return updated
+        return cooked(ingredient, by: newMethod, rawWeight: ingredient.quantity / currentFactor)
     }
 
     updated.cookingMethod = newMethod
+    return updated
+}
+
+/// The row cooked by `method` from `rawWeight`: a cooked weight with a yield, the raw one without.
+private func cooked(_ ingredient: MealIngredient, by method: String, rawWeight: Double) -> MealIngredient {
+    let resolved = resolveYield(ingredient.yieldFactors, method: method)
+    var updated = ingredient
+    updated.cookingMethod = method
+    updated.measuredState = resolved == nil ? "raw" : "cooked"
+    updated.quantity = Double(roundHalfUp(rawWeight * (resolved?.factor ?? 1)))
     return updated
 }
 

@@ -2,9 +2,11 @@
 
 import Foundation
 import Observation
+import PocketNutritionMessages
+import PocketNutritionStrings
 
-/// The app's active display language: French or English, either following the device's own
-/// language or pinned by an explicit choice in the "Langue"/"Language" section of `AboutView`.
+/// The app's active display language: one of the languages of the copy deck, either following the device's own
+/// language or pinned by an explicit choice in the "Langue"/"Language" section of Settings.
 ///
 /// WHY THIS IS A CLASS, NOT AN ENUM LIKE `ApiSettings`
 /// `ApiSettings` is read imperatively, at request time, and nothing needs to know when it changes.
@@ -34,21 +36,23 @@ public final class LanguageSettings {
 
     private static let defaultsKey = "languageOverride"
 
-    /// `nil` means "follow the device" — the `effective` computation below applies the fallback rule.
-    /// An explicit `"fr"`/`"en"` overrides that rule until `setOverride(nil)` clears it.
+    /// `nil` means "follow the device", by the rule of `effective`. Any other value is the code of a language of
+    /// the deck, until `setOverride(nil)` clears it.
     public private(set) var override: String?
 
     private init() {
         override = UserDefaults.standard.string(forKey: Self.defaultsKey)
     }
 
-    /// What the app actually displays right now: the override when one is set, otherwise French only
-    /// when the device's own language is French — English for every other device language, which is
-    /// the "English unless the device is French" rule this type exists to implement.
+    /// What the app displays right now: the override when one is set, otherwise the device's own language once
+    /// the deck has had a complete translation of it, otherwise English.
     public var effective: String {
-        if let override { return override }
-        return Locale.current.language.languageCode?.identifier == "fr" ? "fr" : "en"
+        MessageCatalog.shipped.effectiveLanguage(chosen: override, device: Self.deviceLanguage)
     }
+
+    /// The phone's first language. Not `Locale.current`, which only ever answers one of the languages the app
+    /// bundle has a folder for.
+    private static var deviceLanguage: String? { Locale.preferredLanguages.first }
 
     /// Sets an explicit override, or clears it back to "follow the device" when `lang` is `nil`.
     public func setOverride(_ lang: String?) {

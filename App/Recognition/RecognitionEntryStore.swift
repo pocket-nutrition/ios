@@ -85,20 +85,25 @@ final class RecognitionEntryStore {
     /// Clips that exist on disk but could not be given an entry (storage blocked or failing). Kept in
     /// the private audio folder and offered again by `retryUnsavedClips()` instead of waiting for the
     /// 7-day sweep. In memory only: after a relaunch such a clip is an orphan like any other.
-    private(set) var unsavedClips: [URL] = []
+    private(set) var unsavedClips: [UnsavedClip] = []
+
+    struct UnsavedClip: Equatable {
+        let url: URL
+        let meal: CaptureMeal
+    }
 
     /// Persists a finished recording as `pendingUpload` — BEFORE any network call. A blocked store is
     /// recovered first; if persisting still fails this throws, the audio file is left where it is, and
     /// the clip is remembered in `unsavedClips`.
-    func createEntry(adopting recordingURL: URL) throws -> RecognitionEntry {
+    func createEntry(adopting recordingURL: URL, for meal: CaptureMeal) throws -> RecognitionEntry {
         if isBlocked { recover() }
         do {
-            let entry = try makeEntry(adopting: recordingURL)
-            unsavedClips.removeAll { $0 == recordingURL }
+            let entry = try makeEntry(adopting: recordingURL, for: meal)
+            unsavedClips.removeAll { $0.url == recordingURL }
             return entry
         } catch {
-            if FileManager.default.fileExists(atPath: recordingURL.path), !unsavedClips.contains(recordingURL) {
-                unsavedClips = unsavedClips + [recordingURL]
+            if FileManager.default.fileExists(atPath: recordingURL.path), !unsavedClips.contains(where: { $0.url == recordingURL }) {
+                unsavedClips = unsavedClips + [UnsavedClip(url: recordingURL, meal: meal)]
             }
             throw error
         }
@@ -107,10 +112,10 @@ final class RecognitionEntryStore {
     /// Tries again to give every unsaved clip an entry. Returns the entries that were created.
     func retryUnsavedClips() -> [RecognitionEntry] {
         recover()
-        return unsavedClips.compactMap { try? createEntry(adopting: $0) }
+        return unsavedClips.compactMap { try? createEntry(adopting: $0.url, for: $0.meal) }
     }
 
-    private func makeEntry(adopting recordingURL: URL) throws -> RecognitionEntry {
+    private func makeEntry(adopting recordingURL: URL, for meal: CaptureMeal) throws -> RecognitionEntry {
         let name = recordingURL.lastPathComponent
         guard recordingURL.deletingLastPathComponent().standardizedFileURL == audioDirectory.standardizedFileURL,
               FileManager.default.fileExists(atPath: recordingURL.path)
@@ -120,7 +125,8 @@ final class RecognitionEntryStore {
         )
         Self.excludeFromBackup(recordingURL)
         let entry = RecognitionEntry(
-            localId: UUID().uuidString, createdAt: now().timeIntervalSince1970, audioFile: name
+            localId: UUID().uuidString, createdAt: now().timeIntervalSince1970, audioFile: name,
+            slot: meal.slot, day: meal.day
         )
         let updated = entries + [entry]
         // One retry: a transient write failure should not cost the user a recording.
@@ -143,6 +149,17 @@ final class RecognitionEntryStore {
         entries = updated
         if let released = before.audioFile, after.audioFile == nil { deleteAudio(released) }
         return true
+    }
+
+    /// Remembers that the food at `index` of this capture was added or ignored, so it is never added twice, even
+    /// from another opening of the screen. False when that could not be saved.
+    @discardableResult
+    func markHandled(_ index: Int, of localId: String) -> Bool {
+        guard let entry = entry(localId) else { return false }
+        let updated = entries.map { $0.localId == localId ? entry.handlingItem(index) : $0 }
+        // Kept in memory even when the disk refuses it: this run must not offer the food again.
+        entries = updated
+        return persist(updated)
     }
 
     /// Removes the entry and its audio. The audio stays if the removal could not be persisted.

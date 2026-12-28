@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import PocketNutritionCore
+import PocketNutritionStrings
 import SwiftUI
 
 /// One compact watch-list ring (spec 05 §6). It fills toward 100 %, and past 100 % a second lap fills in a
@@ -101,20 +102,20 @@ struct DayRingsRow: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func ringCell(_ p: NutrientProgress, target: DayTarget?, s: any AppStrings, lang: String) -> some View {
+    private func ringCell(_ p: NutrientProgress, target: DayTarget?, s: AppTexts, lang: String) -> some View {
         VStack(spacing: 3) {
             TargetRing(progress: p, target: target)
             Text(NutrientDisplay.ringName(p.nutrientKey, s))
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(PnColor.inkDefault)
                 .lineLimit(1)
-            Text(p.total.map { NutrientDisplay.formatForRing($0, key: p.nutrientKey, unit: p.unit, lang: lang) }
-                 ?? (p.isUnknown ? s.unknownValue : "–"))
+            Text(NutrientDisplay.ringTotal(p, lang: lang)
+                 ?? (p.isUnknown ? s.dayDetailUnknownValue : "–"))
                 .font(.caption2)
                 .foregroundStyle(PnColor.inkSoft)
                 .monospacedDigit()
             if NutrientDisplay.isLimit(target) {
-                Text(s.ringLimit.uppercased())
+                Text(s.dayCardLimit.uppercased())
                     .font(.system(size: 8, weight: .bold))
                     .tracking(0.5)
                     .padding(.horizontal, 4)
@@ -127,12 +128,12 @@ struct DayRingsRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func usualLine(_ p: NutrientProgress, s: any AppStrings, lang: String) -> some View {
+    private func usualLine(_ p: NutrientProgress, s: AppTexts, lang: String) -> some View {
         let comparison = reader.comparison(for: p.nutrientKey, on: day)
         var text = NutrientDisplay.ringName(p.nutrientKey, s) + " "
-            + (p.total.map { NutrientDisplay.formatForRing($0, key: p.nutrientKey, unit: p.unit, lang: lang) } ?? s.unknownValue)
+            + (NutrientDisplay.ringTotal(p, lang: lang) ?? s.dayDetailUnknownValue)
         if let average = comparison.average {
-            text += " · " + s.ringUsual(NutrientDisplay.formatForRing(average, key: p.nutrientKey, unit: p.unit, lang: lang))
+            text += " · " + s.targetsUsual(NutrientDisplay.formatForRing(average, key: p.nutrientKey, unit: p.unit, lang: lang))
         }
         return Text(text).font(.caption).foregroundStyle(PnColor.inkSoft)
     }

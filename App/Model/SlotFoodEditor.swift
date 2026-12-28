@@ -104,7 +104,7 @@ final class SlotFoodEditor {
         write(patch)
         if offersUndo {
             let message = items.count == 1
-                ? Strings.active.slotFoodAdded(items[0].label) : Strings.active.slotFoodsAdded(items.count)
+                ? Strings.active.slotFoodsAddedFood(items[0].label) : Strings.active.slotFoodsAdded(items.count)
             offerUndo(message, patch: patch, originals: [])
         }
         computeSoon(patch.toCompute)
@@ -162,7 +162,7 @@ final class SlotFoodEditor {
               let patch = removingFood(itemId.recordId, from: meal, now: Date().timeIntervalSince1970)
         else { return }
         guard await apply(patch) else { return }
-        offerUndo(Strings.active.slotFoodDeleted(label), patch: patch, originals: [meal])
+        offerUndo(Strings.active.slotFoodsDeleted(label), patch: patch, originals: [meal])
     }
 
     /// "Annuler": what the last action changed, put back as it was.
@@ -262,7 +262,7 @@ final class SlotFoodEditor {
             retry.failed(reason)
         case .unavailable:
             let answers = requestedFoods(meal).map { _ in
-                FoodAnswer(isAvailable: false, macros: .zero, nutrients: .empty)
+                FoodAnswer(isAvailable: false, macros: .unknown, nutrients: .empty)
             }
             guard let stored = record(meal.id), stored.updatedAt == meal.updatedAt,
                   let written = answering(meal, with: answers, updatedAt: Date().timeIntervalSince1970)
@@ -304,8 +304,7 @@ final class SlotFoodEditor {
         let answers = profiles.map {
             FoodAnswer(
                 isAvailable: $0.isAvailable,
-                macros: .init(
-                    energyKcal: $0.energyKcal, proteinG: $0.proteinG, carbohydratesG: $0.carbohydratesG, fatG: $0.fatG),
+                macros: $0.totals,
                 nutrients: $0.nutrients)
         }
         guard let answered = answering(meal, with: answers, updatedAt: Date().timeIntervalSince1970) else {

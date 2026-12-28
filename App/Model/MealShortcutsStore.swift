@@ -66,14 +66,14 @@ final class MealShortcutsStore {
     /// A new dish. `kcalTotal` is the whole dish's energy when the caller already has the API's answer for
     /// these foods (the add screen's total, a logged meal's per-food kcal): the list then shows it at once.
     @discardableResult
-    func saveDish(name: String, servings: Int, items: [DishItem], kcalTotal: Double? = nil) -> Dish {
+    func saveDish(name: String, servings: Int, items: [DishItem], kcalTotal: NutrientSum? = nil) -> Dish {
         let dish = Dish.new(name: name, servings: servings, items: items, now: Date(), kcalTotal: kcalTotal)
         dishes.append(dish)
         persist()
         return dish
     }
 
-    func updateItems(of id: UUID, to items: [DishItem], kcalTotal: Double? = nil) {
+    func updateItems(of id: UUID, to items: [DishItem], kcalTotal: NutrientSum? = nil) {
         replace(id) { $0.withItems(items, now: Date(), kcalTotal: kcalTotal) }
     }
 
@@ -108,7 +108,7 @@ final class MealShortcutsStore {
 
     /// The API's answer for a dish, kept only while the dish still has the foods and servings it was asked
     /// for (`Dish.withKcal`). Writes only when the cached figure changes.
-    func cacheKcal(of id: UUID, total: Double?, answeredItems: [DishItem], answeredServings: Int) {
+    func cacheKcal(of id: UUID, total: NutrientSum?, answeredItems: [DishItem], answeredServings: Int) {
         replace(id) { $0.withKcal(total: total, answeredItems: answeredItems, answeredServings: answeredServings) }
     }
 

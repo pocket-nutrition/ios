@@ -14,9 +14,7 @@ extension SavedMeal {
             savedAt: savedAt.timeIntervalSince1970,
             updatedAt: modifiedAt.timeIntervalSince1970,
             items: items.map(\.record),
-            totals: .init(
-                energyKcal: totals.energyKcal, proteinG: totals.proteinG,
-                carbohydratesG: totals.carbohydratesG, fatG: totals.fatG),
+            totals: totals.totals,
             slot: effectiveSlot.rawValue,
             nutrients: nutrients,
             pending: pending)
@@ -33,17 +31,11 @@ extension SavedMeal {
                     id: itemId, ingredientId: item.ingredientId, label: item.label, quantityG: item.quantityG,
                     cookingMethod: item.cookingMethod, measuredState: item.measuredState,
                     energyKcal: item.energyKcal, available: item.available, portion: item.portion,
-                    macros: item.macros.map {
-                        Macros(
-                            energyKcal: $0.energyKcal, proteinG: $0.proteinG, carbohydratesG: $0.carbohydratesG,
-                            fatG: $0.fatG)
-                    }))
+                    macros: item.macros.map(Macros.init)))
         }
         self.init(
             id: id, savedAt: Date(timeIntervalSince1970: record.savedAt), items: items,
-            totals: Macros(
-                energyKcal: record.totals.energyKcal, proteinG: record.totals.proteinG,
-                carbohydratesG: record.totals.carbohydratesG, fatG: record.totals.fatG),
+            totals: Macros(record.totals),
             updatedAt: Date(timeIntervalSince1970: record.updatedAt),
             slot: record.slot.flatMap(MealSlot.init(rawValue:)),
             nutrients: record.nutrients,
@@ -62,9 +54,6 @@ extension MealItem {
             id: recordId, ingredientId: ingredientId, label: label, quantityG: quantityG,
             cookingMethod: cookingMethod, measuredState: measuredState, energyKcal: energyKcal,
             available: available, portion: portion,
-            macros: macros.map {
-                .init(
-                    energyKcal: $0.energyKcal, proteinG: $0.proteinG, carbohydratesG: $0.carbohydratesG, fatG: $0.fatG)
-            })
+            macros: macros?.totals)
     }
 }

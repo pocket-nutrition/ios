@@ -47,7 +47,7 @@ struct TodayCardVectorTests {
             let result = nutrientLine(
                 lang: try #require(c.input["lang"] as? String),
                 nutrientKey: try #require(c.input["nutrientKey"] as? String),
-                total: VectorCorpus.double(c.input["total"]), target: target)
+                total: VectorCorpus.double(c.input["total"]), minimum: c.input["minimum"] as? Bool ?? false, target: target)
             let expected = try #require(c.expected as? [String: Any])
             #expect(result.text == expected["text"] as? String, "\(c.id): \(c.why)")
             #expect(result.bar == expected["bar"] as? Bool, "\(c.id): \(c.why)")

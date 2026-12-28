@@ -68,7 +68,7 @@ struct MealRecordMacrosTests {
     private func macros(_ totals: MealRecordPayload.Totals?) -> [String: Double]? {
         totals.map {
             ["energy_kcal": $0.energyKcal, "protein_g": $0.proteinG,
-             "carbohydrates_g": $0.carbohydratesG, "fat_g": $0.fatG]
+             "carbohydrates_g": $0.carbohydratesG, "fat_g": $0.fatG].compactMapValues { $0 }
         }
     }
 
@@ -157,6 +157,8 @@ struct MealRecordMacrosTests {
 
         let delete = try #require(removingFood(meal.items[1].id, from: meal, now: 2e9))
         #expect(delete.isExact && delete.upserts[0].items.count == 3)
-        #expect(abs(delete.upserts[0].totals.energyKcal - (meal.totals.energyKcal - 235.50133361515145)) < 1e-9)
+        let before = try #require(meal.totals.energyKcal)
+        let after = try #require(delete.upserts[0].totals.energyKcal)
+        #expect(abs(after - (before - 235.50133361515145)) < 1e-9)
     }
 }

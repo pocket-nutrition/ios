@@ -2,18 +2,20 @@
 
 import SwiftUI
 import PocketNutritionCore
+import PocketNutritionStrings
 
 // One slot view: the same slot on Aujourd'hui and in the Journal. The header (name, kcal, "+",
-// "•••"), the P/G/L line, then one row per food, whatever saved meal it came from. Tapping a food opens its
-// sheet (`SlotFoodSheet`); swiping it left uncovers "Supprimer", and a full swipe deletes it, with an undo
-// snackbar either way.
+// "•••"), the P/G/L line, then one row per food, whatever saved meal it came from. Tapping the header opens the
+// meal's page (`MealPageView`), tapping a food opens it with that food selected; swiping a food left uncovers
+// "Supprimer", and a full swipe deletes it, with an undo snackbar either way.
 
 /// What a slot's controls do, supplied by the screen showing it.
 struct SlotActions {
     /// The header's "+".
     let add: () -> Void
     let openCapture: (RecognitionEntry) -> Void
-    let editSlotFood: (MealItem) -> Void
+    /// The meal's page: from the header (nil), or from a food, selected on it.
+    let open: (MealItem?) -> Void
     let deleteFood: (MealItem) -> Void
     /// The menu's "Enregistrer comme plat", with every food of the slot.
     let saveDish: ([MealItem]) -> Void
@@ -27,7 +29,6 @@ struct SlotSection: View {
     /// The P/G/L line under the header (`showsMacros`).
     let showsMacros: Bool
     let captures: [RecognitionEntry]
-    let openingCaptureId: String?
     /// On an empty slot of Aujourd'hui, what it offers to copy from yesterday (`SlotEmptyCard`).
     var yesterdayOffers: [YesterdayOfferLine] = []
     let actions: SlotActions
@@ -42,7 +43,12 @@ struct SlotSection: View {
         let s = Strings.active
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                SlotTitleLine(slot: slot, sums: sums)
+                Button { actions.open(nil) } label: {
+                    SlotTitleLine(slot: slot, sums: sums).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(s.mealPageOpenA11y(slot))
+                .accessibilityIdentifier("slot-open-\(slot.rawValue)")
                 SlotAddButton(slot: slot, action: actions.add)
                 if foods.isEmpty {
                     // The menu's room, kept empty so every slot's "+" sits in one column.
@@ -58,12 +64,10 @@ struct SlotSection: View {
             if foods.isEmpty {
                 SlotEmptyCard(slot: slot, offers: yesterdayOffers)
             } else {
-                SlotFoodList(foods: foods, editSlotFood: actions.editSlotFood, deleteFood: actions.deleteFood)
+                SlotFoodList(foods: foods, editSlotFood: { actions.open($0) }, deleteFood: actions.deleteFood)
             }
             ForEach(captures, id: \.localId) { entry in
-                SlotCaptureRow(
-                    entry: entry, isOpening: openingCaptureId == entry.localId, isDisabled: openingCaptureId != nil
-                ) { actions.openCapture(entry) }
+                SlotCaptureRow(entry: entry) { actions.openCapture(entry) }
             }
         }
         .padding(.top, 14)
@@ -82,7 +86,7 @@ struct SlotSection: View {
             Button {
                 actions.saveDish(foods)
             } label: {
-                Label(s.saveAsDish, systemImage: "fork.knife")
+                Label(s.slotMenuSaveAsDish, systemImage: "fork.knife")
             }
             .disabled(!foods.contains { !$0.isQuickAdd })
             Divider()
@@ -103,28 +107,45 @@ struct SlotSection: View {
     }
 }
 
-/// "P 37 g · G 78 g · L 14 g": whole grams, for a slot or a day.
+/// "P 37 g · G ≥ 78 g · L —": whole grams, for a slot or a day.
 struct SlotMacroLine: View {
     let sums: Sums
 
     var body: some View {
         let lang = LanguageSettings.shared.effective
-        Text(figures: Strings.active.journalDayMacroSummary(
-            protein: formatGroupedNumber(Double(sums.proteinG), lang: lang),
-            carbs: formatGroupedNumber(Double(sums.carbohydratesG), lang: lang),
-            fat: formatGroupedNumber(Double(sums.fatG), lang: lang)))
+        Text(figures: macroSummaryText(
+            protein: sum(sums.proteinG, "proteinG"), carbs: sum(sums.carbohydratesG, "carbohydratesG"),
+            fat: sum(sums.fatG, "fatG"), lang: lang))
+            .font(.caption)
+            .foregroundStyle(PnColor.inkSoft)
+    }
+
+    private func sum(_ grams: Int?, _ key: String) -> NutrientSum {
+        NutrientSum(total: grams.map(Double.init), minimum: sums.minimum.contains(key))
+    }
+}
+
+/// "Données incomplètes", under a food whose energy, protein, fat or carbohydrate is unknown.
+struct IncompleteNote: View {
+    var body: some View {
+        Text(Strings.active.resultsIncomplete)
             .font(.caption)
             .foregroundStyle(PnColor.inkSoft)
     }
 }
 
-/// A slot's foods on one card, the same on Aujourd'hui, in the Journal and in the add screen's tray: tap a food
-/// for its sheet, swipe it left to delete it. Under the card, while a food waits for its figures, the retry line
+/// A slot's foods on one card, the same on Aujourd'hui, in the Journal and on the meal's page: tap a food to open
+/// it, swipe it left to delete it. On the page, the selected food is outlined and the others fade, and the foods
+/// just added light up. Under the card, while a food waits for its figures, the retry line
 /// (`PendingRetryLine`).
 struct SlotFoodList: View {
     let foods: [MealItem]
     let editSlotFood: (MealItem) -> Void
     let deleteFood: (MealItem) -> Void
+    /// The meal page's selected food: outlined, the other rows faded.
+    var selectedId: UUID? = nil
+    /// The meal page's foods just added from the add screen: pale leaf, which the page fades out.
+    var litIds: Set<UUID> = []
 
     @Environment(SlotFoodEditor.self) private var editor
 
@@ -139,11 +160,25 @@ struct SlotFoodList: View {
                             editSlotFood(item)
                         } label: {
                             SlotFoodRow(item: item, state: editor.state(of: item.id))
+                                .overlay {
+                                    PnColor.brandLeaf.opacity(litIds.contains(item.id) ? 0.18 : 0)
+                                        .allowsHitTesting(false)
+                                }
                         }
                         .buttonStyle(.plain)
                     }
+                    .opacity(selectedId == nil || selectedId == item.id ? 1 : 0.4)
+                    .overlay {
+                        if selectedId == item.id {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(PnColor.brandLeaf, lineWidth: 2)
+                                .padding(2)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .accessibilityAddTraits(selectedId == item.id ? .isSelected : [])
                     .accessibilityElement(children: .combine)
-                    .accessibilityAction(named: Text(s.slotFoodEditA11y)) { editSlotFood(item) }
+                    .accessibilityAction(named: Text(s.slotFoodsEditA11y)) { editSlotFood(item) }
                     .accessibilityAction(named: Text(s.journalDelete)) { deleteFood(item) }
                     .accessibilityIdentifier("slot-food-\(item.label)")
                 }
@@ -184,6 +219,7 @@ struct SlotFoodRow: View {
                             method: item.cookingMethod))
                         .font(.caption)
                         .foregroundStyle(PnColor.inkSoft)
+                    if item.hasIncompleteFigures { IncompleteNote() }
                 }
             }
             Spacer(minLength: 8)
@@ -200,12 +236,12 @@ struct SlotFoodRow: View {
 extension SlotFoodRow {
     /// The kcal, or where the figures stand: "calcul…" while asked, "à calculer" (cloud) when saved offline.
     @ViewBuilder
-    fileprivate func trailing(_ s: any AppStrings, lang: String) -> some View {
+    fileprivate func trailing(_ s: AppTexts, lang: String) -> some View {
         switch state {
         case .computing where item.ownEnergyKcal == nil:
-            Text(s.slotFoodComputing).font(.subheadline).foregroundStyle(PnColor.inkSoft)
+            Text(s.slotFoodsComputing).font(.subheadline).foregroundStyle(PnColor.inkSoft)
         case .toCompute:
-            Label(s.slotFoodToCompute, systemImage: "icloud.slash")
+            Label(s.slotFoodsToCompute, systemImage: "icloud.slash")
                 .font(.subheadline)
                 .foregroundStyle(PnColor.inkSoft)
         default:
@@ -214,6 +250,8 @@ extension SlotFoodRow {
                     .font(.subheadline)
                     .foregroundStyle(PnColor.inkDefault)
                     .monospacedDigit()
+            } else if item.isEnergyUnknown {
+                Text(unknownFigure).font(.subheadline).foregroundStyle(PnColor.inkSoft)
             }
         }
     }
@@ -225,6 +263,12 @@ extension MealItem {
         guard isAvailable else { return nil }
         return isQuickAdd ? energyKcal : macros?.energyKcal
     }
+
+    /// The server answered and does not know this food's energy: "—", not "calcul…" nor nothing.
+    var isEnergyUnknown: Bool { isAvailable && !isQuickAdd && macros != nil && macros?.energyKcal == nil }
+
+    /// The note "Données incomplètes" (Core's `hasIncompleteFigures`).
+    var hasIncompleteFigures: Bool { PocketNutritionCore.hasIncompleteFigures(record) }
 }
 
 /// A row that slides left to uncover "Supprimer": a tap on it deletes, and so does a swipe carried past
@@ -331,7 +375,7 @@ struct UndoSnackbar: View {
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let undo {
-                Button(Strings.active.slotFoodUndo, action: undo)
+                Button(Strings.active.slotFoodsUndo, action: undo)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PnColor.inkOnInverse)
                     .frame(minHeight: 44)

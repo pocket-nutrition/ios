@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import PocketNutritionStrings
+
 /// The coarse anchor set behind the collapsed-row summary — the handful of portions offered as
 /// one-tap buttons.
 ///
@@ -38,36 +40,21 @@ public func buildAnchors(
 /// one usefully.
 private let itemCounts: [Double] = [0.5, 1, 2, 3]
 
-/// The weight ladder, per language.
+/// The weight ladder. Its labels are `portionAnchors.*` in the copy deck, and the `build-anchors` suites pin
+/// the French and English ones.
 ///
-/// These five labels are also `portionAnchors.quarter` / `.small` / `.one` / `.large` / `.double` in
-/// the copy deck. They are written here rather than injected because the corpus pins them as part of
-/// this function's output — the vector test is what keeps the two copies honest, and it fails loudly
-/// if the deck is reworded without the vectors following. Same rule for the English set against
-/// `build-anchors-en`.
-///
-/// Internal rather than private because `describeQuantity` snaps its portion ratio to the same five.
-/// One copy per language: a rung renamed here must change both surfaces at once, which is the
-/// behaviour a user would expect and the opposite of what two lists would give.
+/// Internal rather than private because `describeQuantity` snaps its portion ratio to the same five: a rung
+/// renamed here must change both surfaces at once.
 func namedFactors(for lang: String) -> [(factor: Double, label: String)] {
-    lang == "en" ? namedFactorsEn : namedFactorsFr
+    let texts = AppTexts(language: lang)
+    return [
+        (0.25, texts.portionAnchorsQuarter),
+        (0.5, texts.portionAnchorsSmall),
+        (1, texts.portionAnchorsOne),
+        (1.5, texts.portionAnchorsLarge),
+        (2, texts.portionAnchorsDouble),
+    ]
 }
-
-private let namedFactorsFr: [(factor: Double, label: String)] = [
-    (0.25, "¼"),
-    (0.5, "Petite"),
-    (1, "1 part"),
-    (1.5, "Grande"),
-    (2, "Double"),
-]
-
-private let namedFactorsEn: [(factor: Double, label: String)] = [
-    (0.25, "¼"),
-    (0.5, "Small"),
-    (1, "1 serving"),
-    (1.5, "Large"),
-    (2, "Double"),
-]
 
 /// A rung below this resolves to a button not worth offering. Different for the two ladders because
 /// a countable thing at 4 g is absurd where a measured 4 g is ordinary.

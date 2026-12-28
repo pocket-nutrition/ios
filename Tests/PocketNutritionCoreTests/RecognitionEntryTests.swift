@@ -274,14 +274,6 @@ struct RecognitionHardeningTests {
         #expect(recognitionPollDelaySeconds(elapsed: 0, wait: 0, statusChanged: false) == 0, "a plain read is not a long poll")
     }
 
-    @Test("an entry is discarded after import only when every skip is definitive")
-    func discardRule() {
-        #expect(canDiscardAfterImport(skips: []))
-        #expect(canDiscardAfterImport(skips: [.noCandidate, .unknownIngredient, .notBuildable]))
-        #expect(!canDiscardAfterImport(skips: [.unknownIngredient, .lookupFailed]))
-        #expect(!canDiscardAfterImport(skips: [.lookupFailed]))
-    }
-
     @Test("changing the server host requires a new key; same host does not")
     func hostChange() {
         #expect(recognitionHostChanged(from: "https://a.example.org/x", to: "https://b.example.org"))
@@ -301,6 +293,12 @@ struct RecognitionHardeningTests {
         #expect(!isValidIngredientId("a b"))
         #expect(!isValidIngredientId(String(repeating: "a", count: 129)))
         #expect(isValidIngredientId(String(repeating: "a", count: 128)))
+        // An Open Food Facts product.
+        #expect(isValidIngredientId("off:0011900510025"))
+        #expect(!isValidIngredientId("off:"))
+        #expect(!isValidIngredientId("off:12a"))
+        #expect(!isValidIngredientId("off:../1"))
+        #expect(!isValidIngredientId("usda:123"))
     }
 
     @Test("untrusted ticket data: bad id rejected, strings and lists capped")

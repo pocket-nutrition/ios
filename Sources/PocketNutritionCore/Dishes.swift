@@ -116,10 +116,16 @@ public struct Dish: Codable, Hashable, Sendable, Identifiable {
     /// a saved meal's totals, never embedded data and never exported. Nil until known (shown "—"), cleared
     /// when the foods change, rescaled when the servings change.
     public var kcalPerPortion: Double?
+    /// The answer had a food with no known energy: `kcalPerPortion` is only a minimum. Written only when true.
+    public var kcalIsMinimum: Bool
+
+    /// One portion's kcal as a sum: unknown, exact or a minimum.
+    public var portionKcal: NutrientSum { NutrientSum(total: kcalPerPortion, minimum: kcalIsMinimum) }
 
     public init(
         id: UUID = UUID(), name: String, servings: Int, items: [DishItem], createdAt: Date, updatedAt: Date,
-        lastUsedAt: Date? = nil, useCount: Int = 0, kcalPerPortion: Double? = nil
+        lastUsedAt: Date? = nil, useCount: Int = 0, kcalPerPortion: Double? = nil,
+        kcalIsMinimum: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -130,10 +136,25 @@ public struct Dish: Codable, Hashable, Sendable, Identifiable {
         self.lastUsedAt = lastUsedAt
         self.useCount = useCount
         self.kcalPerPortion = kcalPerPortion
+        self.kcalIsMinimum = kcalIsMinimum
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, servings, items, createdAt, updatedAt, lastUsedAt, useCount, kcalPerPortion
+        case id, name, servings, items, createdAt, updatedAt, lastUsedAt, useCount, kcalPerPortion, kcalIsMinimum
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(servings, forKey: .servings)
+        try c.encode(items, forKey: .items)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(updatedAt, forKey: .updatedAt)
+        try c.encodeIfPresent(lastUsedAt, forKey: .lastUsedAt)
+        try c.encode(useCount, forKey: .useCount)
+        try c.encodeIfPresent(kcalPerPortion, forKey: .kcalPerPortion)
+        if kcalIsMinimum { try c.encode(true, forKey: .kcalIsMinimum) }
     }
 
     public init(from decoder: any Decoder) throws {
@@ -147,22 +168,24 @@ public struct Dish: Codable, Hashable, Sendable, Identifiable {
         lastUsedAt = try c.decodeIfPresent(Date.self, forKey: .lastUsedAt)
         useCount = try c.decodeIfPresent(Int.self, forKey: .useCount) ?? 0
         kcalPerPortion = try c.decodeIfPresent(Double.self, forKey: .kcalPerPortion)
+        kcalIsMinimum = try c.decodeIfPresent(Bool.self, forKey: .kcalIsMinimum) ?? false
     }
 
     /// A new dish from the add screen's rows (dish mode, or "Enregistrer comme plat"): the name trimmed, at
     /// least one portion, and the kcal per portion when the screen already has the API's answer.
     public static func new(
-        name: String, servings: Int, items: [DishItem], now: Date, kcalTotal: Double? = nil
+        name: String, servings: Int, items: [DishItem], now: Date, kcalTotal: NutrientSum? = nil
     ) -> Dish {
         let portions = max(1, servings)
         return Dish(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines), servings: portions, items: items,
-            createdAt: now, updatedAt: now, kcalPerPortion: kcalTotal.map { $0 / Double(portions) })
+            createdAt: now, updatedAt: now
+        ).withPortionKcal(ofTotal: kcalTotal, servings: portions)
     }
 
     /// Other foods: the cached kcal no longer describe them, unless the caller has the API's answer for the
     /// new foods (`kcalTotal`, the whole dish).
-    public func withItems(_ incoming: [DishItem], now: Date, kcalTotal: Double? = nil) -> Dish {
+    public func withItems(_ incoming: [DishItem], now: Date, kcalTotal: NutrientSum? = nil) -> Dish {
         // The add screen's rows carry no "À vérifier": a food still the same one keeps its flag.
         let newItems = incoming.map { item -> DishItem in
             guard let old = items.first(where: { $0.id == item.id }), old.toCheck,
@@ -176,7 +199,7 @@ public struct Dish: Codable, Hashable, Sendable, Identifiable {
         copy.items = newItems
         copy.updatedAt = now
         if newItems != items || kcalTotal != nil {
-            copy.kcalPerPortion = kcalTotal.map { $0 / Double(servings) }
+            copy = copy.withPortionKcal(ofTotal: kcalTotal, servings: servings)
         }
         return copy
     }
@@ -207,7 +230,7 @@ public struct Dish: Codable, Hashable, Sendable, Identifiable {
     public func duplicated(name newName: String, now: Date) -> Dish {
         Dish(
             name: newName, servings: servings, items: items.map { var item = $0; item.id = UUID(); return item },
-            createdAt: now, updatedAt: now, kcalPerPortion: kcalPerPortion)
+            createdAt: now, updatedAt: now, kcalPerPortion: kcalPerPortion, kcalIsMinimum: kcalIsMinimum)
     }
 
     public func markedUsed(now: Date) -> Dish {
@@ -219,10 +242,15 @@ public struct Dish: Codable, Hashable, Sendable, Identifiable {
 
     /// The API's answer for `answeredItems` at `answeredServings`, kept only if the dish still has those
     /// foods and portions: an answer that lands after an edit describes a dish that no longer exists.
-    public func withKcal(total: Double?, answeredItems: [DishItem], answeredServings: Int) -> Dish {
+    public func withKcal(total: NutrientSum?, answeredItems: [DishItem], answeredServings: Int) -> Dish {
         guard answeredItems == items, answeredServings == servings else { return self }
+        return withPortionKcal(ofTotal: total, servings: servings)
+    }
+
+    private func withPortionKcal(ofTotal total: NutrientSum?, servings: Int) -> Dish {
         var copy = self
-        copy.kcalPerPortion = total.map { $0 / Double(servings) }
+        copy.kcalPerPortion = total?.total.map { $0 / Double(servings) }
+        copy.kcalIsMinimum = total?.minimum ?? false
         return copy
     }
 
@@ -232,12 +260,11 @@ public struct Dish: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// A dish's whole kcal from the API's per-food answer: the energy of the foods it could compute (`nil`
-/// entries, the ones it could not, count for nothing, as in a meal's total). Nil when none could be
-/// computed: unknown, not 0.
-public func dishKcalTotal(itemKcal: [Double?]) -> Double? {
-    let known = itemKcal.compactMap { $0 }
-    return known.isEmpty ? nil : known.reduce(0, +)
+/// A dish's whole kcal from the API's per-food answer (`nutrientSum`; nil entries are foods with no known
+/// energy). Nil when none is known.
+public func dishKcalTotal(itemKcal: [Double?]) -> NutrientSum? {
+    let sum = nutrientSum(itemKcal)
+    return itemKcal.isEmpty || sum.total == nil ? nil : sum
 }
 
 /// Mes plats' order, which the add screen's Mes plats tab and pill share: starred dishes first, then the
@@ -285,11 +312,14 @@ extension MealIngredient {
     public var catalogueId: String? { ingredientId == id || ingredientId.isEmpty ? nil : ingredientId }
 
     /// The row at `quantity`, as one portion of that weight: how a dish's food is resized to the portion
-    /// eaten, its ladder restarting from there.
+    /// eaten, its ladder restarting from there. `quantity` is in the state the row is weighed in, and the
+    /// base portion is always a raw weight, so a cooked weight is divided by its yield.
     public func resized(to quantity: Double) -> MealIngredient {
         var copy = self
         copy.quantity = quantity
-        copy.basePortionG = quantity
+        copy.basePortionG = measuredState == "cooked"
+            ? quantity / resolveYieldFactor(yieldFactors, method: cookingMethod)
+            : quantity
         copy.portionFactor = 1
         copy.unitCount = 1
         return copy

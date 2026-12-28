@@ -29,7 +29,7 @@ enum DishFileTransfer {
     static func writeExport(from store: MealShortcutsStore, now: Date = Date()) -> URL? {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("dish-export-\(UUID().uuidString)", isDirectory: true)
-        let name = dishFileName(template: Strings.active.dishFileNameTemplate, date: now)
+        let name = dishFileName(date: now, named: Strings.active.dishFileFileName)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let url = folder.appendingPathComponent(name)

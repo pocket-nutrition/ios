@@ -25,7 +25,18 @@ struct BarcodeScanFlowView: View {
     @State private var stage: Stage = .checking
     /// The code the catalogue did not know, so it can be reported once with "Report this product".
     @State private var notFoundCode: String?
-    @State private var isReportSent = false
+    @State private var report: ReportState = .idle
+    @State private var isShowingVault = false
+
+    /// The report of `notFoundCode`.
+    private enum ReportState: Equatable {
+        case idle
+        case sending
+        case sent
+        /// No linked vault account: the card explains it and offers to create one.
+        case accountNeeded
+        case refused(ReportRefusal)
+    }
 
     private enum Stage: Equatable {
         case checking
@@ -96,23 +107,33 @@ struct BarcodeScanFlowView: View {
                     }
                 }
 
+            case .notFound where report == .accountNeeded:
+                messageCard(
+                    title: Strings.active.feedbackAccountTitle,
+                    body: Strings.active.feedbackAccountBody,
+                    primaryTitle: Strings.active.feedbackAccountAction,
+                    primaryAction: { isShowingVault = true },
+                    secondaryTitle: Strings.active.searchCancel,
+                    secondaryAction: { report = .idle }
+                )
+
             case .notFound:
                 messageCard(
                     title: Strings.active.scanNotFoundTitle,
-                    body: Strings.active.scanNotFound,
-                    primaryTitle: Strings.active.retry,
+                    body: notFoundBody,
+                    primaryTitle: Strings.active.errorsRetry,
                     primaryAction: { stage = .scanning },
                     secondaryTitle: Strings.active.searchCancel,
                     secondaryAction: { dismiss() },
-                    tertiaryTitle: notFoundCode == nil ? nil : (isReportSent ? Strings.active.scanReportSent : Strings.active.scanReport),
-                    tertiaryAction: isReportSent ? nil : { reportMissing() }
+                    tertiaryTitle: notFoundCode == nil ? nil : reportTitle,
+                    tertiaryAction: report == .sent || report == .sending ? nil : { reportMissing() }
                 )
 
             case .failed(let message):
                 messageCard(
                     title: Strings.active.scanErrorTitle,
-                    body: Strings.active.error(message),
-                    primaryTitle: Strings.active.retry,
+                    body: Strings.active.errorsPrefix(message),
+                    primaryTitle: Strings.active.errorsRetry,
                     primaryAction: { stage = .scanning },
                     secondaryTitle: Strings.active.searchCancel,
                     secondaryAction: { dismiss() }
@@ -120,6 +141,21 @@ struct BarcodeScanFlowView: View {
             }
         }
         .onAppear(perform: evaluateAccess)
+        // With an account now linked, the report the person asked for goes out without a second tap.
+        .sheet(isPresented: $isShowingVault, onDismiss: { if ReportSender.hasAccount { reportMissing() } }) { VaultView() }
+    }
+
+    private var notFoundBody: String {
+        guard case .refused(let refusal) = report else { return Strings.active.scanNotFound }
+        return Strings.active.reportRefusalText(refusal)
+    }
+
+    private var reportTitle: String {
+        switch report {
+        case .sent: Strings.active.scanReportSent
+        case .sending: Strings.active.feedbackSubmitting
+        case .idle, .accountNeeded, .refused: Strings.active.scanReport
+        }
     }
 
     // MARK: - Scanner
@@ -194,7 +230,7 @@ struct BarcodeScanFlowView: View {
                 if let suggestion = try await PocketNutritionApi.shared.lookupBarcode(payload, lang: lang) {
                     onFound(suggestion)
                 } else {
-                    if notFoundCode != payload { isReportSent = false }
+                    if notFoundCode != payload { report = .idle }
                     notFoundCode = payload
                     stage = .notFound
                 }
@@ -204,15 +240,29 @@ struct BarcodeScanFlowView: View {
         }
     }
 
-    /// Tells the catalogue team this barcode is missing, through the anonymous feedback endpoint. Only
-    /// the code is sent; adding the product properly is Knowledge's job, not a client-side guess.
+    /// Tells the catalogue team this barcode is missing. Only the code is sent, with the linked account's
+    /// report token; adding the product properly is Knowledge's job, not a client-side guess.
     private func reportMissing() {
         guard let code = notFoundCode else { return }
-        isReportSent = true
+        guard ReportSender.hasAccount else {
+            report = .accountNeeded
+            return
+        }
+        report = .sending
         Task {
-            try? await PocketNutritionApi.shared.submitFeedback(FeedbackRequest(
-                name: "EAN \(code)", corrections: [], comment: "Barcode not found in the catalogue: \(code)",
-                cookingMethod: nil, measuredState: nil, source: "barcode"))
+            let outcome: ReportState
+            do {
+                try await ReportSender.send(FeedbackRequest(
+                    name: "EAN \(code)", ingredientId: nil, corrections: [], comment: "Barcode not found in the catalogue: \(code)",
+                    cookingMethod: nil, measuredState: nil, source: "barcode"))
+                outcome = .sent
+            } catch let refusal as ReportRefusal {
+                outcome = .refused(refusal)
+            } catch {
+                outcome = .refused(.unavailable)
+            }
+            // Another product may have been scanned meanwhile: this answer is not about it.
+            if notFoundCode == code { report = outcome }
         }
     }
 

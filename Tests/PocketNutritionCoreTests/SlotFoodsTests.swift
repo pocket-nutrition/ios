@@ -127,10 +127,10 @@ struct SlotFoodsTests {
         #expect(patch.toCompute == ["r1", "r3"])
         let first = patch.upserts[0]
         #expect(first.items[0].macros == nil && first.items[0].available == nil)
-        #expect(first.totals == .zero && first.nutrients == nil)
+        #expect(first.totals == .unknown && first.nutrients == nil)
         let typed = patch.upserts[1]
         #expect(typed.pending == nil && typed.items == [quick])
-        #expect(typed.totals == .init(energyKcal: 120, proteinG: 0, carbohydratesG: 0, fatG: 0))
+        #expect(typed.totals == .init(energyKcal: 120, proteinG: nil, carbohydratesG: nil, fatG: nil))
         #expect(typed.nutrients == NutrientTotals(["energyKcal": 120]))
     }
 
@@ -170,7 +170,7 @@ struct SlotFoodsTests {
         #expect(patch.upserts.count == 1)
         #expect(edited.id == "m" && edited.savedAt == original.savedAt && edited.updatedAt == at(14))
         #expect(edited.items.map(\.quantityG) == [200] && edited.items[0].macros == nil)
-        #expect(edited.totals == .zero && edited.nutrients == nil)
+        #expect(edited.totals == .unknown && edited.nutrients == nil)
         #expect(editingFood(food("absent", kcal: 1), in: original, now: at(14), newMealId: "n") == nil)
     }
 
@@ -187,7 +187,7 @@ struct SlotFoodsTests {
         let split = patch.upserts[1]
         #expect(split.slot == "lunch" && split.savedAt == original.savedAt && split.updatedAt == at(14))
         #expect(split.items.map(\.id) == ["riz"] && split.items[0].quantityG == 200 && split.items[0].macros == nil)
-        #expect(split.totals == .zero && split.nutrients == nil)
+        #expect(split.totals == .unknown && split.nutrients == nil)
         let lunch = slotFoods(patch.upserts, slot: .lunch, calendar: Self.calendar)
         #expect(lunch.map(\.item.id) == ["saumon", "riz"])
         #expect(lunch.map(\.isAwaitingFigures) == [false, true])
@@ -234,7 +234,7 @@ struct SlotFoodsTests {
         let m = meal("m", at: at(12), slot: .lunch, [food("a", kcal: 100), quick, food("b", kcal: 50)])
         #expect(requestedFoods(m).map(\.id) == ["a", "b"])
         let answers = [
-            FoodAnswer(isAvailable: false, macros: .zero, nutrients: .empty),
+            FoodAnswer(isAvailable: false, macros: .unknown, nutrients: .empty),
             FoodAnswer(isAvailable: true, macros: macros(60), nutrients: NutrientTotals(["energyKcal": 60])),
         ]
         let answered = try #require(answering(m, with: answers, updatedAt: at(13)))

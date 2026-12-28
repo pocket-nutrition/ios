@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import Foundation
+
 /// Renders a number the way the English UI writes it: a decimal point, and no decimal part at all on
 /// a whole number — the mirror image of `formatFrenchNumber`.
 ///
@@ -15,9 +17,23 @@ public func formatEnglishNumber(_ value: Double) -> String {
     return String(value)
 }
 
-/// Formats `value` in whichever language `lang` names, defaulting to French for anything that is not
-/// `"en"`. The one dispatcher every call site routes through — adding a third language means adding
-/// a case here, not hunting down every `formatFrenchNumber` call across the app a second time.
+/// Formats `value` in whichever language `lang` names. The one dispatcher every call site routes through: the
+/// shared vectors pin English and French, the platform writes the other languages.
 public func formatNumber(_ value: Double, lang: String) -> String {
-    lang == "en" ? formatEnglishNumber(value) : formatFrenchNumber(value)
+    switch lang {
+    case "en": formatEnglishNumber(value)
+    case "fr": formatFrenchNumber(value)
+    default: formatLocaleNumber(value, lang: lang, grouped: false)
+    }
+}
+
+/// A number as the platform writes it in `lang`, for the languages no vector pins. Every decimal is kept: the
+/// caller has already rounded.
+func formatLocaleNumber(_ value: Double, lang: String, grouped: Bool) -> String {
+    let formatter = NumberFormatter()
+    formatter.locale = Locale(identifier: lang)
+    formatter.numberStyle = .decimal
+    formatter.usesGroupingSeparator = grouped
+    formatter.maximumFractionDigits = 15
+    return formatter.string(from: NSNumber(value: value)) ?? formatEnglishNumber(value)
 }

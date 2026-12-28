@@ -26,14 +26,16 @@ import PocketNutritionCore
 /// line, as under its slot.
 ///
 /// Several foods added at once (a recipe, a dish, a dictation) show the first line only, with their summed kcal:
-/// a portion ladder means nothing for several foods, whose sheets are a tap away in the tray. So does a quick
+/// a portion ladder means nothing for several foods, whose own settings are on the meal's page. So does a quick
 /// add, which has no portion.
 struct AddStripView: View {
     /// The strip's foods as the slot holds them now, in the order they were added.
     let foods: [MealItem]
     @Binding var strip: AddStrip
     var isWeightFocused: FocusState<Bool>.Binding
-    let onUndo: () -> Void
+    /// "Annuler": takes the last add back. Nil when the strip shows a food already in the slot (a tap on a ✓),
+    /// since nothing was just added.
+    let onUndo: (() -> Void)?
     /// The strip's "OK": closes it.
     let onDone: () -> Void
 
@@ -62,7 +64,7 @@ struct AddStripView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Strings.active.addLastAdded)
+        .accessibilityLabel(Strings.active.addScreenLastAdded)
         .accessibilityIdentifier("add-strip")
         .onAppear {
             if row == nil, let food = editableFood { row = food.asMealIngredient(id: food.recordId) }
@@ -91,8 +93,8 @@ struct AddStripView: View {
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("add-strip-title")
-            if !isWeightFocused.wrappedValue {
-                Button(Strings.active.slotFoodUndo, action: onUndo)
+            if !isWeightFocused.wrappedValue, let onUndo {
+                Button(Strings.active.slotFoodsUndo, action: onUndo)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PnColor.brandLeafDeep)
                     .frame(minHeight: 44)
@@ -118,16 +120,20 @@ struct AddStripView: View {
     /// food the server could not compute.
     private var kcalText: String? {
         let lang = LanguageSettings.shared.effective
-        let kcal: Int? = if let row, editableFood != nil {
-            strip.kcal(at: row.quantity)
-        } else {
-            AddStrip.totalKcal(foods.filter(\.isAvailable).map(\.ownEnergyKcal))
-        }
-        if let kcal { return formatKcal(kcal, lang: lang) }
         let states = foods.map { editor.state(of: $0.id) }
-        if states.contains(.computing) { return Strings.active.slotFoodComputing }
-        if states.contains(.toCompute) { return Strings.active.slotFoodToCompute }
-        return nil
+        if let row, editableFood != nil {
+            if let kcal = strip.kcal(at: row.quantity) { return formatKcal(kcal, lang: lang) }
+        } else if foods.contains(where: \.isAvailable) {
+            let isAwaiting = zip(foods, states).contains { food, state in
+                food.isAvailable && food.ownEnergyKcal == nil && state != .saved
+            }
+            if let kcal = AddStrip.totalKcal(foods.map(\.ownEnergyKcal), isAwaiting: isAwaiting) {
+                return formatKcal(kcal.rounded, lang: lang, minimum: kcal.minimum)
+            }
+        }
+        if states.contains(.computing) { return Strings.active.slotFoodsComputing }
+        if states.contains(.toCompute) { return Strings.active.slotFoodsToCompute }
+        return foods.contains(where: \.isEnergyUnknown) ? unknownFigure : nil
     }
 
     /// The one food's figures and the weight they are for.

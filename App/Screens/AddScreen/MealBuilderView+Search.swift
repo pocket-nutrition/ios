@@ -38,7 +38,7 @@ extension MealBuilderView {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(PnColor.inkSoft)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Strings.active.addClearSearchA11y)
+                .accessibilityLabel(Strings.active.addScreenClearSearchA11y)
             }
         }
         .frame(minHeight: 34)
@@ -115,12 +115,10 @@ extension MealBuilderView {
     func add(_ suggestion: IngredientSuggestion) {
         let incoming: [MealIngredient]
         if suggestion.isRecipe {
-            // `unpackRecipe` returning an empty list for a component-less recipe is why this cannot take
-            // `.first`.
-            incoming = unpackRecipe(suggestion).enumerated().compactMap { index, item in
-                buildMealIngredient(item, id: rowId(suggestion.ingredientId, index))?
-                    .lockedToRawIfIndustrial(isProduct: item.suggestion.isProduct)
-            }
+            incoming = suggestion.recipeRows { rowId(suggestion.ingredientId, $0) }
+        } else if let replacing {
+            // Chosen for a dictated food: it takes the quantity and the cooking that were said.
+            incoming = [suggestion.spokenMealRow(item: replacing.item, id: rowId(suggestion.ingredientId, 0)).row]
         } else {
             incoming = [suggestion.asMealRow(id: rowId(suggestion.ingredientId, 0))]
         }
@@ -183,13 +181,15 @@ extension MealBuilderView {
 
     /// Whether a result is in the slot now (or in the dish): its "+" shows as a tick.
     func isAdded(_ suggestion: IngredientSuggestion) -> Bool {
-        suggestion.isRecipe
+        // While a food is searched for a dictated one, a food the meal already has can be the answer.
+        guard replacing == nil else { return false }
+        return suggestion.isRecipe
             ? addedRecipeIds.contains(suggestion.ingredientId)
             : isInMeal(ingredientId: suggestion.ingredientId, mealIngredientIds: addedIngredientIds)
     }
 
     func isAdded(_ item: MealItem) -> Bool {
-        guard let ingredientId = item.ingredientId else { return false }
+        guard replacing == nil, let ingredientId = item.ingredientId else { return false }
         return isInMeal(ingredientId: ingredientId, mealIngredientIds: addedIngredientIds)
     }
 

@@ -205,6 +205,18 @@ public struct VaultDropToken: Codable, Equatable, Sendable {
     }
 }
 
+/// `POST /v1/contributor-tokens`: proves to the nutrition server that an account may send reports, and
+/// nothing else. Never a device key.
+public struct VaultContributorToken: Codable, Equatable, Sendable {
+    public let token: String
+    public let expiresAt: String
+
+    private enum CodingKeys: String, CodingKey {
+        case token
+        case expiresAt = "expires_at"
+    }
+}
+
 // MARK: - Drop payloads
 
 /// What the recognition service seals into the vault: a finished (or failed) capture.

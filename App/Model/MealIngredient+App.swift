@@ -90,7 +90,7 @@ extension MealIngredient {
                 // servingMode that still takes that branch — so passing them is what makes "≈ 2
                 // carottes" possible at all.
                 itemUnitG: itemUnit?.grams,
-                itemLabel: itemUnit.flatMap { pickLocalized($0.labels, preferring: lang) },
+                itemLabel: itemUnit.flatMap { pickLocalizedText($0.labels, preferring: lang) },
                 portionG: basePortionG,
                 displayUnit: displayUnit
             ),
@@ -157,7 +157,9 @@ extension IngredientSuggestion {
             imageUrl: imageUrl,
             servingMode: servingMode
         )
-        return fallback.lockedToRawIfIndustrial(isProduct: isProduct)
+        // `resized` gives the base portion as the raw weight it has to be when the portion is weighed cooked.
+        let row = fallback.unit == "g" ? fallback.resized(to: base) : fallback
+        return row.lockedToRawIfIndustrial(isProduct: isProduct)
     }
 }
 

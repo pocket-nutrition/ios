@@ -19,10 +19,11 @@ struct DaySlotTotalsVectorTests {
         let o = try #require(object)
         return Sums(
             meals: try #require(VectorCorpus.int(o["meals"])),
-            energyKcal: try #require(VectorCorpus.int(o["energyKcal"])),
-            proteinG: try #require(VectorCorpus.int(o["proteinG"])),
-            carbohydratesG: try #require(VectorCorpus.int(o["carbohydratesG"])),
-            fatG: try #require(VectorCorpus.int(o["fatG"])))
+            energyKcal: VectorCorpus.int(o["energyKcal"]),
+            proteinG: VectorCorpus.int(o["proteinG"]),
+            carbohydratesG: VectorCorpus.int(o["carbohydratesG"]),
+            fatG: VectorCorpus.int(o["fatG"]),
+            minimum: Set(o["minimum"] as? [String] ?? []))
     }
 
     @Test("day-slot-totals")
@@ -31,10 +32,10 @@ struct DaySlotTotalsVectorTests {
             let meals = try (try #require(c.input["meals"] as? [[String: Any]])).map { m in
                 SlotMeal(
                     slot: try #require((m["slot"] as? String).flatMap(MealSlot.init(rawValue:))),
-                    energyKcal: try #require(VectorCorpus.double(m["energyKcal"])),
-                    proteinG: try #require(VectorCorpus.double(m["proteinG"])),
-                    carbohydratesG: try #require(VectorCorpus.double(m["carbohydratesG"])),
-                    fatG: try #require(VectorCorpus.double(m["fatG"])))
+                    energyKcal: VectorCorpus.double(m["energyKcal"]),
+                    proteinG: VectorCorpus.double(m["proteinG"]),
+                    carbohydratesG: VectorCorpus.double(m["carbohydratesG"]),
+                    fatG: VectorCorpus.double(m["fatG"]))
             }
             let expected = try #require(c.expected as? [String: Any])
             let slots = try (try #require(expected["slots"] as? [[String: Any]])).map { s in
@@ -59,9 +60,21 @@ struct DaySlotTotalsVectorTests {
     @Test("kcal-text")
     func kcalText() throws {
         for c in try cases("kcal-text") {
-            let value = try #require(VectorCorpus.int(c.input["value"]))
+            let value = VectorCorpus.int(c.input["value"])
             let lang = try #require(c.input["lang"] as? String)
-            #expect(formatKcal(value, lang: lang) == c.expected as? String, "\(c.id): \(c.why)")
+            let minimum = c.input["minimum"] as? Bool ?? false
+            #expect(formatKcal(value, lang: lang, minimum: minimum) == c.expected as? String, "\(c.id): \(c.why)")
+        }
+    }
+
+    @Test("nutrient-sum")
+    func nutrientSumVectors() throws {
+        for c in try cases("nutrient-sum") {
+            let values = (try #require(c.input["values"] as? [Any])).map { VectorCorpus.double($0) }
+            let expected = try #require(c.expected as? [String: Any])
+            let result = nutrientSum(values)
+            #expect(result.total == VectorCorpus.double(expected["total"]), "\(c.id): \(c.why)")
+            #expect(result.minimum == expected["minimum"] as? Bool, "\(c.id): \(c.why)")
         }
     }
 }

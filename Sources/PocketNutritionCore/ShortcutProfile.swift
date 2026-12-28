@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import PocketNutritionStrings
+
 /// One quick button under the value field.
 ///
 /// `emoji` is optional and genuinely absent rather than empty for an unrecognised unit — the corpus
@@ -54,8 +56,7 @@ public func shortcutProfile(
         }
 
     guard !increments.isEmpty else { return baseMultipliers(for: lang) + tail }
-    let onePartLabel = lang == "en" ? "1 Serving" : "1 Part"
-    return [Shortcut.multiplier(label: onePartLabel, factor: 1)] + increments + tail
+    return [Shortcut.multiplier(label: AppTexts(language: lang).portionAnchorsOnePart, factor: 1)] + increments + tail
 }
 
 /// Units that are the base portion itself rather than an amount to add to it: the countable item, the
@@ -70,7 +71,7 @@ private func packShortcut(
     let grams = roundHalfUp(measure(pack, displayUnit: displayUnit))
     guard grams >= 1 else { return nil }
     if let basePortionG, grams == roundHalfUp(basePortionG) { return nil }
-    return .pack(label: lang == "en" ? "Whole pack" : "Le paquet", grams: grams)
+    return .pack(label: AppTexts(language: lang).portionAnchorsWholePack, grams: grams)
 }
 
 /// Which of the two weights a unit contributes.
@@ -91,20 +92,13 @@ private func measure(_ unit: ServingUnit, displayUnit: String) -> Double {
 /// uses "Petite" and "1 part" with a lowercase p. Two similar-looking sets that are not the same set,
 /// in either language.
 private func baseMultipliers(for lang: String) -> [Shortcut] {
-    lang == "en" ? baseMultipliersEn : baseMultipliersFr
+    let texts = AppTexts(language: lang)
+    return [
+        .multiplier(label: texts.portionAnchorsHalf, factor: 0.5),
+        .multiplier(label: texts.portionAnchorsOnePart, factor: 1),
+        .multiplier(label: texts.portionAnchorsDouble, factor: 2),
+    ]
 }
-
-private let baseMultipliersFr: [Shortcut] = [
-    .multiplier(label: "Demi", factor: 0.5),
-    .multiplier(label: "1 Part", factor: 1),
-    .multiplier(label: "Double", factor: 2),
-]
-
-private let baseMultipliersEn: [Shortcut] = [
-    .multiplier(label: "Half", factor: 0.5),
-    .multiplier(label: "1 Serving", factor: 1),
-    .multiplier(label: "Double", factor: 2),
-]
 
 /// One anchor plus three increments fills the row.
 private let maximumIncrements = 3

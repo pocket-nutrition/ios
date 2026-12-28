@@ -23,29 +23,29 @@ extension MealBuilderView {
         let locked = showsCaptures && showsCaptureVaultLock(vaultLinked: isVaultLinked)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                tile(t.addTileBarcode, systemImage: "barcode.viewfinder", locked: false, compact: !showsCaptures) {
+                tile(t.addScreenTileBarcode, systemImage: "barcode.viewfinder", locked: false, compact: !showsCaptures) {
                     isQueryFocused = false
                     isScanningBarcode = true
                 }
                 if showsCaptures {
-                    tile(t.addTilePhoto, systemImage: "camera", locked: locked) {
+                    tile(t.addScreenTilePhoto, systemImage: "camera", locked: locked) {
                         isQueryFocused = false
-                        dictation.tapPhoto()
+                        dictation.tapPhoto(for: captureMeal)
                     }
-                    tile(t.addTileDictate, systemImage: "mic", locked: locked) {
+                    tile(t.addScreenTileDictate, systemImage: "mic", locked: locked) {
                         isQueryFocused = false
-                        dictation.tapMic(store: recognitionStore, coordinator: recognition)
+                        dictation.tapMic(for: captureMeal, store: recognitionStore, coordinator: recognition)
                     }
                 }
             }
             if locked {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(t.addVaultLine)
+                    Text(t.addScreenVaultLine)
                         .font(.caption)
                         .foregroundStyle(PnColor.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
-                    Button(t.addVaultActivate) { dictation.isShowingVault = true }
+                    Button(t.addScreenVaultActivate) { dictation.isShowingVault = true }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(PnColor.brandLeafDeep)
                 }
@@ -95,7 +95,7 @@ extension MealBuilderView {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityValue(locked ? Strings.active.addLockedA11y : "")
+        .accessibilityValue(locked ? Strings.active.addScreenLockedA11y : "")
     }
 
     // MARK: - Recording
@@ -144,24 +144,23 @@ extension MealBuilderView {
 
     // MARK: - Dictations and photos made here
 
-    /// Dictations made here whose result is in and not yet added.
+    /// Dictations made here whose result is in and not yet taken.
     var readyDictationIds: [String] {
         dictation.recordedIds.filter {
             !handledDictations.contains($0) && recognitionStore.entry($0)?.state == .ready
         }
     }
 
-    /// What the dictations made here are doing, under the search field: working, saved offline, failed,
-    /// or the outcome of the last one. Ready ones are added to the meal right away, so they do not show.
+    /// What the dictations made here are doing, under the search field: working, saved offline or failed. Ready
+    /// ones go to `takeCapture` right away, so they do not show.
     var dictationStatus: some View {
         VStack(spacing: 8) {
             ForEach(followedDictationIds, id: \.self) { localId in
                 if let entry = recognitionStore.entry(localId) { dictationRow(entry) }
             }
-            if let notice = dictationNotice { noticeRow(notice) }
         }
         .padding(.horizontal, 16)
-        .padding(.bottom, followedDictationIds.isEmpty && dictationNotice == nil ? 0 : 8)
+        .padding(.bottom, followedDictationIds.isEmpty ? 0 : 8)
     }
 
     /// The dictations made here still to show: not yet added, and not waiting out their 5 s "Annuler".
@@ -229,56 +228,6 @@ extension MealBuilderView {
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    private func noticeRow(_ notice: DictationNotice) -> some View {
-        let t = Strings.active
-        let message: String
-        var review: String?
-        switch notice {
-        case .partly(let added, let names): message = t.dictationSkipped(added: added, names: names)
-        case .nothing(let localId):
-            message = t.dictationNothing
-            review = localId
-        }
-        return HStack(spacing: 10) {
-            Text(message).font(.footnote).foregroundStyle(PnColor.inkDefault)
-            Spacer(minLength: 0)
-            if let review {
-                Button(t.dictationReview) { reviewTarget = DictationReviewTarget(id: review) }
-                    .font(.footnote.weight(.semibold))
-            }
-            Button(t.voiceDismiss) { dictationNotice = nil }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(PnColor.inkSoft)
-        }
-        .padding(12)
-        .background(PnColor.surfaceCream)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    /// Adds what a dictation recognised: the best candidate of each item, resolved like the review screen
-    /// does. A failure or an empty result keeps the entry and offers the review; a lookup that merely
-    /// failed keeps it too, to be tried again from the journal.
-    func addDictation(_ localId: String) {
-        guard !handledDictations.contains(localId),
-              let result = recognitionStore.entry(localId)?.result
-        else { return }
-        handledDictations.insert(localId)
-        Task {
-            let selections = result.items.map { ImportSelection(item: $0, candidate: $0.candidates.first) }
-            let outcome = await RecognitionImporter.resolve(selections, lang: LanguageSettings.shared.effective)
-            put(outcome.rows)
-            if outcome.rows.isEmpty {
-                dictationNotice = .nothing(localId)
-                return
-            }
-            if canDiscardAfterImport(skips: outcome.skipped.map(\.kind)) { recognition.delete(localId) }
-            // What went in shows in the slot bar's strip; only what was left out needs a line here.
-            dictationNotice = outcome.skipped.isEmpty
-                ? nil
-                : .partly(added: outcome.rows.count, names: outcome.skipped.map(\.rawText).joined(separator: ", "))
-        }
-    }
-
     /// The library hands over the original file; it is decoded here and re-encoded (metadata dropped)
     /// before anything is stored or sent.
     private func submitLibraryPhoto(_ item: PhotosPickerItem) async {
@@ -295,7 +244,7 @@ extension MealBuilderView {
 
     // MARK: - Presentations
 
-    /// The camera, the library, the barcode scanner, the vault, the review and their alerts.
+    /// The camera, the library, the barcode scanner, the vault and their alerts.
     func capturePresentations(_ content: some View) -> some View {
         content
             .fullScreenCover(isPresented: $dictation.isTakingPhoto) {
@@ -321,7 +270,7 @@ extension MealBuilderView {
                 Button(Strings.active.searchCancel, role: .cancel) {}
             }
             .alert(Strings.active.photoExplainerTitle, isPresented: $dictation.isExplainingPhoto) {
-                Button(Strings.active.voiceMicExplainerContinue) { dictation.continueFromPhotoExplainer() }
+                Button(Strings.active.microphoneExplainerContinue) { dictation.continueFromPhotoExplainer() }
                 Button(Strings.active.searchCancel, role: .cancel) {}
             } message: {
                 Text(Strings.active.photoExplainerBody)
@@ -352,52 +301,28 @@ extension MealBuilderView {
             } message: {
                 Text(Strings.active.captureVaultBody)
             }
-            .sheet(item: $reviewTarget) { target in
-                NavigationStack {
-                    VoiceReviewView(localId: target.id) { rows in
-                        put(rows)
-                        reviewTarget = nil
-                    }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(Strings.active.aboutClose) { reviewTarget = nil }
-                        }
-                    }
-                }
-            }
-            .alert(Strings.active.voiceMicExplainerTitle, isPresented: micAlertBinding(.explainer)) {
-                Button(Strings.active.voiceMicExplainerContinue) {
+            .alert(Strings.active.microphoneExplainerTitle, isPresented: micAlertBinding(.explainer)) {
+                Button(Strings.active.microphoneExplainerContinue) {
                     dictation.requestMicrophone(store: recognitionStore, coordinator: recognition)
                 }
                 Button(Strings.active.searchCancel, role: .cancel) {}
             } message: {
-                Text(Strings.active.voiceMicExplainerBody)
+                Text(Strings.active.microphoneExplainerBody)
             }
-            .alert(Strings.active.voiceMicDeniedTitle, isPresented: micAlertBinding(.denied)) {
+            .alert(Strings.active.microphoneDeniedTitle, isPresented: micAlertBinding(.denied)) {
                 Button(Strings.active.scanSettingsOpenSettings) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
                 Button(Strings.active.searchCancel, role: .cancel) {}
             } message: {
-                Text(Strings.active.voiceMicDeniedBody)
+                Text(Strings.active.microphoneDeniedBody)
             }
             .alert(
-                Strings.active.error(dictation.errorMessage ?? ""),
+                Strings.active.errorsPrefix(dictation.errorMessage ?? ""),
                 isPresented: Binding(
                     get: { dictation.errorMessage != nil }, set: { if !$0 { dictation.errorMessage = nil } })
             ) {
                 Button(Strings.active.aboutClose, role: .cancel) {}
             }
     }
-}
-
-/// What the last dictation could not add to the slot (what it added is in the slot bar's strip).
-enum DictationNotice {
-    case partly(added: Int, names: String)
-    /// Nothing could be added: the review screen for this entry is offered.
-    case nothing(String)
-}
-
-struct DictationReviewTarget: Identifiable {
-    let id: String
 }

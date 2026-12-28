@@ -4,15 +4,15 @@
 // numbers grouped by thousands. Ported from the sandbox reference (`todayCard.ts`); the `day-slot-totals`,
 // `grouped-number` and `kcal-text` vector suites are the contract.
 
-/// One saved meal as far as the day's sums go: its slot and its saved totals.
+/// One saved meal as far as the day's sums go: its slot and its saved totals, nil when it does not know them.
 public struct SlotMeal: Equatable, Sendable {
     public let slot: MealSlot
-    public let energyKcal: Double
-    public let proteinG: Double
-    public let carbohydratesG: Double
-    public let fatG: Double
+    public let energyKcal: Double?
+    public let proteinG: Double?
+    public let carbohydratesG: Double?
+    public let fatG: Double?
 
-    public init(slot: MealSlot, energyKcal: Double, proteinG: Double, carbohydratesG: Double, fatG: Double) {
+    public init(slot: MealSlot, energyKcal: Double?, proteinG: Double?, carbohydratesG: Double?, fatG: Double?) {
         self.slot = slot
         self.energyKcal = energyKcal
         self.proteinG = proteinG
@@ -21,21 +21,25 @@ public struct SlotMeal: Equatable, Sendable {
     }
 }
 
-/// Whole kcal and whole grams, each rounded half-up once from its own unrounded sum.
+/// Whole kcal and whole grams, each rounded half-up once from its own unrounded sum; nil when no meal knows it
+/// (`nutrientSum`).
 public struct Sums: Equatable, Sendable {
     /// The number of meals summed. 0 means "Pas encore noté", never "0 kcal".
     public let meals: Int
-    public let energyKcal: Int
-    public let proteinG: Int
-    public let carbohydratesG: Int
-    public let fatG: Int
+    public let energyKcal: Int?
+    public let proteinG: Int?
+    public let carbohydratesG: Int?
+    public let fatG: Int?
+    /// The keys whose sum is only a minimum, because some of the meals do not know them.
+    public let minimum: Set<String>
 
-    public init(meals: Int, energyKcal: Int, proteinG: Int, carbohydratesG: Int, fatG: Int) {
+    public init(meals: Int, energyKcal: Int?, proteinG: Int?, carbohydratesG: Int?, fatG: Int?, minimum: Set<String> = []) {
         self.meals = meals
         self.energyKcal = energyKcal
         self.proteinG = proteinG
         self.carbohydratesG = carbohydratesG
         self.fatG = fatG
+        self.minimum = minimum
     }
 }
 
@@ -64,10 +68,14 @@ public struct DaySums: Equatable, Sendable {
 public let slotOrder: [MealSlot] = [.breakfast, .lunch, .snack, .dinner]
 
 private func sum(_ meals: [SlotMeal]) -> Sums {
-    func add(_ pick: (SlotMeal) -> Double) -> Int { roundHalfUp(meals.reduce(0) { $0 + pick($1) }) }
+    let energy = nutrientSum(meals.map(\.energyKcal))
+    let protein = nutrientSum(meals.map(\.proteinG))
+    let carbohydrates = nutrientSum(meals.map(\.carbohydratesG))
+    let fat = nutrientSum(meals.map(\.fatG))
+    let byKey = ["energyKcal": energy, "proteinG": protein, "carbohydratesG": carbohydrates, "fatG": fat]
     return Sums(
-        meals: meals.count, energyKcal: add(\.energyKcal), proteinG: add(\.proteinG),
-        carbohydratesG: add(\.carbohydratesG), fatG: add(\.fatG))
+        meals: meals.count, energyKcal: energy.rounded, proteinG: protein.rounded,
+        carbohydratesG: carbohydrates.rounded, fatG: fat.rounded, minimum: Set(byKey.filter(\.value.minimum).keys))
 }
 
 /// Sums per slot and for the day, summed in input order. The day is rounded once from the raw sum, not
@@ -82,7 +90,9 @@ public func daySums(_ meals: [SlotMeal]) -> DaySums {
 /// (fr) or point (en), and the integer part grouped by three from 1000 up, with U+202F NARROW NO-BREAK
 /// SPACE (fr) or a comma (en). Not a locale formatter, for the reason `formatFrenchNumber` gives:
 /// stringify, group, substitute.
+/// Another language has no vector, so there the platform's own formatter decides.
 public func formatGroupedNumber(_ value: Double, lang: String) -> String {
+    guard lang == "fr" || lang == "en" else { return formatLocaleNumber(value, lang: lang, grouped: true) }
     let text = formatEnglishNumber(value)
     let negative = text.hasPrefix("-")
     let unsigned = negative ? String(text.dropFirst()) : text
@@ -101,7 +111,7 @@ public func formatGroupedNumber(_ value: Double, lang: String) -> String {
 }
 
 /// "1 215 kcal": a whole kcal figure, grouped, then U+00A0 NO-BREAK SPACE so the figure and its unit never
-/// wrap apart (`kcal-text`).
-public func formatKcal(_ value: Int, lang: String) -> String {
-    "\(formatGroupedNumber(Double(value), lang: lang))\u{00A0}kcal"
+/// wrap apart (`kcal-text`). "≥ 1 215 kcal" for a minimum, "—" when unknown.
+public func formatKcal(_ value: Int?, lang: String, minimum: Bool = false) -> String {
+    value == nil ? unknownFigure : "\(formatWhole(value, lang: lang, minimum: minimum))\u{00A0}kcal"
 }

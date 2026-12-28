@@ -27,7 +27,7 @@ extension MealBuilderView {
                         // A long dish name gives way before the count does.
                         Group {
                             Text(dishTitle).lineLimit(1)
-                            Text("· " + t.addTrayFoods(items.count)).fixedSize()
+                            Text("· " + t.addScreenTrayFoods(items.count)).fixedSize()
                         }
                         .font(.subheadline)
                         .foregroundStyle(PnColor.inkSoft)
@@ -40,7 +40,7 @@ extension MealBuilderView {
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
-                .accessibilityHint(t.addTrayExpandA11y)
+                .accessibilityHint(t.addScreenTrayExpandA11y)
                 .accessibilityIdentifier("tray-summary")
                 HStack(alignment: .center, spacing: 12) {
                     Button(action: expandTray) {
@@ -50,7 +50,7 @@ extension MealBuilderView {
                     }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
-                    .accessibilityHint(t.addTrayExpandA11y)
+                    .accessibilityHint(t.addScreenTrayExpandA11y)
                     saveButton
                 }
             }
@@ -89,7 +89,9 @@ extension MealBuilderView {
                 } else if results == nil {
                     ProgressView().controlSize(.small)
                 } else {
-                    Text("\(roundHalfUp(totals.energyKcal))")
+                    Text(figures: formatWhole(
+                        totals.energyKcal.rounded, lang: LanguageSettings.shared.effective,
+                        minimum: totals.energyKcal.minimum))
                         .font(.system(.title, design: .serif))
                         .foregroundStyle(PnColor.inkDefault)
                         .monospacedDigit()
@@ -101,13 +103,13 @@ extension MealBuilderView {
             }
             // A meal of quick adds only has typed energy and unknown macros, not zero grams.
             if results != nil && !hasNoCountableResult && items.contains(where: { !$0.isQuickAddRow }) {
-                Text(macroSummary).font(.caption).foregroundStyle(PnColor.inkSoft)
+                Text(figures: macroSummary).font(.caption).foregroundStyle(PnColor.inkSoft)
             }
         }
     }
 
     private var saveButton: some View {
-        Button(Strings.active.addSaveDish) { saveDish() }
+        Button(Strings.active.addScreenSaveDish) { saveDish() }
             .buttonStyle(PrimaryButtonStyle())
             .frame(maxWidth: 200)
             // Nothing to save before the first total lands, and nothing to save twice.
@@ -119,11 +121,11 @@ extension MealBuilderView {
     private var errorRow: some View {
         if let errorMessage {
             HStack {
-                Text(Strings.active.error(errorMessage))
+                Text(Strings.active.errorsPrefix(errorMessage))
                     .font(.footnote)
                     .foregroundStyle(PnColor.onSoftBad)
                 Spacer()
-                Button(Strings.active.retry) { scheduleRecompute(debounced: false) }
+                Button(Strings.active.errorsRetry) { scheduleRecompute(debounced: false) }
                     .font(.footnote.weight(.semibold))
             }
             .padding(12)
@@ -150,12 +152,12 @@ extension MealBuilderView {
                                 .font(.system(.title, design: .serif))
                                 .foregroundStyle(PnColor.inkDefault)
                                 .accessibilityAddTraits(.isHeader)
-                            Text(t.addTrayFoods(items.count))
+                            Text(t.addScreenTrayFoods(items.count))
                                 .font(.subheadline)
                                 .foregroundStyle(PnColor.inkSoft)
                         }
                         Spacer()
-                        Button(t.addTrayCollapse) { tray.collapse() }
+                        Button(t.addScreenTrayCollapse) { tray.collapse() }
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(PnColor.brandLeafDeep)
                             .accessibilityIdentifier("tray-collapse")
@@ -239,6 +241,7 @@ extension MealBuilderView {
                     if let current = items.firstIndex(where: { $0.id == snapshot.id }) { items[current] = new }
                 }),
             isUnavailable: unavailableRowIds.contains(snapshot.id),
+            isIncomplete: isRowIncomplete(snapshot.id),
             kcal: rowKcal(snapshot.id),
             isExpanded: tray.openRow == snapshot.id,
             onToggleExpand: {

@@ -138,7 +138,7 @@ extension VaultAccountError {
         case .usernameTaken: return t.vaultErrUsernameTaken
         case .registrationClosed: return t.vaultErrRegistrationClosed
         case .invalidCredentials: return t.vaultErrInvalidCredentials
-        case .tooManyAttempts(let seconds): return t.vaultErrTooManyAttempts(seconds)
+        case .tooManyAttempts(let seconds): return t.vaultTooManyAttempts(retryAfterSeconds: seconds)
         case .unsafeKdf: return t.vaultErrUnsafeKdf
         case .keyringUnreadable: return t.vaultErrKeyring
         case .invalidTwoFactor: return t.vaultErrInvalidTwoFactor

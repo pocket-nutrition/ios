@@ -1,1 +1,1 @@
-calories,macros,protein,food diary,meal log,barcode,ciqual,cooking,vitamins,diet,tracker,kcal
+calories,macros,protein,food diary,meal log,barcode,cooking,recipes,vitamins,fiber,diet,kcal

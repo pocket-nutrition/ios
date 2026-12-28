@@ -97,7 +97,7 @@ struct DishesTests {
     @Test("the kcal per portion come from the API's answer, and follow the dish when it changes")
     func cachedKcal() {
         let now = Self.at(8)
-        let dish = Dish.new(name: "Porridge", servings: 2, items: [Self.milk, Self.oats], now: now, kcalTotal: 520)
+        let dish = Dish.new(name: "Porridge", servings: 2, items: [Self.milk, Self.oats], now: now, kcalTotal: Self.exact(520))
         #expect(dish.kcalPerPortion == 260)
 
         // Two portions become four: a quarter of the same total, no request needed.
@@ -111,20 +111,37 @@ struct DishesTests {
         lessMilk.quantity = 150
         let edited = dish.withItems([lessMilk, Self.oats], now: now)
         #expect(edited.kcalPerPortion == nil)
-        #expect(dish.withItems([lessMilk, Self.oats], now: now, kcalTotal: 450).kcalPerPortion == 225)
+        #expect(dish.withItems([lessMilk, Self.oats], now: now, kcalTotal: Self.exact(450)).kcalPerPortion == 225)
 
         // An answer for the foods as they were is dropped; one for the foods as they are is kept.
-        #expect(edited.withKcal(total: 520, answeredItems: dish.items, answeredServings: 2).kcalPerPortion == nil)
-        #expect(edited.withKcal(total: 450, answeredItems: edited.items, answeredServings: 2).kcalPerPortion == 225)
-        #expect(edited.withKcal(total: 450, answeredItems: edited.items, answeredServings: 3).kcalPerPortion == nil)
+        #expect(edited.withKcal(total: Self.exact(520), answeredItems: dish.items, answeredServings: 2).kcalPerPortion == nil)
+        #expect(edited.withKcal(total: Self.exact(450), answeredItems: edited.items, answeredServings: 2).kcalPerPortion == 225)
+        #expect(edited.withKcal(total: Self.exact(450), answeredItems: edited.items, answeredServings: 3).kcalPerPortion == nil)
     }
 
     @Test("a dish's total counts the foods the API could compute, and is unknown when it could compute none")
     func kcalTotal() {
-        #expect(dishKcalTotal(itemKcal: [121, nil, 98]) == 219)
+        #expect(dishKcalTotal(itemKcal: [121, 98]) == Self.exact(219))
+        #expect(dishKcalTotal(itemKcal: [121, nil, 98]) == NutrientSum(total: 219, minimum: true))
         #expect(dishKcalTotal(itemKcal: [nil, nil]) == nil)
         #expect(dishKcalTotal(itemKcal: []) == nil)
     }
+
+    @Test("a dish with a food of unknown energy keeps its kcal as a minimum, through every change and the file")
+    func minimumKcal() throws {
+        let now = Self.at(8)
+        let least = NutrientSum(total: 400, minimum: true)
+        let dish = Dish.new(name: "Quark", servings: 2, items: [Self.milk, Self.oats], now: now, kcalTotal: least)
+        #expect(dish.portionKcal == NutrientSum(total: 200, minimum: true))
+        #expect(dish.withServings(4, now: now).portionKcal == NutrientSum(total: 100, minimum: true))
+        #expect(dish.duplicated(name: "Copie", now: now).portionKcal == dish.portionKcal)
+        #expect(try Self.decoder().decode(Dish.self, from: Self.encoder().encode(dish)).portionKcal == dish.portionKcal)
+        // Its food answered since: exact again. Other foods: unknown.
+        #expect(dish.withKcal(total: Self.exact(500), answeredItems: dish.items, answeredServings: 2).portionKcal == Self.exact(250))
+        #expect(dish.withItems([Self.milk], now: now).portionKcal == NutrientSum(total: nil, minimum: false))
+    }
+
+    private static func exact(_ kcal: Double) -> NutrientSum { NutrientSum(total: kcal, minimum: false) }
 
     // MARK: - Order
 
@@ -168,7 +185,7 @@ struct DishesTests {
                 ingredientId: $0.ingredientId, label: $0.label, quantity: $0.quantity, unit: $0.unit,
                 cookingMethod: $0.cookingMethod, measuredState: $0.measuredState, portion: ItemPortion(row: $0))
         }
-        let dish = Dish.new(name: "  Porridge du matin ", servings: 0, items: items, now: Self.at(8), kcalTotal: 382)
+        let dish = Dish.new(name: "  Porridge du matin ", servings: 0, items: items, now: Self.at(8), kcalTotal: Self.exact(382))
         #expect(dish.name == "Porridge du matin")
         #expect(dish.servings == 1)
         #expect(dish.kcalPerPortion == 382)
@@ -210,5 +227,36 @@ struct DishesTests {
         #expect(row.basePortionG == 50)
         #expect(row.portionFactor == 1)
         #expect(row.unit == "ml")
+    }
+
+    @Test("a cooked food of a dish keeps its quantity on a portion button and on a method change")
+    func cookedFoodKeepsItsQuantity() {
+        let rice = DishItem(
+            ingredientId: "rice_white", label: "riz blanc", quantity: 225, unit: "g", cookingMethod: "boiled",
+            measuredState: "cooked",
+            portion: ItemPortion(
+                unit: "g", displayUnit: "g", basePortionG: 225 / 2.7, portionFactor: 1, unitCount: 1,
+                selectedUnit: nil, servingUnits: [], servingMode: "weight",
+                yieldFactors: ["boiled": 2.7, "steamed": 2.7, "fried": 2.5713], canEatRaw: false,
+                industrial: nil, imageUrl: nil))
+        let row = rice.row(id: "r").resized(to: 225)
+        #expect(row.quantity == 225)
+        #expect(row.measuredState == "cooked")
+        #expect(selectPortion(row, factor: 1).quantity == 225) // was 608
+        #expect(applyMethodChange(row, to: "fried").quantity == 214) // was 579
+        #expect(applyMethodChange(row, to: "raw").quantity == 83)
+
+        // Half the dish, then the same two changes.
+        let half = row.resized(to: 112.5)
+        #expect(selectPortion(half, factor: 1).quantity == 113)
+        #expect(applyMethodChange(half, to: "fried").quantity == 107)
+
+        // Weighed raw, or with no yield, the weight is its own base.
+        var raw = row
+        raw.measuredState = "raw"
+        #expect(raw.resized(to: 80).basePortionG == 80)
+        var noYield = row
+        noYield.yieldFactors = [:]
+        #expect(noYield.resized(to: 80).basePortionG == 80)
     }
 }

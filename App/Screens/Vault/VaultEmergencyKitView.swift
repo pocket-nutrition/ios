@@ -56,7 +56,7 @@ struct VaultEmergencyKitView: View {
     }
 
     private var kitText: String {
-        Strings.active.vaultKitText(
+        Strings.active.vaultKit(
             host: host, username: username, passphrase: shownPassphrase, recoveryKey: recoveryKey)
     }
 
