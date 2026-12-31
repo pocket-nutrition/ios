@@ -7,6 +7,7 @@ import PocketNutritionCore
 /// The vault comes before recognition, which depends on it. Nutrition data and recognition open their own
 /// screen; the vault row opens the existing vault screen, where its address is set when it is turned on.
 struct ServersView: View {
+    @Environment(\.pnTheme) private var theme
 
     @Environment(VaultSessionGuard.self) private var sessionGuard
 
@@ -54,12 +55,14 @@ struct ServersView: View {
             }
             .pnCard()
             .padding(20)
+            .pnHeaderBand(depth: 20)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(t.serversTitle)
         .onAppear(perform: reload)
         .onChange(of: ServerLinkFlow.shared.revision) { _, _ in reload() }
-        .sheet(isPresented: $showVault, onDismiss: reload) { VaultView() }
+        .sheet(isPresented: $showVault, onDismiss: reload) { VaultView().pnSheet() }
     }
 
     private var vaultChip: ServerStatusChip {
@@ -98,10 +101,10 @@ struct ServersView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                 Text(subtitle)
                     .font(.footnote)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .fixedSize(horizontal: false, vertical: true)
                 // Host and chip side by side, the chip under the host when the line is too short for both.
                 ViewThatFits(in: .horizontal) {
@@ -113,7 +116,7 @@ struct ServersView: View {
             Spacer(minLength: 4)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .accessibilityHidden(true)
         }
         .padding(16)
@@ -125,7 +128,7 @@ struct ServersView: View {
     private func hostText(_ host: String) -> some View {
         Text(host)
             .font(.footnote.weight(.medium))
-            .foregroundStyle(PnColor.inkDefault)
+            .foregroundStyle(theme.foreground)
             .lineLimit(1)
             .truncationMode(.middle)
     }

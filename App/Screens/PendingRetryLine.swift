@@ -14,6 +14,7 @@ import PocketNutritionCore
 /// 30 secondes". "Réessayer" asks at once and restarts the countdown. Shown where
 /// `SlotFoodEditor.showsRetryLine(for:)` says so.
 struct PendingRetryLine: View {
+    @Environment(\.pnTheme) private var theme
     @Environment(SlotFoodEditor.self) private var editor
 
     var body: some View {
@@ -37,14 +38,14 @@ struct PendingRetryLine: View {
             Label(text, systemImage: "icloud.slash")
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(accessibility)
                 .accessibilityIdentifier("pending-retry-status")
             Button(Strings.active.errorsRetry) { editor.retry.retryNow() }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(canRetry ? PnColor.brandLeafDeep : PnColor.inkSoft)
+                .foregroundStyle(canRetry ? theme.tint : theme.foregroundSoft)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
                 .disabled(!canRetry)

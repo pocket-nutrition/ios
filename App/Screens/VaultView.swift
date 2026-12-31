@@ -11,6 +11,7 @@ import UIKit
 /// The official vault is connected to as soon as the screen opens, so a new person only ever sees a
 /// username and a passphrase. Their own server is an option under "Advanced", never a step.
 struct VaultView: View {
+    @Environment(\.pnTheme) private var theme
 
     @Environment(\.dismiss) private var dismiss
     @Environment(JournalSyncCoordinator.self) private var journalSync
@@ -64,16 +65,20 @@ struct VaultView: View {
                         }
                     }
                     if let message = errorMessage { errorCard(message) }
-                    if let notice { Text(notice).font(.footnote).foregroundStyle(PnColor.inkSoft) }
+                    if let notice { Text(notice).font(.footnote).foregroundStyle(theme.foregroundSoft) }
                 }
                 .padding(20)
+                .pnHeaderBand(depth: 20)
             }
-            .background(PnColor.surfacePaper)
+            .pnScreen()
+            .pnSheetBar()
             .navigationTitle(Strings.active.vaultTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(Strings.active.aboutClose) { dismiss() }
+                PnBarControls {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(Strings.active.aboutClose) { dismiss() }.pnBarControl()
+                    }
                 }
             }
             .disabled(model.isWorking)
@@ -107,7 +112,7 @@ struct VaultView: View {
         return section(t.vaultLockedTitle) {
             Label(t.vaultLockedBody, systemImage: "lock.fill")
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             Button(t.vaultUnlock) { Task { await sessionGuard.unlock() } }
                 .buttonStyle(PrimaryButtonStyle())
         }
@@ -127,13 +132,13 @@ struct VaultView: View {
         return section(t.vaultHeroTitle) {
             Label(t.vaultBenefitSync, systemImage: "icloud")
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             Label(t.vaultBenefitVoice, systemImage: "mic")
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             Label(t.vaultBenefitPrivate, systemImage: "lock.shield")
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
         }
     }
 
@@ -144,7 +149,7 @@ struct VaultView: View {
             if model.error == nil {
                 Label(t.vaultConnecting, systemImage: "network")
                     .font(.footnote)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             } else {
                 Button(t.vaultRetry) { Task { await model.checkServer(serverURLInput) } }
                     .buttonStyle(PrimaryButtonStyle())
@@ -168,16 +173,16 @@ struct VaultView: View {
                 if let info = model.serverInfo {
                     Label(t.vaultServerFound(info.name), systemImage: "checkmark.circle")
                         .font(.footnote)
-                        .foregroundStyle(PnColor.brandLeafDeep)
+                        .foregroundStyle(theme.tint)
                 }
                 Button(t.vaultCheckServer) { Task { await model.checkServer(serverURLInput) } }
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
             .padding(.top, 8)
         }
         .font(.footnote.weight(.medium))
-        .foregroundStyle(PnColor.inkSoft)
+        .foregroundStyle(theme.foregroundSoft)
     }
 
     private func accountSection(_ info: VaultServerInfo) -> some View {
@@ -236,7 +241,7 @@ struct VaultView: View {
                     confirmation = ""
                 }
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             }
 
             Button(mode == .create ? t.vaultCreateVault : t.vaultLogin) { submit() }
@@ -246,7 +251,7 @@ struct VaultView: View {
             if serverURLInput == VaultSettings.defaultServerURL {
                 Text(t.vaultOfficialServer(VaultSettings.defaultServerHost))
                     .font(.caption)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
         }
     }
@@ -310,7 +315,7 @@ struct VaultView: View {
                     systemImage: "lock.shield"
                 )
                 .font(.footnote)
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
 
                 syncStatus
 
@@ -320,14 +325,14 @@ struct VaultView: View {
                 if let viewer = journalViewerURL(vaultServerURL: summary.serverURL) {
                     Text(journalViewerLine(viewer))
                         .font(.footnote)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     ShareLink(item: journalViewerShareText(message: t.vaultViewerShareMessage, viewer: viewer)) {
                         Label(t.vaultViewerSend, systemImage: "square.and.arrow.up")
                     }
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                 }
 
                 // Logging out sits well apart from "sync now": the two used to be adjacent, an easy mis-tap.
@@ -364,18 +369,18 @@ struct VaultView: View {
                         }
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.statusBad)
+                    .foregroundStyle(theme.danger)
                     .disabled(deletePassphrase.isEmpty)
                     Button(t.vaultCancel) {
                         showDelete = false
                         deletePassphrase = ""
                     }
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                 } else {
                     Button(t.vaultDeleteAccount) { showDelete = true }
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(PnColor.statusBad)
+                        .foregroundStyle(theme.danger)
                 }
             }
         }
@@ -395,10 +400,10 @@ struct VaultView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Label(text, systemImage: journalSync.status == .idle ? "checkmark.icloud" : "arrow.triangle.2.circlepath.icloud")
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             Button(t.vaultSyncNow) { Task { await journalSync.syncNow() } }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
                 .disabled(journalSync.status == .syncing)
         }
     }
@@ -410,7 +415,7 @@ struct VaultView: View {
     private func errorCard(_ message: String) -> some View {
         Text(message)
             .font(.footnote)
-            .foregroundStyle(PnColor.statusBad)
+            .foregroundStyle(theme.danger)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -431,7 +436,7 @@ struct VaultView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -445,7 +450,7 @@ struct VaultView: View {
         var line = AttributedString(Strings.active.vaultViewerOnComputer(address))
         if let range = line.range(of: address) {
             line[range].font = .footnote.weight(.semibold)
-            line[range].foregroundColor = PnColor.inkDefault
+            line[range].foregroundColor = theme.foreground
         }
         return line
     }
@@ -453,7 +458,7 @@ struct VaultView: View {
     private func paragraph(_ text: String) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

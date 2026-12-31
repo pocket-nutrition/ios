@@ -93,19 +93,20 @@ jobs:
           xcodebuild -project PocketNutrition.xcodeproj -scheme PocketNutrition \
             -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
 
-  # The single required status check.
+  # The single required status check. It passes only when every job above says "success": a job that
+  # never got a machine, was skipped or reports nothing counts as a failure.
   ci-success:
     name: ci-success
     needs: [contracts, core, app]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if a required job failed or was cancelled
+      - name: Require every job to have succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "job results: $RESULTS"
-          case "$RESULTS" in *failure*|*cancelled*) exit 1 ;; esac
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
 
   # Every merge to main gets a CalVer tag (vYYYY.M.N) and a GitHub Release with generated notes.
   release:

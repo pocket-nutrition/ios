@@ -24,20 +24,43 @@ struct LanguageList: View {
     }
 
     private func row(name: String, code: String?, isBeta: Bool) -> some View {
-        let isSelected = selected == code
-        return Button {
+        ChoiceRow(
+            name: name, hint: isBeta ? Strings.active.languageBetaHint : nil, isSelected: selected == code,
+            identifier: "language-\(code ?? "auto")"
+        ) {
+            if isBeta { BetaBadge() }
+        } action: {
             LanguageSettings.shared.setOverride(code)
-        } label: {
+        }
+    }
+}
+
+/// One choice of a list in Settings where a single one is taken: its name, a tick on the chosen one. A tap
+/// takes it at once. Language and Theme are both made of it.
+struct ChoiceRow<Badge: View>: View {
+    @Environment(\.pnTheme) private var theme
+
+    let name: String
+    /// A line under the name.
+    var hint: String?
+    let isSelected: Bool
+    let identifier: String
+    /// Beside the name.
+    @ViewBuilder var badge: () -> Badge
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
-                        Text(name).font(.subheadline).foregroundStyle(PnColor.inkDefault)
-                        if isBeta { BetaBadge() }
+                        Text(name).font(.subheadline).foregroundStyle(theme.foreground)
+                        badge()
                     }
-                    if isBeta {
-                        Text(Strings.active.languageBetaHint)
+                    if let hint {
+                        Text(hint)
                             .font(.caption)
-                            .foregroundStyle(PnColor.inkSoft)
+                            .foregroundStyle(theme.foregroundSoft)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -46,7 +69,7 @@ struct LanguageList: View {
                 if isSelected {
                     Image(systemName: "checkmark")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PnColor.brandLeafDeep)
+                        .foregroundStyle(theme.tint)
                         .accessibilityHidden(true)
                 }
             }
@@ -57,18 +80,19 @@ struct LanguageList: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("language-\(code ?? "auto")")
+        .accessibilityIdentifier(identifier)
     }
 }
 
 /// "Beta", next to a language that is not fully translated.
 private struct BetaBadge: View {
+    @Environment(\.pnTheme) private var theme
     var body: some View {
         Text(Strings.active.languageBeta)
             .font(.caption2.weight(.medium))
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(PnColor.hueSeaSoft)
-            .foregroundStyle(PnColor.onSoftSea)
+            .background(theme.seaSoft)
+            .foregroundStyle(theme.onSeaSoft)
             .clipShape(Capsule())
     }
 }

@@ -11,6 +11,7 @@ import PocketNutritionCore
 /// always did; once the row is ticked, a tap on it or on its tick opens the food (`onOpen`).
 /// VoiceOver reads the row as its name and detail, then the two buttons.
 struct AddRow: View {
+    @Environment(\.pnTheme) private var theme
 
     enum Thumbnail {
         /// A catalogue result: its Open Food Facts photo, its food-group glyph, or the recipe glyph.
@@ -57,11 +58,11 @@ struct AddRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .lineLimit(1)
                     HStack(spacing: 6) {
                         if let detail {
-                            Text(detail).font(.caption).foregroundStyle(PnColor.inkSoft).lineLimit(1)
+                            Text(detail).font(.caption).foregroundStyle(theme.foregroundSoft).lineLimit(1)
                         }
                         badgeView
                     }
@@ -77,7 +78,7 @@ struct AddRow: View {
                 Button(action: onStar) {
                     Image(systemName: isStarred ? "star.fill" : "star")
                         .font(.body)
-                        .foregroundStyle(isStarred ? PnColor.brandCarrot : PnColor.inkSoft)
+                        .foregroundStyle(isStarred ? PnColor.brandCarrot : theme.foregroundSoft)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -87,10 +88,10 @@ struct AddRow: View {
             }
             Button(action: tap) {
                 ZStack {
-                    Circle().fill(isAdded ? PnColor.statusOkSoft : PnColor.brandLeafDeep)
+                    Circle().fill(isAdded ? theme.okSoft : theme.actionBackground)
                     Image(systemName: isAdded ? "checkmark" : "plus")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(isAdded ? PnColor.onSoftOk : PnColor.inkOnInverse)
+                        .foregroundStyle(isAdded ? theme.onOkSoft : theme.actionForeground)
                 }
                 .frame(width: 32, height: 32)
                 .frame(width: 44, height: 44)
@@ -123,23 +124,23 @@ struct AddRow: View {
         case .letter(let label):
             Text(label.first.map { String($0).uppercased() } ?? "·")
                 .font(.system(.title3, design: .serif))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
                 .frame(width: 44, height: 44)
-                .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 8))
+                .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityHidden(true)
         case .symbol(let name):
             Image(systemName: name)
                 .font(.body)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .frame(width: 44, height: 44)
-                .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 8))
+                .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityHidden(true)
         case .dish:
             Image(systemName: "fork.knife")
                 .font(.body)
-                .foregroundStyle(PnColor.onSoftPlum)
+                .foregroundStyle(theme.onPlumSoft)
                 .frame(width: 44, height: 44)
-                .background(PnColor.huePlumSoft, in: RoundedRectangle(cornerRadius: 8))
+                .background(theme.plumSoft, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityHidden(true)
         }
     }
@@ -151,15 +152,15 @@ struct AddRow: View {
             Text(Strings.active.searchProductBadge)
                 .font(.caption2.weight(.medium))
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(PnColor.hueSeaSoft)
-                .foregroundStyle(PnColor.onSoftSea)
+                .background(theme.seaSoft)
+                .foregroundStyle(theme.onSeaSoft)
                 .clipShape(Capsule())
         case .recipe(let count):
             Text(Strings.active.searchRecipeComponentCount(count))
                 .font(.caption2.weight(.medium))
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(PnColor.huePlumSoft)
-                .foregroundStyle(PnColor.onSoftPlum)
+                .background(theme.plumSoft)
+                .foregroundStyle(theme.onPlumSoft)
                 .clipShape(Capsule())
         case nil:
             EmptyView()
@@ -203,12 +204,13 @@ extension AddRow {
 /// Facts photo when there is one, else the food-group glyph, so a curated ingredient never shows a hole
 /// where a product shows a photo.
 struct SuggestionThumbnail: View {
+    @Environment(\.pnTheme) private var theme
     let suggestion: IngredientSuggestion
 
     var body: some View {
         ZStack {
             // Cream, the recessed surface: the row sits on a white card, where a white slot would vanish.
-            RoundedRectangle(cornerRadius: 8).fill(suggestion.isProduct ? PnColor.hueSeaSoft : PnColor.surfaceCream)
+            RoundedRectangle(cornerRadius: 8).fill(suggestion.isProduct ? theme.seaSoft : theme.surfaceSoft)
             if suggestion.isRecipe {
                 Text("🍲").font(.title3)
             } else if let raw = suggestion.imageUrl, let url = URL(string: raw) {
@@ -235,12 +237,13 @@ struct SuggestionThumbnail: View {
     private var glyph: some View {
         Text(foodGroupIcon(suggestion.foodGroup) ?? "🍽️")
             .font(.title3)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
     }
 }
 
 /// A section of the add screen: an upper-case caption, then its rows on one white card.
 struct AddSection<Content: View>: View {
+    @Environment(\.pnTheme) private var theme
     let title: String?
     @ViewBuilder let content: Content
 
@@ -249,7 +252,7 @@ struct AddSection<Content: View>: View {
             if let title {
                 Text(title.uppercased())
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .padding(.horizontal, 4)
                     .accessibilityAddTraits(.isHeader)
             }

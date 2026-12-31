@@ -94,6 +94,7 @@ func longDayDate(_ date: Date, lang: String) -> String {
 
 /// A slot's name and, once something is logged, its kcal: the first line of a slot on both screens.
 struct SlotTitleLine: View {
+    @Environment(\.pnTheme) private var theme
     let slot: MealSlot
     let sums: Sums
 
@@ -101,13 +102,13 @@ struct SlotTitleLine: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(Strings.active.mealSlotName(slot))
                 .font(.headline)
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if sums.meals > 0 {
                 Text(figures: sums.kcalText(lang: LanguageSettings.shared.effective))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .monospacedDigit()
             }
         }
@@ -116,6 +117,7 @@ struct SlotTitleLine: View {
 
 /// A slot's "+" (`mealSlots.addTo`): a filled circle in a 44 pt target.
 struct SlotAddButton: View {
+    @Environment(\.pnTheme) private var theme
     let slot: MealSlot
     let action: () -> Void
 
@@ -123,9 +125,9 @@ struct SlotAddButton: View {
         Button(action: action) {
             Image(systemName: "plus")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(PnColor.inkOnInverse)
+                .foregroundStyle(theme.actionForeground)
                 .frame(width: 30, height: 30)
-                .background(Circle().fill(PnColor.brandLeafDeep))
+                .background(Circle().fill(theme.actionBackground))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -138,6 +140,7 @@ struct SlotAddButton: View {
 /// to the left that uncovers "Supprimer", or the row's VoiceOver action; both ask first, with Android's
 /// words (Android keeps its inline "Supprimer").
 struct SlotCaptureRow: View {
+    @Environment(\.pnTheme) private var theme
     let entry: RecognitionEntry
     let open: () -> Void
     @Environment(RecognitionCoordinator.self) private var recognition
@@ -186,7 +189,7 @@ struct SlotCaptureRow: View {
         } label: {
             Text(s.journalDelete)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.inkOnInverse)
+                .foregroundStyle(theme.inverseForeground)
                 .frame(width: Self.deleteWidth - 8)
                 .frame(maxHeight: .infinity)
                 .background(PnColor.statusBad, in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))

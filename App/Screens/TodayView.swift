@@ -13,6 +13,7 @@ import PocketNutritionCore
 ///
 /// `JournalView` owns the sheets, the builder and the food editor; this view reports taps through its closures.
 struct TodayView<Header: View, Footer: View>: View {
+    @Environment(\.pnTheme) private var theme
 
     /// A slot's "+": its page, with the add screen over it.
     let add: (MealSlot) -> Void
@@ -38,8 +39,12 @@ struct TodayView<Header: View, Footer: View>: View {
     /// The day shown: moves on when the calendar does, even if the app stayed open or in memory.
     @Environment(CurrentDay.self) private var currentDay
     @AppStorage(TargetsFeature.defaultsKey) private var isTargetsEnabled = TargetsFeature.defaultEnabled
+    @Environment(\.pnHeader) private var pageHeader
 
     private var lang: String { LanguageSettings.shared.effective }
+
+    /// The content's side padding, which the header's band reaches across.
+    private static var sidePadding: CGFloat { 16 }
 
     var body: some View {
         let now = currentDay.now
@@ -61,12 +66,13 @@ struct TodayView<Header: View, Footer: View>: View {
                     DayCardView(model: card) { openDayDetail(localDay(now)) }
                     if isTargetsEnabled && targetsOutcome(on: localDay(now)) == .needsTable {
                         Text(Strings.active.targetsNeedConnection)
-                            .font(.caption).foregroundStyle(PnColor.inkSoft).padding(.top, 8)
+                            .font(.caption).foregroundStyle(theme.foregroundSoft).padding(.top, 8)
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Self.sidePadding)
             .padding(.bottom, 24)
+            .pnHeaderBand(overlapsCard: false)
         }
         .task { if isTargetsEnabled { await reference.refreshIfStale() } }
     }
@@ -74,15 +80,18 @@ struct TodayView<Header: View, Footer: View>: View {
     // MARK: - Title and key figure
 
     private func titleBlock(_ now: Date, card: DayCardModel) -> some View {
-        // The title itself is the navigation bar's large title (serif, see PocketNutritionApp), so it
-        // turns into the bar's small title on scroll instead of sliding under the status bar.
+        // The title itself is the navigation bar's large title (serif, see NavigationBarStyle), so it
+        // turns into the bar's small title on scroll instead of sliding under the status bar. The date and
+        // the key figure are still the header: the band continues behind them.
         VStack(alignment: .leading, spacing: 4) {
             Text(longDayDate(now, lang: lang))
                 .font(.subheadline)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(pageHeader.foregroundSoft)
             keyFigure(card).padding(.top, 4)
         }
         .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pnHeaderBlock(bleed: Self.sidePadding, below: 6)
     }
 
     /// "885 kcal restantes · 1 215 / 2 100" with a small ring (targets on), "1 215 kcal aujourd'hui" without:
@@ -109,10 +118,10 @@ struct TodayView<Header: View, Footer: View>: View {
             if let fraction = figure.ringFraction {
                 KcalRing(fraction: fraction, lineWidth: 2.5).frame(width: 18, height: 18)
             }
-            (Text(figures: lead).font(.body.weight(.medium)).foregroundStyle(PnColor.inkDefault)
-                + Text(figures: kcal).font(.system(.title3, design: .serif)).foregroundStyle(PnColor.inkDefault)
-                + Text(figures: words).font(.body.weight(.medium)).foregroundStyle(PnColor.inkDefault)
-                + Text(figures: tail).font(.subheadline).foregroundStyle(PnColor.inkSoft))
+            (Text(figures: lead).font(.body.weight(.medium)).foregroundStyle(pageHeader.foreground)
+                + Text(figures: kcal).font(.system(.title3, design: .serif)).foregroundStyle(pageHeader.foreground)
+                + Text(figures: words).font(.body.weight(.medium)).foregroundStyle(pageHeader.foreground)
+                + Text(figures: tail).font(.subheadline).foregroundStyle(pageHeader.foregroundSoft))
                 .monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
@@ -124,7 +133,7 @@ struct TodayView<Header: View, Footer: View>: View {
         Text(text.uppercased())
             .font(.caption2.weight(.semibold))
             .tracking(0.6)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .padding(.horizontal, 4)
             .padding(.top, 14)
             .padding(.bottom, 8)

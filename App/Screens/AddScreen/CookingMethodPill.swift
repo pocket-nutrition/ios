@@ -6,6 +6,7 @@ import PocketNutritionCore
 /// A food's cooking method, collapsed behind a pill that states the current answer, and the sheet that
 /// changes it: the add screen's open row and a slot food's sheet both use it.
 struct CookingMethodPill: View {
+    @Environment(\.pnTheme) private var theme
     @Binding var row: MealIngredient
 
     /// Closed by default: the pill's whole purpose is that the row is short until you ask it not to be.
@@ -13,7 +14,7 @@ struct CookingMethodPill: View {
 
     var body: some View {
         methodPill
-            .sheet(isPresented: $isPickingMethod) { methodSheet }
+            .sheet(isPresented: $isPickingMethod) { methodSheet.pnSheet() }
     }
 
     // MARK: - The pill
@@ -65,11 +66,11 @@ struct CookingMethodPill: View {
     }
 
     private var pillBackground: Color {
-        PnCooking.methods.first { $0.id == row.cookingMethod }?.soft ?? PnColor.surfaceCream
+        PnCooking.methods.first { $0.id == row.cookingMethod }?.soft(in: theme) ?? theme.surfaceSoft
     }
 
     private var pillForeground: Color {
-        PnCooking.methods.first { $0.id == row.cookingMethod }?.onSoft ?? PnColor.inkSoft
+        PnCooking.methods.first { $0.id == row.cookingMethod }?.onSoft(in: theme) ?? theme.foregroundSoft
     }
 
     // MARK: - The bottom sheet
@@ -187,18 +188,18 @@ struct CookingMethodPill: View {
             HStack(spacing: 10) {
                 Text(emoji)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).foregroundStyle(PnColor.inkDefault)
+                    Text(label).foregroundStyle(theme.foreground)
                     if let subtitle {
                         Text(subtitle)
                             .font(.caption2)
-                            .foregroundStyle(PnColor.inkSoft)
+                            .foregroundStyle(theme.foregroundSoft)
                     }
                 }
                 Spacer()
                 if selected {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(PnColor.brandLeafDeep)
+                        .foregroundStyle(theme.tint)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

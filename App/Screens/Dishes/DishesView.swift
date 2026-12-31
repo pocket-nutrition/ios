@@ -15,6 +15,8 @@ import PocketNutritionCore
 /// share sheet; "Importer des plats" opens the file picker. A file opened with the app from Files, Mail or
 /// AirDrop arrives through `incomingFile` and goes to the same import sheet.
 struct DishesView: View {
+    @Environment(\.pnTheme) private var theme
+    @Environment(\.pnHeader) private var header
 
     @Environment(MealShortcutsStore.self) private var shortcuts
 
@@ -48,18 +50,21 @@ struct DishesView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(PnColor.surfacePaper)
+            .pnScreen()
             .navigationTitle(t.dishesTitle)
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button {
-                        isComposing = true
-                    } label: {
-                        Label(t.dishesNew, systemImage: "plus")
+                PnBarControls {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        Button {
+                            isComposing = true
+                        } label: {
+                            Label(t.dishesNew, systemImage: "plus")
+                        }
+                        .accessibilityIdentifier("dishes-new")
+                        .pnBarControl(icon: true)
+                        fileMenu.tint(header.tint)
                     }
-                    .accessibilityIdentifier("dishes-new")
-                    fileMenu
                 }
             }
             .navigationDestination(for: UUID.self) { id in
@@ -92,6 +97,7 @@ struct DishesView: View {
                 }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .pnSheet()
             }
             .alert(
                 t.dishFileImport,
@@ -132,7 +138,12 @@ struct DishesView: View {
             }
             .accessibilityIdentifier("dishes-import")
         } label: {
-            Label(t.dishesMenuA11y, systemImage: "ellipsis")
+            // The bar draws a label's icon alone, without the shape: the app's shape takes an image.
+            if header.hasOpaqueControls {
+                Image(systemName: "ellipsis").pnBarMenuLabel().accessibilityLabel(t.dishesMenuA11y)
+            } else {
+                Label(t.dishesMenuA11y, systemImage: "ellipsis")
+            }
         }
         .accessibilityIdentifier("dishes-menu")
     }
@@ -176,7 +187,7 @@ struct DishesView: View {
         if let confirmation {
             Text(confirmation)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.inkOnInverse)
+                .foregroundStyle(theme.inverseForeground)
                 .padding(.horizontal, 18).padding(.vertical, 12)
                 .background(PnColor.surfaceInverse, in: Capsule())
                 .padding(.bottom, 16)
@@ -196,14 +207,14 @@ struct DishesView: View {
         return VStack(spacing: 20) {
             Image(systemName: "fork.knife")
                 .font(.system(size: 30, weight: .regular))
-                .foregroundStyle(PnColor.onSoftPlum)
+                .foregroundStyle(theme.onPlumSoft)
                 .frame(width: 88, height: 88)
-                .background(PnColor.huePlumSoft, in: Circle())
+                .background(theme.plumSoft, in: Circle())
                 .accessibilityHidden(true)
             Text(t.dishesEmptyTitle)
                 .font(.title3)
                 .fontDesign(.serif)
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .multilineTextAlignment(.center)
             Button(t.dishesEmptyAction) { isComposing = true }
                 .buttonStyle(PrimaryButtonStyle())
@@ -211,6 +222,7 @@ struct DishesView: View {
                 .accessibilityIdentifier("dishes-compose")
         }
         .padding(24)
+        .pnFittingPage()
     }
 
     // MARK: - List
@@ -229,9 +241,10 @@ struct DishesView: View {
                 // A filter that matches nothing says so, rather than drawing an empty card.
                 Text(Strings.active.searchNoResults)
                     .font(.subheadline)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
+                    .pnHeaderBand(overlapsCard: false)
             } else {
                 dishCard(dishes)
             }
@@ -244,7 +257,7 @@ struct DishesView: View {
     private func dishCard(_ dishes: [Dish]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(dishes.enumerated()), id: \.element.id) { index, dish in
-                if index > 0 { Divider().overlay(PnColor.inkLine).padding(.leading, 70) }
+                if index > 0 { Divider().overlay(theme.hairline).padding(.leading, 70) }
                 DishListRow(
                     dish: dish,
                     isStarred: shortcuts.isFavourite(MealShortcutsStore.dishKey(dish.id)),
@@ -256,12 +269,14 @@ struct DishesView: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 24)
+        .pnHeaderBand(depth: 8)
     }
 }
 
 /// A row of Mes plats: the dish glyph, the name and number of foods, the kcal per portion, the star. The
 /// row opens the dish; the star is its own button.
 struct DishListRow: View {
+    @Environment(\.pnTheme) private var theme
     let dish: Dish
     let isStarred: Bool
     let onOpen: () -> Void
@@ -274,18 +289,18 @@ struct DishListRow: View {
                 HStack(spacing: 12) {
                     Image(systemName: "fork.knife")
                         .font(.body)
-                        .foregroundStyle(PnColor.onSoftPlum)
+                        .foregroundStyle(theme.onPlumSoft)
                         .frame(width: 44, height: 44)
-                        .background(PnColor.huePlumSoft, in: RoundedRectangle(cornerRadius: 8))
+                        .background(theme.plumSoft, in: RoundedRectangle(cornerRadius: 8))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(dish.name)
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PnColor.inkDefault)
+                            .foregroundStyle(theme.foreground)
                             .lineLimit(2)
                         Text(t.dishesIngredients(dish.items.count))
                             .font(.caption)
-                            .foregroundStyle(PnColor.inkSoft)
+                            .foregroundStyle(theme.foregroundSoft)
                     }
                     Spacer(minLength: 8)
                     DishKcalFigure(portionKcal: dish.portionKcal)
@@ -300,7 +315,7 @@ struct DishListRow: View {
             Button(action: onStar) {
                 Image(systemName: isStarred ? "star.fill" : "star")
                     .font(.body)
-                    .foregroundStyle(isStarred ? PnColor.brandCarrot : PnColor.inkSoft)
+                    .foregroundStyle(isStarred ? PnColor.brandCarrot : theme.foregroundSoft)
                     .frame(width: 36, height: 44)
                     .contentShape(Rectangle())
             }
@@ -317,6 +332,7 @@ struct DishListRow: View {
 /// "357 kcal" over "la portion" ("≥ 357 kcal" when a food has no known energy), or "—" while the dish's kcal per portion is unknown. VoiceOver reads
 /// "357 kcal la portion", and nothing while unknown.
 struct DishKcalFigure: View {
+    @Environment(\.pnTheme) private var theme
     let portionKcal: NutrientSum
 
     var body: some View {
@@ -325,11 +341,11 @@ struct DishKcalFigure: View {
         VStack(alignment: .trailing, spacing: 1) {
             Text(figures: formatKcal(portionKcal.rounded, lang: lang, minimum: portionKcal.minimum))
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(portionKcal.total == nil ? PnColor.inkSoft : PnColor.inkDefault)
+                .foregroundStyle(portionKcal.total == nil ? theme.foregroundSoft : theme.foreground)
                 .monospacedDigit()
             Text(t.dishesPerPortion)
                 .font(.caption)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(

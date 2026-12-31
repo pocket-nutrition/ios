@@ -15,6 +15,10 @@ import PocketNutritionCore
 /// Every kcal on this screen is the API's answer for the dish's foods, asked when the screen shows and
 /// whenever the foods change; the dish keeps its kcal per portion from it (`Dish.kcalPerPortion`).
 struct DishDetailView: View {
+    @Environment(\.pnTheme) private var theme
+    @Environment(\.pnHeader) private var header
+    private static let sidePadding: CGFloat = 16
+    private static let spacing: CGFloat = 16
 
     let dishId: UUID
     /// The dish was added to a meal of today.
@@ -59,13 +63,13 @@ struct DishDetailView: View {
     private func content(_ dish: Dish) -> some View {
         let t = Strings.active
         return ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Self.spacing) {
                 titleRow(dish)
                 servingsCard(dish)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(t.dishesIngredientsHeader.uppercased())
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         .padding(.horizontal, 4)
                         .accessibilityAddTraits(.isHeader)
                     foodsCard(dish)
@@ -73,25 +77,29 @@ struct DishDetailView: View {
                     if dish.items.contains(where: \.toCheck) {
                         Text(t.dishFileLabelFallback)
                             .font(.footnote)
-                            .foregroundStyle(PnColor.inkSoft)
+                            .foregroundStyle(theme.foregroundSoft)
                             .padding(.horizontal, 4)
                             .accessibilityIdentifier("dish-to-check-note")
                     }
                 }
                 totalCard(dish)
                 if let loadError {
-                    Text(t.errorsPrefix(loadError)).font(.footnote).foregroundStyle(PnColor.onSoftBad)
+                    Text(t.errorsPrefix(loadError)).font(.footnote).foregroundStyle(theme.onBadSoft)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Self.sidePadding)
             .padding(.bottom, 24)
+            .pnHeaderBand(overlapsCard: false)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                starButton(dish)
-                menu(dish)
+            PnBarControls {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    starButton(dish)
+                    menu(dish)
+                }
             }
         }
         .safeAreaInset(edge: .bottom) { addToMealBar(dish) }
@@ -124,7 +132,7 @@ struct DishDetailView: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(dish.name)
                 .font(.system(.largeTitle, design: .serif))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(header.foreground)
                 .accessibilityAddTraits(.isHeader)
             Button {
                 newName = dish.name
@@ -132,7 +140,7 @@ struct DishDetailView: View {
             } label: {
                 Image(systemName: "pencil")
                     .font(.title3)
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(header.tint)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
@@ -141,6 +149,8 @@ struct DishDetailView: View {
             .accessibilityIdentifier("dish-rename")
         }
         .padding(.top, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pnHeaderBlock(bleed: Self.sidePadding, below: Self.spacing, overlapsCard: true)
     }
 
     /// "Pour   − 1 portion +".
@@ -148,7 +158,7 @@ struct DishDetailView: View {
         let t = Strings.active
         let set: (Int) -> Void = { shortcuts.setServings(of: dish.id, to: min(99, max(1, $0))) }
         return HStack {
-            Text(t.dishesServingsLabel).font(.body).foregroundStyle(PnColor.inkDefault)
+            Text(t.dishesServingsLabel).font(.body).foregroundStyle(theme.foreground)
             Spacer()
             HStack(spacing: 4) {
                 Button { set(dish.servings - 1) } label: {
@@ -166,9 +176,9 @@ struct DishDetailView: View {
                 .accessibilityLabel(t.portionIncrease)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(PnColor.inkDefault)
+            .foregroundStyle(theme.foreground)
             .padding(.horizontal, 6)
-            .background(PnColor.surfaceCream, in: Capsule())
+            .background(theme.surfaceSoft, in: Capsule())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(t.dishesServingsLabel)
             .accessibilityValue(t.dishesServings(dish.servings))
@@ -193,7 +203,7 @@ struct DishDetailView: View {
         let t = Strings.active
         return VStack(spacing: 0) {
             ForEach(Array(dish.items.enumerated()), id: \.element.id) { index, item in
-                if index > 0 { Divider().overlay(PnColor.inkLine).padding(.leading, 16) }
+                if index > 0 { Divider().overlay(theme.hairline).padding(.leading, 16) }
                 Button { editor = .item(item.id) } label: { foodRow(item, profile: profile(of: item, in: dish)) }
                     .buttonStyle(.plain)
                     .contextMenu {
@@ -201,11 +211,11 @@ struct DishDetailView: View {
                     }
                     .accessibilityAction(named: t.mealBuilderRemove) { remove(item, from: dish) }
             }
-            if !dish.items.isEmpty { Divider().overlay(PnColor.inkLine).padding(.leading, 16) }
+            if !dish.items.isEmpty { Divider().overlay(theme.hairline).padding(.leading, 16) }
             Button { editor = .add } label: {
                 Label(t.dishesAddIngredient, systemImage: "plus")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                     .padding(.horizontal, 16)
                     .contentShape(Rectangle())
@@ -224,26 +234,26 @@ struct DishDetailView: View {
                 HStack(spacing: 6) {
                     Text(item.label)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                     if item.toCheck {
                         Text(Strings.active.dishesToCheck)
                             .font(.caption2.weight(.medium))
                             .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(PnColor.statusWarnSoft)
-                            .foregroundStyle(PnColor.onSoftWarn)
+                            .background(theme.warnSoft)
+                            .foregroundStyle(theme.onWarnSoft)
                             .clipShape(Capsule())
                             .accessibilityIdentifier("dish-food-to-check")
                     }
                 }
                 Text(Self.portionText(item))
                     .font(.caption)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                 if profile?.isIncomplete == true { IncompleteNote() }
             }
             Spacer(minLength: 8)
             Text(kcal.map { "\(roundHalfUp($0)) kcal" } ?? "—")
                 .font(.subheadline)
-                .foregroundStyle(kcal == nil ? PnColor.inkSoft : PnColor.inkDefault)
+                .foregroundStyle(kcal == nil ? theme.foregroundSoft : theme.foreground)
                 .monospacedDigit()
         }
         .padding(.horizontal, 16)
@@ -289,7 +299,7 @@ struct DishDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
-        .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(theme.totalBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("dish-total")
     }
@@ -299,11 +309,11 @@ struct DishDetailView: View {
             Text(figures: formatWhole(
                 dish.portionKcal.rounded, lang: LanguageSettings.shared.effective, minimum: dish.kcalIsMinimum))
                 .font(.system(.title, design: .serif))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.totalForeground)
                 .monospacedDigit()
             Text(Strings.active.dishesKcalPerPortion)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.totalForeground)
         }
         .fixedSize()
     }
@@ -316,10 +326,10 @@ struct DishDetailView: View {
                 protein: dishMacros.proteinG.scaled(by: share), carbs: dishMacros.carbohydratesG.scaled(by: share),
                 fat: dishMacros.fatG.scaled(by: share), lang: LanguageSettings.shared.effective))
                 .font(.caption)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.totalForegroundSoft)
                 .fixedSize()
         } else if profiles == nil && loadError == nil && !dish.items.isEmpty {
-            ProgressView().controlSize(.small)
+            ProgressView().controlSize(.small).tint(theme.totalForegroundSoft)
         }
     }
 
@@ -359,8 +369,9 @@ struct DishDetailView: View {
         let isStarred = shortcuts.isFavourite(MealShortcutsStore.dishKey(dish.id))
         return Button { shortcuts.toggleFavourite(dish: dish.id) } label: {
             Image(systemName: isStarred ? "star.fill" : "star")
-                .foregroundStyle(isStarred ? PnColor.brandCarrot : PnColor.inkDefault)
+                .foregroundStyle(isStarred ? PnColor.brandCarrot : header.barIcon)
         }
+        .pnBarControl(icon: true)
         .accessibilityLabel(isStarred ? t.addScreenFavouriteRemove : t.addScreenFavouriteAdd)
         .accessibilityValue(dish.name)
         .accessibilityIdentifier("dish-star")
@@ -380,7 +391,7 @@ struct DishDetailView: View {
                 Label(t.dishesDelete, systemImage: "trash")
             }
         } label: {
-            Image(systemName: "ellipsis").foregroundStyle(PnColor.inkDefault)
+            Image(systemName: "ellipsis").foregroundStyle(header.barIcon).pnBarMenuLabel()
         }
         .accessibilityLabel(t.dishMenuA11y)
         .accessibilityIdentifier("dish-menu")
@@ -416,7 +427,7 @@ struct DishDetailView: View {
             } label: {
                 Text(t.dishesChooseOtherMeal)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                     .frame(minHeight: 32)
             }
             // Breakfast first, as in the add screen's title, although the menu opens upwards.
@@ -426,7 +437,7 @@ struct DishDetailView: View {
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 8)
-        .background(PnColor.surfaceCard.ignoresSafeArea(edges: .bottom))
+        .background(theme.cardBackground.ignoresSafeArea(edges: .bottom))
     }
 
     /// "19:30" in French, "7:30 PM" in English: the app's language, not the phone's.

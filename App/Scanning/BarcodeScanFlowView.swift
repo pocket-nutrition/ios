@@ -21,6 +21,7 @@ struct BarcodeScanFlowView: View {
 
     private let authorizer: any CameraAuthorizing = AVFoundationCameraAuthorizer()
 
+    @Environment(\.pnTheme) private var theme
     @Environment(\.dismiss) private var dismiss
     @State private var stage: Stage = .checking
     /// The code the catalogue did not know, so it can be reported once with "Report this product".
@@ -99,7 +100,7 @@ struct BarcodeScanFlowView: View {
                         VStack(spacing: 12) {
                             LogoLoader(size: 48, label: Strings.active.scanLookingUp)
                             Text(Strings.active.scanLookingUp)
-                                .foregroundStyle(PnColor.inkDefault)
+                                .foregroundStyle(theme.foreground)
                                 .accessibilityHidden(true)
                         }
                         .padding(20)
@@ -142,7 +143,7 @@ struct BarcodeScanFlowView: View {
         }
         .onAppear(perform: evaluateAccess)
         // With an account now linked, the report the person asked for goes out without a second tap.
-        .sheet(isPresented: $isShowingVault, onDismiss: { if ReportSender.hasAccount { reportMissing() } }) { VaultView() }
+        .sheet(isPresented: $isShowingVault, onDismiss: { if ReportSender.hasAccount { reportMissing() } }) { VaultView().pnSheet() }
     }
 
     private var notFoundBody: String {
@@ -282,14 +283,14 @@ struct BarcodeScanFlowView: View {
         VStack(spacing: 16) {
             Image(systemName: "barcode.viewfinder")
                 .font(.system(size: 40))
-                .foregroundStyle(PnColor.brandLeaf)
+                .foregroundStyle(theme.accent)
             Text(title)
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .multilineTextAlignment(.center)
             Text(body)
                 .font(.subheadline)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .multilineTextAlignment(.center)
 
             Button(primaryTitle, action: primaryAction)
@@ -298,13 +299,13 @@ struct BarcodeScanFlowView: View {
             if let secondaryTitle, let secondaryAction {
                 Button(secondaryTitle, action: secondaryAction)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
 
             if let tertiaryTitle {
                 Button(tertiaryTitle) { tertiaryAction?() }
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(tertiaryAction == nil ? PnColor.inkSoft : PnColor.brandLeafDeep)
+                    .foregroundStyle(tertiaryAction == nil ? theme.foregroundSoft : theme.tint)
                     .disabled(tertiaryAction == nil)
             }
         }

@@ -111,7 +111,7 @@ extension MealBuilderView {
     private var waitingSection: some View {
         AddSection(title: Strings.active.reviewTitle) {
             ForEach(Array(waitingFoods.enumerated()), id: \.element.id) { index, food in
-                if index > 0 { Divider().overlay(PnColor.inkLine) }
+                if index > 0 { Divider().overlay(theme.hairline) }
                 ReviewFoodRow(
                     food: food, isOpen: openReviewId == food.id, isWeightFocused: $isReviewWeightFocused,
                     actions: actions(for: food))
@@ -146,15 +146,15 @@ extension MealBuilderView {
         let t = Strings.active
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(t.voiceNoItems).font(.subheadline.weight(.medium)).foregroundStyle(PnColor.inkDefault)
+                Text(t.voiceNoItems).font(.subheadline.weight(.medium)).foregroundStyle(theme.foreground)
                 if let transcript = entry.result?.transcript, !transcript.isEmpty {
-                    Text(t.reviewHeard(transcript)).font(.caption).foregroundStyle(PnColor.inkSoft)
+                    Text(t.reviewHeard(transcript)).font(.caption).foregroundStyle(theme.foregroundSoft)
                 }
             }
             Spacer(minLength: 0)
             Button(t.reviewIgnore) { recognition.delete(entry.localId) }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
                 .frame(minHeight: 44)
         }
         .padding(.horizontal, 14)
@@ -171,16 +171,16 @@ extension MealBuilderView {
             HStack {
                 Text("\(t.reviewTitle) · \(waitingFoods.count)")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -192,16 +192,16 @@ extension MealBuilderView {
         return HStack(spacing: 12) {
             Text(t.reviewSearchingFor(food.item.rawText))
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .lineLimit(2)
             Spacer(minLength: 0)
             Button(t.searchCancel, action: stopReplacing)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
                 .frame(minHeight: 44)
         }
         .padding(.horizontal, 12)
-        .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityIdentifier("review-replacing")
     }
 
@@ -219,7 +219,7 @@ extension MealBuilderView {
         if let first = shown.first {
             AddSection(title: first.added.isPhoto ? t.reviewAddedPhoto : t.reviewAddedDictation) {
                 ForEach(Array(shown.enumerated()), id: \.element.added.id) { index, food in
-                    if index > 0 { Divider().overlay(PnColor.inkLine).padding(.leading, 70) }
+                    if index > 0 { Divider().overlay(theme.hairline).padding(.leading, 70) }
                     AddRow(
                         thumbnail: .letter(food.item.label), title: food.item.label, detail: detail(food.item, food.added),
                         isAdded: true, onOpen: { openInStrip(food.added.id) }, onAdd: {})

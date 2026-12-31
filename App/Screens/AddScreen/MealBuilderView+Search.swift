@@ -14,14 +14,14 @@ extension MealBuilderView {
     /// job, and the keyboard has its own dictation for the search.
     var searchField: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(PnColor.inkSoft)
+            Image(systemName: "magnifyingglass").foregroundStyle(theme.foregroundSoft)
             TextField(
                 text: $query,
-                prompt: Text(Strings.active.searchPlaceholder).foregroundStyle(PnColor.inkSoft)
+                prompt: Text(Strings.active.searchPlaceholder).foregroundStyle(theme.foregroundSoft)
             ) { EmptyView() }
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .foregroundStyle(PnRole.inputDefaultForeground)
+                .foregroundStyle(theme.foreground)
                 .focused($isQueryFocused)
                 .submitLabel(.search)
                 // The keyboard's "Rechercher" only puts the keyboard away: the search already follows the text.
@@ -35,7 +35,7 @@ extension MealBuilderView {
                 Button {
                     query = ""
                 } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(PnColor.inkSoft)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(theme.foregroundSoft)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Strings.active.addScreenClearSearchA11y)
@@ -44,9 +44,10 @@ extension MealBuilderView {
         .frame(minHeight: 34)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .pnInput(focused: isQueryFocused)
+        .pnInput(focused: isQueryFocused, onGround: true)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .pnHeaderBand(depth: 10)
     }
 
     // MARK: - The search

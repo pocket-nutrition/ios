@@ -40,6 +40,7 @@ enum ServerSettingsReading {
 
 /// A row's or an address's state, as a small pill: green for what is on and official, sand otherwise.
 struct ServerStatusChip: View {
+    @Environment(\.pnTheme) private var theme
 
     enum Tone { case ok, neutral }
 
@@ -58,10 +59,10 @@ struct ServerStatusChip: View {
                 .font(.caption.weight(.semibold))
                 .lineLimit(1)
         }
-        .foregroundStyle(tone == .ok ? PnColor.onSoftOk : PnColor.onSoftWarn)
+        .foregroundStyle(tone == .ok ? theme.onOkSoft : theme.onWarnSoft)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(tone == .ok ? PnColor.statusOkSoft : PnColor.statusWarnSoft, in: Capsule())
+        .background(tone == .ok ? theme.okSoft : theme.warnSoft, in: Capsule())
     }
 
     /// "Officiel" or "Personnalisé".
@@ -81,6 +82,7 @@ struct ServerStatusChip: View {
 /// A card whose content folds under its title: "Comment ça marche" and "Utiliser un autre serveur". Folded by
 /// default; the whole header is the button.
 struct FoldingCard<Content: View>: View {
+    @Environment(\.pnTheme) private var theme
 
     let title: String
     var subtitle: String?
@@ -98,17 +100,17 @@ struct FoldingCard<Content: View>: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(PnColor.inkDefault)
+                            .foregroundStyle(theme.foreground)
                         if let subtitle {
                             Text(subtitle)
                                 .font(.caption)
-                                .foregroundStyle(PnColor.inkSoft)
+                                .foregroundStyle(theme.foregroundSoft)
                         }
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
                         .accessibilityHidden(true)
                 }
@@ -132,6 +134,7 @@ struct FoldingCard<Content: View>: View {
 /// "Adresse du serveur", the host in use and its chip: the top of the nutrition data screen, and the
 /// recognition screen's current server when it gives no card.
 struct ServerAddressHeader: View {
+    @Environment(\.pnTheme) private var theme
 
     let host: String
     let status: ServerAddressStatus
@@ -142,13 +145,13 @@ struct ServerAddressHeader: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(Strings.active.serversAddressLabel)
                     .font(.caption)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                 Spacer(minLength: 8)
                 ServerStatusChip(address: status)
             }
             Text(host)
                 .font(.headline)
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .lineLimit(2)
                 .textSelection(.enabled)
         }
@@ -158,22 +161,24 @@ struct ServerAddressHeader: View {
 
 /// A small caption above a field, as in the mockup's "Adresse du serveur" and "Clé d'API, si nécessaire".
 struct ServerFieldLabel: View {
+    @Environment(\.pnTheme) private var theme
     let text: String
     var body: some View {
         Text(text)
             .font(.caption)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
     }
 }
 
 /// "Revenir au serveur officiel": a quiet text button under the primary one.
 struct BackToOfficialButton: View {
+    @Environment(\.pnTheme) private var theme
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Label(Strings.active.serversBackToOfficial, systemImage: "arrow.counterclockwise")
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.plain)
@@ -183,13 +188,14 @@ struct BackToOfficialButton: View {
 
 /// The square icon in front of a row or a callout.
 struct ServerIconBadge: View {
+    @Environment(\.pnTheme) private var theme
     let systemImage: String
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(PnColor.brandLeafDeep)
+            .foregroundStyle(theme.tint)
             .frame(width: 32, height: 32)
-            .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -197,14 +203,23 @@ struct ServerIconBadge: View {
 /// The title of a server's screen, written in the scrolling content rather than as the bar's large title:
 /// "Reconnaissance photo et voix" does not fit one line of the large title, which truncates, so it wraps here
 /// in the same serif. The bar keeps the title for the back button and VoiceOver, without showing it.
+///
+/// It is the page's header all the same: the band continues behind it, and under the top of the card that
+/// follows. `bleed` is the padding of the content it sits in, `below` the spacing to that card.
 struct ServerScreenTitle: View {
     let text: String
+    let bleed: CGFloat
+    let below: CGFloat
+    @Environment(\.pnHeader) private var header
+
     var body: some View {
         Text(text)
             .font(.system(.largeTitle, design: .serif))
-            .foregroundStyle(PnColor.inkDefault)
+            .foregroundStyle(header.foreground)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pnHeaderBlock(bleed: bleed, below: below, overlapsCard: true)
     }
 }
 

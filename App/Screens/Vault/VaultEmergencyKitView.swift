@@ -9,6 +9,7 @@ import UIKit
 /// after a passphrase reset. The passphrase is never shown again after this screen, and the server can
 /// regenerate none of it.
 struct VaultEmergencyKitView: View {
+    @Environment(\.pnTheme) private var theme
 
     let title: String
     let intro: String
@@ -73,13 +74,12 @@ struct VaultEmergencyKitView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .background(PnColor.surfaceCream)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .pnInset(cornerRadius: 12)
             .privacySensitive()
 
             Text(t.vaultKitCannotShowAgain)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 16) {
@@ -94,13 +94,13 @@ struct VaultEmergencyKitView: View {
                 }
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(PnColor.brandLeafDeep)
+            .foregroundStyle(theme.tint)
 
             if !isSaved { VaultParagraph(t.vaultKitSaveFirst) }
 
             Text(wordIndex.map { t.vaultKitWordPrompt($0 + 1) } ?? t.vaultKitWholePrompt)
                 .font(.footnote.weight(.medium))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
             TextField("", text: $typed)
                 .textFieldStyle(.roundedBorder)
                 .textInputAutocapitalization(.never)
@@ -110,7 +110,7 @@ struct VaultEmergencyKitView: View {
                 .privacySensitive()
                 .accessibilityLabel(wordIndex.map { t.vaultKitWordPrompt($0 + 1) } ?? t.vaultKitWholePrompt)
             if !typed.isEmpty && !isRetypeCorrect {
-                Text(t.vaultKitWordWrong).font(.caption).foregroundStyle(PnColor.statusBad)
+                Text(t.vaultKitWordWrong).font(.caption).foregroundStyle(theme.danger)
             }
 
             Button(finishTitle) {
@@ -123,7 +123,7 @@ struct VaultEmergencyKitView: View {
             if let cancel {
                 Button(t.vaultCancel, action: cancel)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
         }
         .sheet(isPresented: $showShare) {
@@ -136,7 +136,7 @@ struct VaultEmergencyKitView: View {
 
     private func row(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(PnColor.inkSoft)
+            Text(label).font(.caption).foregroundStyle(theme.foregroundSoft)
             Text(value)
                 .font(.system(.footnote, design: .monospaced).weight(.medium))
                 .textSelection(.enabled)

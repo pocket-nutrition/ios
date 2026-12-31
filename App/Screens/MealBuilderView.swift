@@ -35,6 +35,9 @@ struct MealBuilderView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.pnTheme) var theme
+    @Environment(\.pnGround) var ground
+    @Environment(\.pnHeader) var header
 
     /// The slot's day (meal mode): a slot's "+" in the Journal carries the day it shows.
     let day: Date
@@ -179,9 +182,9 @@ struct MealBuilderView: View {
                 // keyboard hides most of them. Any scroll means "let me see the list".
                 .scrollDismissesKeyboard(.immediately)
             }
-            .background(PnColor.surfacePaper)
+            .pnScreen(fixedHeader: true)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbar }
+            .toolbar { PnBarControls { toolbar } }
             .safeAreaInset(edge: .bottom) { bottomBar }
             .sheet(isPresented: $isSavingDish) {
                 SaveDishSheet(items: items.map { $0.asMealItem() }) { name, servings in
@@ -190,6 +193,7 @@ struct MealBuilderView: View {
                     onDishSaved?(dish.id)
                     dismiss()
                 }
+                .pnSheet()
             }
             .sheet(isPresented: $isSavingSlotDish) {
                 SaveDishSheet(items: slotFoods) { name, servings in
@@ -197,8 +201,9 @@ struct MealBuilderView: View {
                         name: name, servings: servings, items: slotFoods.compactMap(DishItem.init(item:)),
                         kcalTotal: slotFoods.loggedKcalTotal)
                 }
+                .pnSheet()
             }
-            .sheet(isPresented: $isQuickAdding) { QuickAddSheet { addQuickAdd($0, fromQuery: false) } }
+            .sheet(isPresented: $isQuickAdding) { QuickAddSheet { addQuickAdd($0, fromQuery: false) }.pnSheet() }
             .alert(Strings.active.addScreenDishDiscardTitle, isPresented: $isConfirmingDiscard) {
                 Button(Strings.active.addScreenDishDiscardConfirm, role: .destructive) { dismiss() }
                 Button(Strings.active.addScreenDishDiscardKeep, role: .cancel) {}
@@ -275,23 +280,24 @@ struct MealBuilderView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             if mode.isDish {
-                Button(Strings.active.searchCancel, action: cancelDish)
+                Button(Strings.active.searchCancel, action: cancelDish).pnBarControl()
             } else {
                 // Every add is already saved: nothing to cancel.
                 Button(Strings.active.addScreenClose) { dismiss() }
+                    .pnBarControl()
                     .accessibilityIdentifier("add-close")
             }
         }
         ToolbarItem(placement: .principal) {
             if mode.isDish {
-                Text(dishTitle).font(.headline).foregroundStyle(PnColor.inkDefault).lineLimit(1)
+                Text(dishTitle).font(.headline).foregroundStyle(header.foreground).lineLimit(1)
             } else {
                 slotControl
             }
         }
         // Dish mode has nothing to put there: no quick add, and the screen already saves a dish.
         if !mode.isDish {
-            ToolbarItem(placement: .primaryAction) { screenMenu }
+            ToolbarItem(placement: .primaryAction) { screenMenu.tint(header.tint) }
         }
     }
 
@@ -338,8 +344,8 @@ struct MealBuilderView: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text(Strings.active.mealSlotName(slot)).font(.headline).foregroundStyle(PnColor.inkDefault)
-                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(PnColor.brandLeafDeep)
+                Text(Strings.active.mealSlotName(slot)).font(.headline).foregroundStyle(header.foreground)
+                Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(header.tint)
             }
         }
         .accessibilityLabel(Strings.active.journalDaySlotPickerA11y(Strings.active.mealSlotName(slot)))
@@ -440,8 +446,9 @@ struct MealBuilderView: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(header.barIcon)
                 .frame(width: 32, height: 32)
+                .pnBarMenuLabel()
         }
         .accessibilityLabel(Strings.active.mealBuilderMenuA11y)
     }
@@ -494,6 +501,7 @@ struct MealBuilderView: View {
 /// "Saisie rapide": an energy figure with no food behind it, for the times a food cannot be found. The same
 /// bounds as typing "350" in the search field (`parseQuickAddKcal`, 1 to 5000).
 struct QuickAddSheet: View {
+    @Environment(\.pnTheme) private var theme
     let onAdd: (Int) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -507,7 +515,7 @@ struct QuickAddSheet: View {
                     .keyboardType(.numberPad)
                     .focused($isFocused)
                     .accessibilityLabel(t.addScreenQuickAddField)
-                Text(t.quickAddNote).font(.footnote).foregroundStyle(PnColor.inkSoft)
+                Text(t.quickAddNote).font(.footnote).foregroundStyle(theme.foregroundSoft)
             }
             .navigationTitle(t.addScreenMenuQuickAdd)
             .navigationBarTitleDisplayMode(.inline)

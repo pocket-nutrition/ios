@@ -8,6 +8,8 @@ import PocketNutritionCore
 /// recalculated, then "Importer N plats" and "Annuler". The file's favourite foods are always merged; they
 /// are counted in the subtitle and have no row.
 struct DishFileImportSheet: View {
+    @Environment(\.pnTheme) private var theme
+    @Environment(\.pnGround) private var ground
     let preview: DishFilePreview
     /// The ticked dishes and every favourite of the file.
     let onImport: ([ImportedDish], [ImportedFavourite]) -> Void
@@ -38,11 +40,11 @@ struct DishFileImportSheet: View {
                 Text(t.dishFileImport)
                     .font(.title2)
                     .fontDesign(.serif)
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .accessibilityAddTraits(.isHeader)
                 Text(subtitle)
                     .font(.footnote)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .accessibilityIdentifier("dish-import-summary")
             }
             .padding(.top, 20)
@@ -57,7 +59,7 @@ struct DishFileImportSheet: View {
 
             Text(t.dishFileRecalculated)
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .padding(.horizontal, 4)
 
             Button(t.dishFileImportAction(ticked.count)) {
@@ -70,20 +72,20 @@ struct DishFileImportSheet: View {
 
             Button(t.dishFileCancel, action: onCancel)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.brandLeaf)
+                .foregroundStyle(theme.accent)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .accessibilityIdentifier("dish-import-cancel")
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(PnColor.surfacePaper)
+        .background(ground)
     }
 
     private func dishCard(_ dishes: [ImportedDish]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(dishes.enumerated()), id: \.offset) { index, dish in
-                if index > 0 { Divider().overlay(PnColor.inkLine).padding(.leading, 52) }
+                if index > 0 { Divider().overlay(theme.hairline).padding(.leading, 52) }
                 row(dish, index: index)
             }
         }
@@ -110,24 +112,24 @@ struct DishFileImportSheet: View {
             HStack(spacing: 12) {
                 Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isTicked ? PnColor.brandLeafDeep : PnColor.inkSoft)
+                    .foregroundStyle(isTicked ? theme.tint : theme.foregroundSoft)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(dish.name)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .lineLimit(2)
                     Text(t.dishesIngredients(dish.ingredients.count))
                         .font(.caption)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                 }
                 Spacer(minLength: 8)
                 if dish.alreadyHere {
                     Text(t.dishFileAlreadyHere)
                         .font(.caption2.weight(.medium))
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(PnColor.surfaceCream)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .background(theme.surfaceSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         .clipShape(Capsule())
                 }
             }

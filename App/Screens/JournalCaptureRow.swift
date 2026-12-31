@@ -10,6 +10,7 @@ import PocketNutritionCore
 /// cours d’analyse · 12:40"), its one line of status what happens next, and the trailing label names the
 /// action a tap performs, if any.
 struct JournalCaptureRow: View {
+    @Environment(\.pnTheme) private var theme
     let entry: RecognitionEntry
     let isOffline: Bool
 
@@ -18,17 +19,17 @@ struct JournalCaptureRow: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: entry.isPhoto == true ? "camera" : "mic")
                 .font(.subheadline)
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 4) {
                 Text(s.journalCaptureTitle(
                     isPhoto: entry.isPhoto == true, stage: entry.rowStage, time: Self.time(entry.createdAt)))
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                 Text(statusText)
                     .font(.footnote)
                     .foregroundStyle(entry.state == .needsRetry || entry.state == .unrecoverable
-                        ? PnColor.statusBad : PnColor.inkSoft)
+                        ? theme.danger : theme.foregroundSoft)
                     .fixedSize(horizontal: false, vertical: true)
                     // While processing, the loader says it to VoiceOver instead, so it is read once.
                     .accessibilityHidden(entry.state == .processing)
@@ -64,7 +65,7 @@ struct JournalCaptureRow: View {
             Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
         }
         .font(.footnote.weight(.semibold))
-        .foregroundStyle(PnColor.brandLeafDeep)
+        .foregroundStyle(theme.tint)
     }
 
     private var statusText: String {
@@ -108,9 +109,19 @@ struct JournalCaptureRow: View {
 extension View {
     /// The outline of a meal that is not finished yet: the card's shape, dashed, on the page colour.
     func pnPendingCard(cornerRadius: CGFloat = 14) -> some View {
+        modifier(PnPendingCardModifier(cornerRadius: cornerRadius))
+    }
+}
+
+private struct PnPendingCardModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.pnTheme) private var theme
+    @Environment(\.pnGround) private var ground
+
+    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return self
-            .background(PnColor.surfacePaper)
-            .overlay(shape.strokeBorder(PnColor.inkSoft.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+        content
+            .background(ground)
+            .overlay(shape.strokeBorder(theme.foregroundSoft.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
     }
 }

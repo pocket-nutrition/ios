@@ -8,6 +8,7 @@ import SwiftUI
 /// Two-factor login with an authenticator app (TOTP). It guards linking a NEW device: phones already
 /// linked keep working, and it does nothing against someone guessing the passphrase offline.
 struct VaultTwoFactorView: View {
+    @Environment(\.pnTheme) private var theme
     let security: VaultSecurityModel
     @Environment(\.openURL) private var openURL
 
@@ -30,8 +31,10 @@ struct VaultTwoFactorView: View {
                 VaultErrorText(error: security.error)
             }
             .padding(20)
+            .pnHeaderBand(overlapsCard: false)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(t.vaultTwoFactorTitle)
         .navigationBarTitleDisplayMode(.inline)
         .disabled(security.isWorking)
@@ -70,7 +73,7 @@ struct VaultTwoFactorView: View {
                     Label(t.vaultTwoFactorOpenApp, systemImage: "key.viewfinder")
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
             }
             if let qr = qrImage(setup.otpauthURI) {
                 Image(uiImage: qr)
@@ -89,7 +92,7 @@ struct VaultTwoFactorView: View {
                 Spacer()
                 Button(t.vaultCopy) { copyVaultSecret(setup.secret) }
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
             }
             codeField(t.vaultTwoFactorCodeLabel)
             Button(t.vaultTwoFactorConfirm) {
@@ -102,7 +105,7 @@ struct VaultTwoFactorView: View {
             .disabled(code.isEmpty)
             Button(t.vaultCancel) { security.finishTwoFactorStep() }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
         }
     }
 
@@ -117,8 +120,7 @@ struct VaultTwoFactorView: View {
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .background(PnColor.surfaceCream)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .pnInset(cornerRadius: 12)
             HStack(spacing: 16) {
                 ShareLink(item: text) { Label(t.vaultKitShare, systemImage: "square.and.arrow.up") }
                 Button(codesCopied ? t.vaultCopied : t.vaultCopy) {
@@ -127,7 +129,7 @@ struct VaultTwoFactorView: View {
                 }
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(PnColor.brandLeafDeep)
+            .foregroundStyle(theme.tint)
             Button(t.vaultRecoveryCodesDone) { security.finishTwoFactorStep() }
                 .buttonStyle(PrimaryButtonStyle())
         }
@@ -149,7 +151,7 @@ struct VaultTwoFactorView: View {
                 }
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(PnColor.statusBad)
+            .foregroundStyle(theme.danger)
             .disabled(passphrase.isEmpty || code.isEmpty)
         }
     }

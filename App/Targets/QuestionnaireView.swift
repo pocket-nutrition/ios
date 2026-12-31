@@ -9,6 +9,13 @@ import SwiftUI
 /// asks only what changes the numbers, never a gender. Saving appends a profile version dated today (or
 /// replaces today's); an unsupported profile is still saved, with a pointer to a professional.
 struct QuestionnaireView: View {
+    @Environment(\.pnTheme) private var theme
+    @Environment(\.pnGround) private var ground
+    @Environment(\.pnHeader) private var header
+
+    private static let sidePadding: CGFloat = 20
+    /// Under the step's question, down to where the band ends.
+    private static let titleGap: CGFloat = 10
     @Environment(TargetsStore.self) private var targets
     @Environment(ReferenceIntakesStore.self) private var reference
     @Environment(\.dismiss) private var dismiss
@@ -36,20 +43,22 @@ struct QuestionnaireView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if let number = step.number(basis: basis) {
-                        Text(s.questionnaireStep(step: number, total: QuestionnaireStep.questionCount(basis: basis)))
-                            .font(.caption.weight(.semibold)).foregroundStyle(PnColor.inkSoft)
-                    }
                     content(s)
                 }
-                .padding(20)
+                .padding(Self.sidePadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .pnHeaderBand(overlapsCard: false)
             }
-            .background(PnColor.surfacePaper)
+            .pnScreen()
+            .pnSheetBar()
             .navigationTitle(s.targetsSetMine)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(s.targetsCancel) { dismiss() } }
+                PnBarControls {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(s.targetsCancel) { dismiss() }.pnBarControl()
+                    }
+                }
             }
             .safeAreaInset(edge: .bottom) { footer(s) }
             .navigationDestination(isPresented: $isSkipping) { TargetsScreen() }
@@ -78,7 +87,7 @@ struct QuestionnaireView: View {
             note(s.questionnaireBasisNote)
             choices(CalculationBasis.allCases, selection: $basis) { s.basisName($0) }
             if asksMenopause {
-                Toggle(s.questionnairePostmenopausal, isOn: $postmenopausal).padding(14).pnCard()
+                Toggle(s.questionnairePostmenopausal, isOn: $postmenopausal).tint(theme.actionBackground).padding(14).pnCard()
             }
         case .situation:
             title(s.questionnaireSituation)
@@ -124,11 +133,11 @@ struct QuestionnaireView: View {
                 Button(s.questionnaireSkip) { isSkipping = true }
             }
             .font(.footnote.weight(.medium))
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
-        .background(PnColor.surfacePaper)
+        .background(ground)
     }
 
     // MARK: - Summary
@@ -164,11 +173,11 @@ struct QuestionnaireView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(NutrientDisplay.ringName(target.nutrientKey, s))
                             .font(.subheadline)
-                            .foregroundStyle(PnColor.inkDefault)
+                            .foregroundStyle(theme.foreground)
                         Spacer(minLength: 8)
                         Text("\(NutrientDisplay.targetText(target, lang: lang)) · \(NutrientDisplay.kind(target, s))")
                             .font(.footnote)
-                            .foregroundStyle(PnColor.inkSoft)
+                            .foregroundStyle(theme.foregroundSoft)
                             .monospacedDigit()
                             .multilineTextAlignment(.trailing)
                     }
@@ -213,17 +222,28 @@ struct QuestionnaireView: View {
 
     // MARK: - Building blocks
 
+    /// The step's question, which closes the header: the band continues behind it, and behind the step count
+    /// above it.
     private func title(_ text: String) -> some View {
-        Text(text).font(.title3.weight(.semibold)).foregroundStyle(PnColor.brandLeafDeep)
+        let s = Strings.active
+        return VStack(alignment: .leading, spacing: 18) {
+            if let number = step.number(basis: basis) {
+                Text(s.questionnaireStep(step: number, total: QuestionnaireStep.questionCount(basis: basis)))
+                    .font(.caption.weight(.semibold)).foregroundStyle(header.foregroundSoft)
+            }
+            Text(text).font(.title3.weight(.semibold)).foregroundStyle(header.tint)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pnHeaderBlock(bleed: Self.sidePadding, below: Self.titleGap)
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.footnote).foregroundStyle(PnColor.inkSoft).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.footnote).foregroundStyle(theme.foregroundSoft).fixedSize(horizontal: false, vertical: true)
     }
 
     private func field(_ label: String, text: Binding<String>, id: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.footnote.weight(.medium)).foregroundStyle(PnColor.inkSoft)
+            Text(label).font(.footnote.weight(.medium)).foregroundStyle(theme.foregroundSoft)
             TextField(label, text: text)
                 .keyboardType(.decimalPad)
                 .padding(12)
@@ -242,10 +262,10 @@ struct QuestionnaireView: View {
                         Text(label(option)).multilineTextAlignment(.leading)
                         Spacer()
                         Image(systemName: selection.wrappedValue == option ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(selection.wrappedValue == option ? PnColor.brandLeaf : PnColor.inkLine)
+                            .foregroundStyle(selection.wrappedValue == option ? theme.accent : theme.hairline)
                     }
                     .font(.subheadline)
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .padding(14)
                     .frame(maxWidth: .infinity)
                     .pnCard()

@@ -11,6 +11,7 @@ import PocketNutritionCore
 /// Only the two text links fold and unfold: a tap anywhere else on the card does nothing, so reading it
 /// never changes it by accident. The title, body and link are the server's, shown as plain text.
 struct ServerNoticeCard: View {
+    @Environment(\.pnTheme) private var theme
 
     let notice: ServerNotice
     /// The host of the server address set in Settings: the card's only name for the server.
@@ -25,10 +26,10 @@ struct ServerNoticeCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(t.serverNoticeFrom(host))
                 .font(.caption.weight(.semibold))
-            .foregroundStyle(PnColor.onSoftWarn)
+            .foregroundStyle(theme.onWarnSoft)
             Text(notice.title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.onSoftWarn)
+                .foregroundStyle(theme.onWarnSoft)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             FoldableNoticeBody(text: notice.body, isExpanded: $isExpanded)
@@ -41,16 +42,16 @@ struct ServerNoticeCard: View {
                             .labelStyle(TrailingIconLabelStyle())
                     }
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeaf)
+                    .foregroundStyle(theme.accent)
                     .accessibilityIdentifier("server-notice-learn-more")
                 }
                 Spacer(minLength: 8)
                 Button(t.serverNoticeDismiss, action: onDismiss)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Capsule().fill(PnColor.surfaceCard))
+                    .background(Capsule().fill(theme.cardBackground))
                     .overlay(Capsule().stroke(PnColor.brandCarrot, lineWidth: 1))
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("server-notice-dismiss")
@@ -59,7 +60,7 @@ struct ServerNoticeCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(PnColor.statusWarnSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(theme.warnSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PnColor.brandCarrot, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("server-notice")
@@ -84,6 +85,7 @@ private struct TrailingIconLabelStyle: LabelStyle {
 /// whole-word prefix that, followed by "… Lire la suite", still fits in two lines at the current width and
 /// text size. The links are markdown-free `AttributedString` links whose tap only toggles the fold.
 private struct FoldableNoticeBody: View {
+    @Environment(\.pnTheme) private var theme
 
     let text: String
     @Binding var isExpanded: Bool
@@ -97,7 +99,7 @@ private struct FoldableNoticeBody: View {
     var body: some View {
         Text(attributed)
             .font(.footnote)
-            .foregroundStyle(PnColor.onSoftWarn)
+            .foregroundStyle(theme.onWarnSoft)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
@@ -123,7 +125,7 @@ private struct FoldableNoticeBody: View {
     private func toggle(_ label: String) -> AttributedString {
         var link = AttributedString(label)
         link.link = Self.toggleURL
-        link.foregroundColor = PnColor.brandLeaf
+        link.foregroundColor = theme.accent
         link.font = .footnote.weight(.semibold)
         return link
     }

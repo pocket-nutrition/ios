@@ -24,6 +24,7 @@ struct SlotActions {
 }
 
 struct SlotSection: View {
+    @Environment(\.pnTheme) private var theme
     let slotSums: SlotSums
     let foods: [MealItem]
     /// The P/G/L line under the header (`showsMacros`).
@@ -98,7 +99,7 @@ struct SlotSection: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -109,6 +110,7 @@ struct SlotSection: View {
 
 /// "P 37 g · G ≥ 78 g · L —": whole grams, for a slot or a day.
 struct SlotMacroLine: View {
+    @Environment(\.pnTheme) private var theme
     let sums: Sums
 
     var body: some View {
@@ -117,7 +119,7 @@ struct SlotMacroLine: View {
             protein: sum(sums.proteinG, "proteinG"), carbs: sum(sums.carbohydratesG, "carbohydratesG"),
             fat: sum(sums.fatG, "fatG"), lang: lang))
             .font(.caption)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
     }
 
     private func sum(_ grams: Int?, _ key: String) -> NutrientSum {
@@ -127,10 +129,11 @@ struct SlotMacroLine: View {
 
 /// "Données incomplètes", under a food whose energy, protein, fat or carbohydrate is unknown.
 struct IncompleteNote: View {
+    @Environment(\.pnTheme) private var theme
     var body: some View {
         Text(Strings.active.resultsIncomplete)
             .font(.caption)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
     }
 }
 
@@ -139,6 +142,7 @@ struct IncompleteNote: View {
 /// just added light up. Under the card, while a food waits for its figures, the retry line
 /// (`PendingRetryLine`).
 struct SlotFoodList: View {
+    @Environment(\.pnTheme) private var theme
     let foods: [MealItem]
     let editSlotFood: (MealItem) -> Void
     let deleteFood: (MealItem) -> Void
@@ -154,7 +158,7 @@ struct SlotFoodList: View {
         VStack(alignment: .leading, spacing: 6) {
             VStack(spacing: 0) {
                 ForEach(Array(foods.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { Divider().overlay(PnColor.inkLine).padding(.leading, 14) }
+                    if index > 0 { Divider().overlay(theme.hairline).padding(.leading, 14) }
                     SwipeToDeleteRow(onDelete: { deleteFood(item) }) {
                         Button {
                             editSlotFood(item)
@@ -195,6 +199,7 @@ struct SlotFoodList: View {
 /// `macros` in the record). Older meals show no kcal rather than a recomputed one; an unavailable food says so.
 /// A food waiting for its figures says "calcul…", or "à calculer" when it was saved offline.
 struct SlotFoodRow: View {
+    @Environment(\.pnTheme) private var theme
     let item: MealItem
     var state: SlotFoodEditor.FoodState = .saved
 
@@ -205,12 +210,12 @@ struct SlotFoodRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.label)
                     .font(.subheadline)
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .lineLimit(2)
                 if !item.isAvailable {
                     Label(s.resultsUnavailable, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(PnColor.onSoftBad)
+                        .foregroundStyle(theme.onBadSoft)
                 } else {
                     Text(item.isQuickAdd
                         ? s.quickAddNote
@@ -218,7 +223,7 @@ struct SlotFoodRow: View {
                             quantity: roundHalfUp(item.quantityG), unit: item.portion?.unit ?? "g",
                             method: item.cookingMethod))
                         .font(.caption)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                     if item.hasIncompleteFigures { IncompleteNote() }
                 }
             }
@@ -228,7 +233,7 @@ struct SlotFoodRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(PnColor.surfaceCard)
+        .background(theme.cardBackground)
         .contentShape(Rectangle())
     }
 }
@@ -239,19 +244,19 @@ extension SlotFoodRow {
     fileprivate func trailing(_ s: AppTexts, lang: String) -> some View {
         switch state {
         case .computing where item.ownEnergyKcal == nil:
-            Text(s.slotFoodsComputing).font(.subheadline).foregroundStyle(PnColor.inkSoft)
+            Text(s.slotFoodsComputing).font(.subheadline).foregroundStyle(theme.foregroundSoft)
         case .toCompute:
             Label(s.slotFoodsToCompute, systemImage: "icloud.slash")
                 .font(.subheadline)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
         default:
             if let energy = item.ownEnergyKcal {
                 Text(figures: formatKcal(roundHalfUp(energy), lang: lang))
                     .font(.subheadline)
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .monospacedDigit()
             } else if item.isEnergyUnknown {
-                Text(unknownFigure).font(.subheadline).foregroundStyle(PnColor.inkSoft)
+                Text(unknownFigure).font(.subheadline).foregroundStyle(theme.foregroundSoft)
             }
         }
     }
@@ -274,6 +279,7 @@ extension MealItem {
 /// A row that slides left to uncover "Supprimer": a tap on it deletes, and so does a swipe carried past
 /// most of the row's width (a full swipe, as in Mail). A tap on the slid row closes it.
 struct SwipeToDeleteRow<Content: View>: View {
+    @Environment(\.pnTheme) private var theme
     let onDelete: () -> Void
     @ViewBuilder let content: () -> Content
 
@@ -308,7 +314,7 @@ struct SwipeToDeleteRow<Content: View>: View {
         Button(action: deleteNow) {
             Text(Strings.active.journalDelete)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.inkOnInverse)
+                .foregroundStyle(theme.inverseForeground)
                 .lineLimit(1)
                 .frame(width: Self.deleteWidth)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -354,6 +360,7 @@ struct SwipeToDeleteRow<Content: View>: View {
 /// The snackbar over the bottom of Aujourd'hui, the Journal and the add screen: what was just done and "Annuler"
 /// (5 s), a change that could not be saved, or a plain notice ("Dictée effacée").
 struct UndoSnackbar: View {
+    @Environment(\.pnTheme) private var theme
     let message: String
     /// Nil for a plain snackbar, with no "Annuler".
     let undo: (() -> Void)?
@@ -371,13 +378,13 @@ struct UndoSnackbar: View {
         HStack(spacing: 12) {
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(PnColor.inkOnInverse)
+                .foregroundStyle(theme.actionForeground)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let undo {
                 Button(Strings.active.slotFoodsUndo, action: undo)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.inkOnInverse)
+                    .foregroundStyle(theme.actionForeground)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("snackbar-undo")
             }
@@ -385,7 +392,7 @@ struct UndoSnackbar: View {
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, undo == nil ? 12 : 2)
-        .background(PnColor.brandLeafDeep, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(theme.actionBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         .padding(.horizontal, 16)
         .padding(.bottom, 8)

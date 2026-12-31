@@ -3,14 +3,16 @@
 import SwiftUI
 import PocketNutritionCore
 
-/// Language, the vault, targets and the servers — the knobs a user comes back to, split out of `AboutView`
+/// Language, the theme, the vault, targets and the servers — the knobs a user comes back to, split out of `AboutView`
 /// so that About and Settings are two distinct destinations instead of one screen that mixed
 /// licence/attribution obligations with things a user actually comes back to change.
 ///
 /// The Réglages tab (`RootTabView`). About is its last row, pushed rather than presented: both used to
 /// be sheets behind the journal's "⋯" menu.
 struct SettingsView: View {
+    @Environment(\.pnTheme) private var theme
 
+    @Environment(\.pnHeader) private var header
     @State private var showVault = false
 
     /// The Serveurs card's first line, read again whenever Settings shows (a server may have changed below).
@@ -23,6 +25,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     languageSection
+                    themeSection
                     nutrientsShownRow
                     vaultSection
                     targetsSection
@@ -30,9 +33,12 @@ struct SettingsView: View {
                     aboutRow
                 }
                 .padding(20)
+                .pnHeaderBand(depth: 20)
             }
-            .background(PnColor.surfacePaper)
+            .pnScreen()
             .navigationTitle(Strings.active.settingsTitle)
+            // The one page whose bar holds nothing.
+            .toolbar { if header.isBand { PnBarAnchor() } }
             .onAppear { serversSummary = ServerSettingsReading.summaryStatus }
             .onChange(of: ServerLinkFlow.shared.revision) { _, _ in serversSummary = ServerSettingsReading.summaryStatus }
         }
@@ -58,15 +64,15 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: systemImage)
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                     .accessibilityHidden(true)
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .accessibilityHidden(true)
             }
             .padding(16)
@@ -82,6 +88,11 @@ struct SettingsView: View {
     /// An every-user setting, which is why it comes first.
     private var languageSection: some View {
         section(Strings.active.aboutLanguageTitle) { LanguageList() }
+    }
+
+    /// How the app looks, on this device only.
+    private var themeSection: some View {
+        section(Strings.active.settingsThemeTitle) { ThemeList() }
     }
 
     /// Daily targets, behind its preview switch. Off: nothing of the feature shows and nothing is fetched.
@@ -117,20 +128,20 @@ struct SettingsView: View {
                     ServerIconBadge(systemImage: "server.rack")
                     Text(t.serversTitle)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         .accessibilityHidden(true)
                 }
                 Text(serversSummary == .official ? t.serversSummaryOfficial : t.serversSummaryCustom)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(t.serversSummaryWhat)
                     .font(.footnote)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading)
@@ -153,7 +164,7 @@ struct SettingsView: View {
             Button(t.vaultOpen) { showVault = true }
                 .buttonStyle(PrimaryButtonStyle())
         }
-        .sheet(isPresented: $showVault) { VaultView() }
+        .sheet(isPresented: $showVault) { VaultView().pnSheet() }
     }
 
     // MARK: - Building blocks
@@ -165,7 +176,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,7 +187,7 @@ struct SettingsView: View {
     private func paragraph(_ text: String) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

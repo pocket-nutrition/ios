@@ -30,10 +30,10 @@ extension MealBuilderView {
                             Text("· " + t.addScreenTrayFoods(items.count)).fixedSize()
                         }
                         .font(.subheadline)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         Image(systemName: "chevron.up")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(PnColor.inkSoft)
+                            .foregroundStyle(theme.foregroundSoft)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -60,7 +60,7 @@ extension MealBuilderView {
         .padding(.bottom, 10)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
-                .fill(PnColor.surfaceCard)
+                .fill(theme.cardBackground)
                 .shadow(color: .black.opacity(0.08), radius: 12, y: -2)
                 .ignoresSafeArea(edges: .bottom))
         .gesture(DragGesture(minimumDistance: 12).onEnded { value in
@@ -75,7 +75,7 @@ extension MealBuilderView {
 
     /// The drag handle, a short capsule; VoiceOver uses the summary and "Réduire" instead.
     var handle: some View {
-        Capsule().fill(PnColor.inkLine).frame(width: 36, height: 5).accessibilityHidden(true)
+        Capsule().fill(theme.hairline).frame(width: 36, height: 5).accessibilityHidden(true)
     }
 
     /// "583 kcal" in the serif, then "P 37 g · G 78 g · L 14 g"; a spinner while the total is refreshed.
@@ -85,7 +85,7 @@ extension MealBuilderView {
                 if hasNoCountableResult {
                     Text(Strings.active.resultsTotalUnknown)
                         .font(.title3.weight(.semibold))
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                 } else if results == nil {
                     ProgressView().controlSize(.small)
                 } else {
@@ -93,17 +93,17 @@ extension MealBuilderView {
                         totals.energyKcal.rounded, lang: LanguageSettings.shared.effective,
                         minimum: totals.energyKcal.minimum))
                         .font(.system(.title, design: .serif))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .monospacedDigit()
                     Text("kcal")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                     if isComputingTotals { ProgressView().controlSize(.mini) }
                 }
             }
             // A meal of quick adds only has typed energy and unknown macros, not zero grams.
             if results != nil && !hasNoCountableResult && items.contains(where: { !$0.isQuickAddRow }) {
-                Text(figures: macroSummary).font(.caption).foregroundStyle(PnColor.inkSoft)
+                Text(figures: macroSummary).font(.caption).foregroundStyle(theme.foregroundSoft)
             }
         }
     }
@@ -123,13 +123,13 @@ extension MealBuilderView {
             HStack {
                 Text(Strings.active.errorsPrefix(errorMessage))
                     .font(.footnote)
-                    .foregroundStyle(PnColor.onSoftBad)
+                    .foregroundStyle(theme.onBadSoft)
                 Spacer()
                 Button(Strings.active.errorsRetry) { scheduleRecompute(debounced: false) }
                     .font(.footnote.weight(.semibold))
             }
             .padding(12)
-            .background(PnColor.statusBadSoft)
+            .background(theme.badSoft)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
@@ -140,7 +140,7 @@ extension MealBuilderView {
         let t = Strings.active
         return GeometryReader { geometry in
             ZStack(alignment: .bottom) {
-                PnRole.dialogScrim
+                theme.scrim
                     .ignoresSafeArea()
                     .onTapGesture { tray.collapse() }
                     .accessibilityHidden(true)
@@ -150,16 +150,16 @@ extension MealBuilderView {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(dishTitle)
                                 .font(.system(.title, design: .serif))
-                                .foregroundStyle(PnColor.inkDefault)
+                                .foregroundStyle(theme.foreground)
                                 .accessibilityAddTraits(.isHeader)
                             Text(t.addScreenTrayFoods(items.count))
                                 .font(.subheadline)
-                                .foregroundStyle(PnColor.inkSoft)
+                                .foregroundStyle(theme.foregroundSoft)
                         }
                         Spacer()
                         Button(t.addScreenTrayCollapse) { tray.collapse() }
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PnColor.brandLeafDeep)
+                            .foregroundStyle(theme.tint)
                             .accessibilityIdentifier("tray-collapse")
                     }
                     .padding(.horizontal, 20)
@@ -182,14 +182,14 @@ extension MealBuilderView {
                         }
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
-                        .background(PnColor.surfaceCard.ignoresSafeArea(edges: .bottom))
+                        .background(theme.cardBackground.ignoresSafeArea(edges: .bottom))
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: geometry.size.height * 0.86)
                 .background(
                     UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
-                        .fill(PnColor.surfacePaper)
+                        .fill(theme.sheetGround)
                         .ignoresSafeArea(edges: .bottom))
             }
         }
@@ -214,7 +214,7 @@ extension MealBuilderView {
                         },
                         onParts: { setParts($0, for: group.id) }
                     )
-                    .listRowBackground(PnColor.surfaceCard)
+                    .listRowBackground(theme.cardBackground)
                 case .row(let id):
                     if let index = items.firstIndex(where: { $0.id == id }) {
                         rowView(index)
@@ -251,6 +251,6 @@ extension MealBuilderView {
             onConfirm: { tray.confirmRow() },
             onEditingWeightChange: { isEditingWeight = $0 }
         )
-        .listRowBackground(tray.openRow == snapshot.id ? PnColor.surfaceCream : PnColor.surfaceCard)
+        .listRowBackground(tray.openRow == snapshot.id ? theme.surfaceSoft : theme.cardBackground)
     }
 }

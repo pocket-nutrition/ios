@@ -7,6 +7,8 @@ import PocketNutritionStrings
 /// The guided-correction form behind a meal row's "Signaler": pick a category, pick the specific error,
 /// type the corrected value, repeat for as many fields as apply, then an optional free comment.
 struct IngredientFeedbackSheet: View {
+    @Environment(\.pnTheme) private var theme
+    @Environment(\.pnGround) private var ground
     let row: MealIngredient
     @Environment(\.dismiss) private var dismiss
 
@@ -71,23 +73,23 @@ struct IngredientFeedbackSheet: View {
         // it on dismiss) — best-effort only, so a slow or failed fetch never blocks the form itself.
         .task { await loadIngredientDetail() }
         // Back from the vault screen, the form opens at once if an account was created or logged in to.
-        .sheet(isPresented: $isShowingVault, onDismiss: { hasAccount = ReportSender.hasAccount }) { VaultView() }
+        .sheet(isPresented: $isShowingVault, onDismiss: { hasAccount = ReportSender.hasAccount }) { VaultView().pnSheet() }
     }
 
     private var accountNeededView: some View {
         VStack(spacing: 12) {
             Text(Strings.active.feedbackAccountTitle)
                 .font(.headline)
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
             Text(Strings.active.feedbackAccountBody)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             Button(Strings.active.feedbackAccountAction) { isShowingVault = true }
                 .buttonStyle(PrimaryButtonStyle())
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(PnColor.surfacePaper.ignoresSafeArea())
+        .background(ground.ignoresSafeArea())
     }
 
     private func loadIngredientDetail() async {
@@ -98,10 +100,10 @@ struct IngredientFeedbackSheet: View {
         VStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.largeTitle)
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
             Text(Strings.active.feedbackSuccess)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -119,14 +121,14 @@ struct IngredientFeedbackSheet: View {
                         HStack {
                             Text(feedbackCorrectionSummary(correction))
                                 .font(.caption)
-                                .foregroundStyle(PnColor.inkDefault)
+                                .foregroundStyle(theme.foreground)
                             Spacer()
                             Button {
                                 feedbackCorrections.remove(at: index)
                                 if feedbackStatus.isError { feedbackStatus = .idle }
                             } label: {
                                 Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(PnColor.inkSoft)
+                                    .foregroundStyle(theme.foregroundSoft)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Strings.active.feedbackRemoveCorrection)
@@ -196,16 +198,16 @@ struct IngredientFeedbackSheet: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Self.feedbackText(error.label))
-                            .foregroundStyle(PnColor.inkDefault)
+                            .foregroundStyle(theme.foreground)
                         if let hint {
                             Text(Strings.active.feedbackCurrent(hint))
                                 .font(.caption2)
-                                .foregroundStyle(PnColor.inkSoft)
+                                .foregroundStyle(theme.foregroundSoft)
                         }
                         if isActive, let help = Strings.active.feedbackHelp(error.code) {
                             Text(help)
                                 .font(.caption)
-                                .foregroundStyle(PnColor.inkSoft)
+                                .foregroundStyle(theme.foregroundSoft)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -245,7 +247,7 @@ struct IngredientFeedbackSheet: View {
         HStack(spacing: 8) {
             switch error.input {
             case .select(let options):
-                Text(label).font(.caption).foregroundStyle(PnColor.inkSoft)
+                Text(label).font(.caption).foregroundStyle(theme.foregroundSoft)
                 Spacer()
                 Picker(label, selection: $feedbackDraftValue) {
                     ForEach(options) { option in
@@ -270,7 +272,7 @@ struct IngredientFeedbackSheet: View {
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)
                 if let suffix {
-                    Text(suffix).font(.caption).foregroundStyle(PnColor.inkSoft)
+                    Text(suffix).font(.caption).foregroundStyle(theme.foregroundSoft)
                 }
             case .text(let placeholder):
                 TextField(placeholder.map(Self.feedbackText) ?? label, text: $feedbackDraftValue, axis: .vertical)
@@ -300,14 +302,14 @@ struct IngredientFeedbackSheet: View {
         if let nutrition = detail?.referenceNutrition {
             feedbackDataRow(t.feedbackTechPer100, feedbackNutritionText(nutrition))
         } else if detail == nil {
-            Text(t.feedbackCurrentDataLoading).font(.caption).foregroundStyle(PnColor.inkSoft)
+            Text(t.feedbackCurrentDataLoading).font(.caption).foregroundStyle(theme.foregroundSoft)
         }
     }
 
     private func feedbackDataRow(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption2).foregroundStyle(PnColor.inkSoft)
-            Text(value).font(.caption).foregroundStyle(PnColor.inkDefault).textSelection(.enabled)
+            Text(label).font(.caption2).foregroundStyle(theme.foregroundSoft)
+            Text(value).font(.caption).foregroundStyle(theme.foreground).textSelection(.enabled)
         }
     }
 

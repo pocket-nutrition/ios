@@ -7,6 +7,7 @@ import PocketNutritionCore
 /// "Utiliser un autre serveur" to point the app at another one. No key and no trust line: this server never
 /// receives photos or recordings. Same storage and validation as before (`ApiSettings`).
 struct NutritionServerView: View {
+    @Environment(\.pnTheme) private var theme
 
     /// Prefilled with whatever was last saved, valid or not — see `ApiSettings.customRawValue`.
     @State private var addressInput: String = ApiSettings.customRawValue ?? ""
@@ -18,13 +19,13 @@ struct NutritionServerView: View {
         let t = Strings.active
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ServerScreenTitle(text: t.serversNutritionTitle)
+                ServerScreenTitle(text: t.serversNutritionTitle, bleed: 20, below: 16)
                 VStack(alignment: .leading, spacing: 12) {
                     ServerAddressHeader(host: host, status: status)
                     Divider()
                     Text(t.serversNutritionBody)
                         .font(.footnote)
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -39,8 +40,10 @@ struct NutritionServerView: View {
                 }
             }
             .padding(20)
+            .pnHeaderBand(overlapsCard: false)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .serverScreenNavigation(t.serversNutritionTitle)
         // A server link was accepted over this screen: the field too, or saving it would undo it.
         .onChange(of: ServerLinkFlow.shared.revision) { _, _ in
@@ -68,7 +71,7 @@ struct NutritionServerView: View {
         if isAddressInvalid {
             Text(t.serversAddressInvalidNutrition)
                 .font(.footnote)
-                .foregroundStyle(PnColor.statusBad)
+                .foregroundStyle(theme.danger)
         }
         Button(t.serversUseAddress) { apply() }
             .buttonStyle(PrimaryButtonStyle())

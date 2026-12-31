@@ -30,6 +30,7 @@ import PocketNutritionCore
 /// for unit steps** — recomputing a weight here instead of calling it would reintroduce exactly the bug
 /// its vectors exist to catch.
 struct PortionLadder: View {
+    @Environment(\.pnTheme) private var theme
     @Binding var row: MealIngredient
     /// Reported up to `MealBuilderView`, which uses it to hide the bottom total/save bar while typing:
     /// that bar showing a kcal total that is about to change, plus a save button, was itself "too much
@@ -161,19 +162,19 @@ struct PortionLadder: View {
 
             Text(row.displayUnit == "ml" ? "mL" : "g")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
 
             Image(systemName: "pencil")
                 .font(.caption)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             Spacer(minLength: 0)
         }
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
-        .background(PnColor.surfaceCream)
+        .background(theme.surfaceSoft)
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(PnColor.inkLine, lineWidth: 1)
+                .stroke(theme.hairline, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(Rectangle())
@@ -234,11 +235,11 @@ struct PortionLadder: View {
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .padding(.horizontal, 6)
-                .background(isOn ? PnRole.buttonPrimaryBackground : PnColor.surfaceCream)
-                .foregroundStyle(isOn ? PnRole.buttonPrimaryForeground : PnColor.inkDefault)
+                .background(isOn ? theme.actionBackground : theme.surfaceSoft)
+                .foregroundStyle(isOn ? theme.actionForeground : theme.foreground)
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(isOn ? Color.clear : PnColor.inkLine, lineWidth: 1)
+                        .stroke(isOn ? Color.clear : theme.hairline, lineWidth: 1)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
@@ -274,6 +275,7 @@ struct PortionLadder: View {
 /// and gone. VoiceOver still activates it as a button via the added trait, and a quick tap there
 /// resolves to a single press-then-release, which fires `step` exactly once.
 private struct HoldRepeatStepButton: View {
+    @Environment(\.pnTheme) private var theme
     let systemName: String
     let label: String
     let disabled: Bool
@@ -288,11 +290,11 @@ private struct HoldRepeatStepButton: View {
         Image(systemName: systemName)
             .font(.title2.weight(.bold))
             .frame(width: 48, height: 48)
-            .background(PnColor.surfaceCream)
-            .foregroundStyle(disabled ? PnColor.inkSoft.opacity(0.4) : PnColor.inkDefault)
+            .background(theme.surfaceSoft)
+            .foregroundStyle(disabled ? theme.foregroundSoft.opacity(0.4) : theme.foreground)
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(PnColor.inkLine, lineWidth: 1)
+                    .stroke(theme.hairline, lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

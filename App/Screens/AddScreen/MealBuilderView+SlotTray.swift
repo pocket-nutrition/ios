@@ -37,7 +37,7 @@ extension MealBuilderView {
         .padding(.bottom, 12)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
-                .fill(PnColor.surfaceCard)
+                .fill(theme.cardBackground)
                 .shadow(color: .black.opacity(0.08), radius: 12, y: -2)
                 .ignoresSafeArea(edges: .bottom))
         .animation(.easeOut(duration: 0.2), value: isStripWeightFocused)
@@ -65,7 +65,7 @@ extension MealBuilderView {
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .font(.subheadline)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("tray-summary")
         HStack(alignment: .center, spacing: 12) {
@@ -93,15 +93,15 @@ extension MealBuilderView {
                     formatWhole($0.energyKcal, lang: lang, minimum: $0.minimum.contains("energyKcal"))
                 } ?? formatWhole(0, lang: lang))
                     .font(.system(.title, design: .serif))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .monospacedDigit()
                 Text("kcal")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                 if let waiting = waitingLine {
                     Text(waiting)
                         .font(.subheadline)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                 }
             }
             // Typed calorie figures and foods still "en calcul…": no macros known, never "P 0 g".

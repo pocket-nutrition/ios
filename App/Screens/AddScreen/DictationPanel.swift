@@ -11,6 +11,7 @@ import PocketNutritionCore
 /// From 50 s the ring and "encore N s" turn amber and the hint says the clip stops and sends at 60 s; VoiceOver
 /// hears it once.
 struct DictationPanel: View {
+    @Environment(\.pnTheme) private var theme
     let slot: MealSlot
     let recorder: VoiceRecorder
     let send: () -> Void
@@ -24,7 +25,7 @@ struct DictationPanel: View {
     var body: some View {
         let t = Strings.active
         ZStack(alignment: .bottom) {
-            PnRole.dialogScrim
+            theme.scrim
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             VStack(spacing: 16) {
@@ -40,7 +41,7 @@ struct DictationPanel: View {
                     Button(action: erase) {
                         Text(t.dictationErase)
                             .font(.body.weight(.medium))
-                            .foregroundStyle(PnColor.statusBad)
+                            .foregroundStyle(theme.danger)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -52,7 +53,7 @@ struct DictationPanel: View {
             .padding(.horizontal, 20)
             .padding(.top, 24)
             .padding(.bottom, 12)
-            .background(PnColor.surfacePaper, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
+            .background(theme.sheetGround, in: RoundedRectangle(cornerRadius: 36, style: .continuous))
             .padding(.horizontal, 8)
             .padding(.bottom, 8)
             .accessibilityElement(children: .contain)
@@ -71,12 +72,12 @@ struct DictationPanel: View {
                 Circle().fill(PnColor.statusBad).frame(width: 10, height: 10).accessibilityHidden(true)
                 Text(t.dictationPanelTitle(t.mealSlotName(slot)))
                     .font(.headline)
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .accessibilityAddTraits(.isHeader)
             }
             Text(isNearLimit ? t.dictationHintLimit : t.dictationHint)
                 .font(.subheadline)
-                .foregroundStyle(isNearLimit ? PnColor.onSoftWarn : PnColor.inkSoft)
+                .foregroundStyle(isNearLimit ? theme.onWarnSoft : theme.foregroundSoft)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -85,6 +86,7 @@ struct DictationPanel: View {
 
 /// The seconds recorded, in a ring that fills up to 60 s: "12 s / sur 60 s", then "52 s / encore 8 s" in amber.
 private struct DictationRing: View {
+    @Environment(\.pnTheme) private var theme
     let label: String
     let elapsed: Double
     let phase: DictationPhase
@@ -97,7 +99,7 @@ private struct DictationRing: View {
         let isWarning = phase != .recording
         let progress = min(1, max(0, elapsed / Double(limit)))
         ZStack {
-            Circle().stroke(PnColor.inkLine, lineWidth: 6)
+            Circle().stroke(theme.hairline, lineWidth: 6)
             Circle()
                 .trim(from: 0, to: progress)
                 .stroke(isWarning ? PnColor.statusWarn : PnColor.brandLeaf,
@@ -107,10 +109,10 @@ private struct DictationRing: View {
             VStack(spacing: 2) {
                 Text(t.dictationSeconds(shown))
                     .font(.system(size: 30, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                 Text(subtitle(shown: shown, limit: limit))
                     .font(.caption.weight(isWarning ? .semibold : .regular))
-                    .foregroundStyle(isWarning ? PnColor.onSoftWarn : PnColor.inkSoft)
+                    .foregroundStyle(isWarning ? theme.onWarnSoft : theme.foregroundSoft)
             }
         }
         .frame(width: 112, height: 112)
@@ -130,6 +132,7 @@ private struct DictationRing: View {
 /// The input level of the last moments, one bar each, newest on the right. With Reduce Motion, one still bar
 /// that only fills to the current level instead of a moving trace. Decorative: hidden from VoiceOver.
 private struct DictationLevelMeter: View {
+    @Environment(\.pnTheme) private var theme
     let levels: [Double]
     let isCalm: Bool
 
@@ -137,7 +140,7 @@ private struct DictationLevelMeter: View {
         Group {
             if isCalm {
                 Capsule()
-                    .fill(PnColor.inkLine)
+                    .fill(theme.hairline)
                     .overlay(alignment: .leading) {
                         GeometryReader { geometry in
                             Capsule()

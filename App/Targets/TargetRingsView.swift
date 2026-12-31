@@ -9,6 +9,7 @@ import SwiftUI
 /// coverage (a meal without a figure) draws a lighter fill. A nutrient no meal of the day knows draws an
 /// empty, dashed ring with no percentage: unknown is never 0 %.
 struct TargetRing: View {
+    @Environment(\.pnTheme) private var theme
     let progress: NutrientProgress
     let target: DayTarget?
     var diameter: CGFloat = 46
@@ -28,9 +29,9 @@ struct TargetRing: View {
         let lap = isWithinRange ? 0 : min(max(fraction - 1, 0), 1)
         ZStack {
             if progress.isUnknown {
-                Circle().stroke(PnColor.inkLine, style: StrokeStyle(lineWidth: lineWidth * 0.5, dash: [3, 3]))
+                Circle().stroke(theme.hairline, style: StrokeStyle(lineWidth: lineWidth * 0.5, dash: [3, 3]))
             } else {
-                Circle().stroke(PnColor.surfaceCream, lineWidth: lineWidth)
+                Circle().stroke(theme.surfaceSoft, lineWidth: lineWidth)
             }
             Circle()
                 .trim(from: 0, to: first)
@@ -40,12 +41,12 @@ struct TargetRing: View {
             if lap > 0 {
                 Circle()
                     .trim(from: 0, to: lap)
-                    .stroke(PnColor.inkSoft.opacity(0.4), style: StrokeStyle(lineWidth: lineWidth * 0.6, lineCap: .round))
+                    .stroke(theme.foregroundSoft.opacity(0.4), style: StrokeStyle(lineWidth: lineWidth * 0.6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             Text(progress.isUnknown ? "–" : progress.percent.map { "\($0)" } ?? "–")
                 .font(.system(size: diameter * 0.26, weight: .semibold, design: .rounded))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .monospacedDigit()
                 .minimumScaleFactor(0.6)
         }
@@ -57,6 +58,7 @@ struct TargetRing: View {
 /// The rings of one journal day, in watch-list order. Nutrients with no target get no ring: today's value
 /// against the person's own usual instead ("Salt 6.2 g · usual 5.1 g").
 struct DayRingsRow: View {
+    @Environment(\.pnTheme) private var theme
     let day: String
     let reader: TargetsReader
     let keys: [String]
@@ -72,7 +74,7 @@ struct DayRingsRow: View {
 
         VStack(alignment: .leading, spacing: 10) {
             if case .unsupported(let reason, _) = outcome {
-                Text(s.targetsUnsupported(reason)).font(.caption).foregroundStyle(PnColor.inkSoft)
+                Text(s.targetsUnsupported(reason)).font(.caption).foregroundStyle(theme.foregroundSoft)
             }
             if !ringed.isEmpty {
                 // All rings at a glance when they fit, shared evenly across the width; a long watch list
@@ -107,12 +109,12 @@ struct DayRingsRow: View {
             TargetRing(progress: p, target: target)
             Text(NutrientDisplay.ringName(p.nutrientKey, s))
                 .font(.caption2.weight(.medium))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .lineLimit(1)
             Text(NutrientDisplay.ringTotal(p, lang: lang)
                  ?? (p.isUnknown ? s.dayDetailUnknownValue : "–"))
                 .font(.caption2)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .monospacedDigit()
             if NutrientDisplay.isLimit(target) {
                 Text(s.dayCardLimit.uppercased())
@@ -120,8 +122,8 @@ struct DayRingsRow: View {
                     .tracking(0.5)
                     .padding(.horizontal, 4)
                     .padding(.vertical, 1)
-                    .foregroundStyle(PnColor.inkSoft)
-                    .overlay(Capsule().stroke(PnColor.inkLine))
+                    .foregroundStyle(theme.foregroundSoft)
+                    .overlay(Capsule().stroke(theme.hairline))
             }
         }
         .frame(minWidth: 58)
@@ -135,6 +137,6 @@ struct DayRingsRow: View {
         if let average = comparison.average {
             text += " · " + s.targetsUsual(NutrientDisplay.formatForRing(average, key: p.nutrientKey, unit: p.unit, lang: lang))
         }
-        return Text(text).font(.caption).foregroundStyle(PnColor.inkSoft)
+        return Text(text).font(.caption).foregroundStyle(theme.foregroundSoft)
     }
 }

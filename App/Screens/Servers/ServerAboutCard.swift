@@ -11,6 +11,7 @@ import PocketNutritionCore
 /// The privacy link goes through the same confirmation as a message's "En savoir plus": the address is the
 /// server's, so the person sees it before leaving the app.
 struct ServerAboutCard: View {
+    @Environment(\.pnTheme) private var theme
 
     let card: ServerCard
     /// The host of the server address set here, which names the server in "Présenté par" and the link confirmation.
@@ -27,31 +28,31 @@ struct ServerAboutCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(t.recognitionServerAboutTitle)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 8)
                     ServerStatusChip(address: status)
                 }
                 Label(t.serversCardFrom(host), systemImage: "server.rack")
                     .font(.caption)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .labelStyle(ServerSourceLabelStyle())
             }
             Divider()
             if let name = card.name {
                 Text(name)
                     .font(.headline)
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
             }
             if let operatorName = card.operatorName {
                 Text(operatorName)
                     .font(.footnote)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
             if let description = card.description {
                 Text(description)
                     .font(.footnote)
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
             }
             if let url = card.privacyURL {
                 Button {
@@ -63,13 +64,13 @@ struct ServerAboutCard: View {
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(PnColor.brandLeaf)
+                .foregroundStyle(theme.accent)
                 .accessibilityIdentifier("server-about-privacy")
             }
             if let version = card.version {
                 Text(t.recognitionServerVersion(version))
                     .font(.caption)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

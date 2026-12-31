@@ -6,6 +6,7 @@ import SwiftUI
 
 /// Settings → Daily targets: the questionnaire, the targets and watch list, the explanation and the weight.
 struct TargetsSettingsView: View {
+    @Environment(\.pnTheme) private var theme
     @Environment(TargetsStore.self) private var targets
     @Environment(ReferenceIntakesStore.self) private var reference
     @Environment(JournalStore.self) private var journal
@@ -16,7 +17,8 @@ struct TargetsSettingsView: View {
         let reader = TargetsReader(journal: journal, targets: targets, reference: reference)
         List {
             if reference.rows == nil {
-                Section { Text(s.targetsNeedConnection).font(.footnote).foregroundStyle(PnColor.inkSoft) }
+                Section { Text(s.targetsNeedConnection).font(.footnote).foregroundStyle(theme.foregroundSoft) }
+                    .listRowBackground(theme.cardBackground)
             }
             Section {
                 Button(targets.profiles.isEmpty ? s.targetsSetMine : s.targetsEditAnswers) { isShowingQuestionnaire = true }
@@ -24,23 +26,27 @@ struct TargetsSettingsView: View {
                 NavigationLink(s.targetsExplanationTitle) { ExplanationView(day: targets.today, reader: reader) }
                 NavigationLink(s.weightTitle) { WeightView() }
             }
-            .listRowBackground(PnColor.surfaceCard)
-            Section { Text(s.targetsNotMedicalAdvice).font(.footnote).foregroundStyle(PnColor.inkSoft) }
+            .listRowBackground(theme.cardBackground)
+            Section { Text(s.targetsNotMedicalAdvice).font(.footnote).foregroundStyle(theme.foregroundSoft) }
+                .listRowBackground(theme.cardBackground)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(PnColor.surfacePaper)
+        .pnListHeaderBand()
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(s.targetsDailyTitle)
         // The serif large title, as Nutriments affichés and Android's targets pages: never cut at 375 pt.
         .navigationBarTitleDisplayMode(.large)
         .task { await reference.refreshIfStale() }
-        .sheet(isPresented: $isShowingQuestionnaire) { QuestionnaireView() }
+        .sheet(isPresented: $isShowingQuestionnaire) { QuestionnaireView().pnSheet() }
     }
 }
 
 /// The preset picker, the watch list (show, hide, reorder) and, per nutrient, its target with "Edit" and
 /// "Reset to EFSA" (spec 05 §5).
 struct TargetsScreen: View {
+    @Environment(\.pnTheme) private var theme
     @Environment(TargetsStore.self) private var targets
     @Environment(ReferenceIntakesStore.self) private var reference
     @Environment(JournalStore.self) private var journal
@@ -67,17 +73,18 @@ struct TargetsScreen: View {
                 }
                 if preset?.isMedical == true {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(s.presetsMedicalBanner).font(.footnote).foregroundStyle(PnColor.inkDefault)
+                        Text(s.presetsMedicalBanner).font(.footnote).foregroundStyle(theme.foreground)
                         Button(s.presetsMedicalAction) { editing = preset?.leadKey ?? watched.first }
                             .font(.footnote.weight(.semibold))
                     }
                     .padding(.vertical, 4)
-                    .listRowBackground(PnColor.hueGoldSoft)
+                    .listRowBackground(theme.goldSoft)
                 }
                 if reference.rows == nil {
-                    Text(s.targetsNeedConnection).font(.footnote).foregroundStyle(PnColor.inkSoft)
+                    Text(s.targetsNeedConnection).font(.footnote).foregroundStyle(theme.foregroundSoft)
                 }
             }
+            .listRowBackground(theme.cardBackground)
             Section(s.targetsWatchShown) {
                 ForEach(watched, id: \.self) { key in
                     row(key, target: dayTargets[key], s: s, lang: lang)
@@ -98,32 +105,37 @@ struct TargetsScreen: View {
                         Button {
                             targets.setWatchKeys(watched + [key])
                         } label: {
-                            Image(systemName: "plus.circle.fill").foregroundStyle(PnColor.brandLeaf)
+                            Image(systemName: "plus.circle.fill").foregroundStyle(theme.accent)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(s.targetsWatchShown)
                     }
                 }
             }
+            .listRowBackground(theme.cardBackground)
             if !targets.currentOverrides.isEmpty {
                 Section {
                     Button(s.targetsResetAll) { targets.resetAllOverrides() }
                 }
+                .listRowBackground(theme.cardBackground)
             }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(PnColor.surfacePaper)
+        .pnListHeaderBand(overlapsCard: false)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(s.targetsScreenTitle)
         // The serif large title, as Nutriments affichés and Android's targets pages: never cut at 375 pt.
         .navigationBarTitleDisplayMode(.large)
-        .toolbar { EditButton() }
+        .toolbar { PnBarControls { ToolbarItem(placement: .primaryAction) { EditButton().pnBarControl() } } }
         .sheet(item: Binding(get: { editing.map(EditingKey.init) }, set: { editing = $0?.key })) { item in
             OverrideEditor(key: item.key, current: targets.currentOverrides[item.key] ?? dayTargets[item.key].map {
                 TargetOverride(min: $0.min, max: $0.max)
             }) { value in
                 targets.setOverride(item.key, value)
             }
+            .pnSheet()
         }
     }
 
@@ -134,11 +146,11 @@ struct TargetsScreen: View {
                 if target?.overridden == true {
                     Text(s.targetsOverridden).font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(PnColor.brandCarrotSoft, in: Capsule())
+                        .background(theme.carrotSoft, in: Capsule())
                 }
             }
             Text(target.map { "\(NutrientDisplay.targetText($0, lang: lang)) · \(NutrientDisplay.kind($0, s))" } ?? s.targetsKindNone)
-                .font(.caption).foregroundStyle(PnColor.inkSoft)
+                .font(.caption).foregroundStyle(theme.foregroundSoft)
             HStack(spacing: 16) {
                 Button(s.targetsEdit) { editing = key }
                 if target?.overridden == true {
@@ -147,10 +159,10 @@ struct TargetsScreen: View {
             }
             .font(.caption.weight(.semibold))
             .buttonStyle(.borderless)
-            .foregroundStyle(PnColor.brandLeafDeep)
+            .foregroundStyle(theme.tint)
         }
         .padding(.vertical, 2)
-        .listRowBackground(PnColor.surfaceCard)
+        .listRowBackground(theme.cardBackground)
     }
 
     private struct EditingKey: Identifiable {
@@ -227,6 +239,7 @@ struct OverrideEditor: View {
 /// "How is this calculated": one row per target with its value, EFSA value kind, sources and inputs; our own
 /// choices labelled as ours; the profile's last update; not medical advice.
 struct ExplanationView: View {
+    @Environment(\.pnTheme) private var theme
     let day: String
     let reader: TargetsReader
 
@@ -244,10 +257,10 @@ struct ExplanationView: View {
 
         List {
             if outcome == .needsTable {
-                Section { Text(s.targetsNeedConnection).font(.footnote) }
+                Section { Text(s.targetsNeedConnection).font(.footnote) }.listRowBackground(theme.cardBackground)
             }
             if case .unsupported(let reason, _) = outcome {
-                Section { Text(s.targetsUnsupported(reason)).font(.footnote) }
+                Section { Text(s.targetsUnsupported(reason)).font(.footnote) }.listRowBackground(theme.cardBackground)
             }
             Section(s.explanationInputs) {
                 if let profile {
@@ -261,26 +274,32 @@ struct ExplanationView: View {
                     Text(s.explanationBasis(profile.basis))
                     Text(s.explanationSituation(situationText(profile, s)))
                     if let updated = targets.profiles.last(where: { $0.effectiveFrom <= day })?.effectiveFrom {
-                        Text(s.explanationProfileUpdated(formatDay(updated, lang: lang))).foregroundStyle(PnColor.inkSoft)
+                        Text(s.explanationProfileUpdated(formatDay(updated, lang: lang))).foregroundStyle(theme.foregroundSoft)
                     }
                 } else {
-                    Text(s.targetsNoProfile).foregroundStyle(PnColor.inkSoft)
+                    Text(s.targetsNoProfile).foregroundStyle(theme.foregroundSoft)
                 }
             }
             .font(.footnote)
+            .listRowBackground(theme.cardBackground)
             ForEach(list, id: \.nutrientKey) { target in
                 Section(NutrientDisplay.ringName(target.nutrientKey, s)) {
                     targetRow(target, basis: bases[target.nutrientKey], efsa: computed[target.nutrientKey], s: s, lang: lang)
                 }
+                .listRowBackground(theme.cardBackground)
             }
             Section(s.explanationChoicesTitle) {
                 ForEach(s.explanationChoices, id: \.self) { Text($0).font(.footnote) }
             }
-            Section { Text(s.targetsNotMedicalAdvice).font(.footnote).foregroundStyle(PnColor.inkSoft) }
+            .listRowBackground(theme.cardBackground)
+            Section { Text(s.targetsNotMedicalAdvice).font(.footnote).foregroundStyle(theme.foregroundSoft) }
+                .listRowBackground(theme.cardBackground)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(PnColor.surfacePaper)
+        .pnListHeaderBand(overlapsCard: false)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(s.targetsExplanationTitle)
         // The serif large title, as Nutriments affichés and Android's targets pages: never cut at 375 pt.
         .navigationBarTitleDisplayMode(.large)
@@ -290,31 +309,31 @@ struct ExplanationView: View {
     private func targetRow(_ target: DayTarget, basis: TargetBasis?, efsa: NutrientTarget?, s: AppTexts, lang: String) -> some View {
         HStack {
             Text(NutrientDisplay.targetText(target, lang: lang)).font(.subheadline.weight(.semibold))
-            Text(NutrientDisplay.kind(target, s)).font(.caption).foregroundStyle(PnColor.inkSoft)
+            Text(NutrientDisplay.kind(target, s)).font(.caption).foregroundStyle(theme.foregroundSoft)
             Spacer()
             if target.overridden {
                 Text(s.targetsOverridden).font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(PnColor.brandCarrotSoft, in: Capsule())
+                    .background(theme.carrotSoft, in: Capsule())
             }
         }
         if target.overridden {
-            Text(s.explanationOverriddenNote).font(.caption).foregroundStyle(PnColor.inkSoft)
+            Text(s.explanationOverriddenNote).font(.caption).foregroundStyle(theme.foregroundSoft)
             if let efsa {
                 Text("EFSA · \(NutrientDisplay.targetText(DayTarget(efsa, overridden: false), lang: lang))")
-                    .font(.caption).foregroundStyle(PnColor.inkSoft)
+                    .font(.caption).foregroundStyle(theme.foregroundSoft)
             }
             if day == targets.today {
                 Button(s.targetsReset) { targets.setOverride(target.nutrientKey, nil) }
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
             }
         }
         ForEach(basis?.kinds ?? [], id: \.self) { kind in
-            Text(s.valueKindName(kind)).font(.caption).foregroundStyle(PnColor.inkSoft)
+            Text(s.valueKindName(kind)).font(.caption).foregroundStyle(theme.foregroundSoft)
         }
         if let ul = target.upperLimit {
-            Text("UL \(NutrientDisplay.format(ul, unit: target.unit, lang: lang))").font(.caption).foregroundStyle(PnColor.inkSoft)
+            Text("UL \(NutrientDisplay.format(ul, unit: target.unit, lang: lang))").font(.caption).foregroundStyle(theme.foregroundSoft)
         }
         ForEach(target.sources, id: \.self) { link in
             if let url = URL(string: link), url.scheme == "https" {

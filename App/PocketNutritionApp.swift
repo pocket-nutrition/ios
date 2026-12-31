@@ -29,7 +29,7 @@ struct PocketNutritionApp: App {
     init() {
         // Before anything reads the Keychain: a reinstall must not inherit the previous install's session.
         VaultFreshInstall.purgeKeychainIfNeeded()
-        Self.useSerifLargeTitles()
+        NavigationBarStyle.apply(ThemeSettings.shared.current)
         let journal = JournalStore()
         _journal = State(initialValue: journal)
         // Pins made before favourites carried a portion get the portion of the food's latest use.
@@ -61,16 +61,6 @@ struct PocketNutritionApp: App {
             store.isBlocked ? nil : captureRecordIdsAwaitingImport(store.entries)
         }
         _recognition = State(initialValue: recognition)
-    }
-
-    /// Every tab's large title in the serif (New York, decision 9), as Aujourd'hui's was drawn by hand: the
-    /// system bar then swaps it for its small sans title once the page scrolls, on all four tabs alike.
-    private static func useSerifLargeTitles() {
-        let base = UIFont.preferredFont(forTextStyle: .largeTitle)
-        let serif = base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: 0) } ?? base
-        UINavigationBar.appearance().largeTitleTextAttributes = [
-            .font: serif, .foregroundColor: UIColor(PnColor.inkDefault),
-        ]
     }
 
     var body: some Scene {
@@ -130,11 +120,6 @@ struct PocketNutritionApp: App {
                         break
                     }
                 }
-                // PnColor is a fixed light palette with no dark variants (matches Android's
-                // light-only theme). Without pinning this, system Dark Mode flips automatic
-                // colors (nav title, text field text, status bar) to white while our custom
-                // backgrounds stay light, making titles unreadable.
-                .preferredColorScheme(.light)
                 // The launch animation plays over the tabs, which are already built and loading
                 // beneath it.
                 .overlay { LaunchOverlay() }

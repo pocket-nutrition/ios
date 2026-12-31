@@ -139,7 +139,7 @@ extension MealBuilderView {
             AddSection(title: t.addScreenPillProducts) {
                 rows(sections.products) { suggestionRow($0, showsProductBadge: false) }
                 if let count = sections.seeAllProducts {
-                    Divider().overlay(PnColor.inkLine)
+                    Divider().overlay(theme.hairline)
                     seeAllProductsRow(count)
                 }
             }
@@ -155,11 +155,11 @@ extension MealBuilderView {
             HStack {
                 Text(Strings.active.addScreenSeeAllProducts(count))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 48)
@@ -182,7 +182,7 @@ extension MealBuilderView {
         if let searchError {
             Text(Strings.active.errorsPrefix(searchError))
                 .font(.footnote)
-                .foregroundStyle(PnColor.onSoftBad)
+                .foregroundStyle(theme.onBadSoft)
                 .padding(.horizontal, 4)
         } else if isEmpty && !isSearching && searchedQuery == query.trimmingCharacters(in: .whitespacesAndNewlines) {
             emptyLine(Strings.active.searchNoResults)
@@ -216,7 +216,7 @@ extension MealBuilderView {
         .overlay(alignment: .trailing) {
             // Over the screen's last 16 pt, where the unclipped row runs to the edge, and a little before it.
             LinearGradient(
-                colors: [PnColor.surfacePaper.opacity(0), PnColor.surfacePaper], startPoint: .leading,
+                colors: [ground.opacity(0), ground], startPoint: .leading,
                 endPoint: .trailing)
                 .frame(width: Self.pillFadeWidth)
                 .offset(x: 16)
@@ -239,12 +239,12 @@ extension MealBuilderView {
             // 8, not 11: with the counts, "Vendu en magasin" third still ends well inside a 375 pt screen.
             .padding(.horizontal, 8)
             .padding(.vertical, 8)
-            .foregroundStyle(isSelected ? PnRole.filterPillActiveForeground : PnRole.filterPillIdleForeground)
+            .foregroundStyle(isSelected ? theme.actionForeground : theme.foregroundSoft)
             .background(
-                Capsule().fill(isSelected ? PnRole.filterPillActiveBackground : PnRole.filterPillIdleBackground))
+                Capsule().fill(isSelected ? theme.actionBackground : theme.cardBackground))
             .overlay(
                 Capsule().stroke(
-                    isSelected ? PnRole.filterPillActiveBorderColor : PnRole.filterPillIdleBorderColor, lineWidth: 1))
+                    isSelected ? theme.actionBackground : theme.hairline, lineWidth: 1))
             .opacity(isDimmed ? 0.45 : 1)
             .contentShape(Capsule())
         }
@@ -322,13 +322,13 @@ extension MealBuilderView {
     }
 
     private var rowDivider: some View {
-        Divider().overlay(PnColor.inkLine).padding(.leading, 70)
+        Divider().overlay(theme.hairline).padding(.leading, 70)
     }
 
     private func emptyLine(_ text: String) -> some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 24)

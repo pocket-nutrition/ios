@@ -113,6 +113,7 @@ struct MealSummaryModel {
 
 /// The summary card: the ring and the lines beside it, outlined in leaf while it shows one food.
 struct MealSummaryCard: View {
+    @Environment(\.pnTheme) private var theme
     let model: MealSummaryModel
 
     private var lang: String { LanguageSettings.shared.effective }
@@ -128,11 +129,11 @@ struct MealSummaryCard: View {
                 ForEach(model.lines) { line in
                     VStack(spacing: 4) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(line.name).font(.footnote).foregroundStyle(PnColor.inkDefault)
+                            Text(line.name).font(.footnote).foregroundStyle(theme.foreground)
                             Spacer(minLength: 6)
                             Text(figures: line.text)
                                 .font(.footnote)
-                                .foregroundStyle(model.isFood ? PnColor.brandLeafDeep : PnColor.inkSoft)
+                                .foregroundStyle(model.isFood ? theme.tint : theme.foregroundSoft)
                                 .monospacedDigit()
                                 .lineLimit(1)
                         }
@@ -160,22 +161,22 @@ struct MealSummaryCard: View {
         case .meal(let kcal):
             (Text(figures: kcal)
                 .font(.system(model.ring == nil ? .title : .title3, design: .serif))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 + Text(" " + Strings.active.mealPageMealKcal)
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft))
+                .foregroundStyle(theme.foregroundSoft))
                 .monospacedDigit()
         case .food(let name, let kcal):
             HStack(alignment: .firstTextBaseline) {
                 Text(name)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeaf)
+                    .foregroundStyle(theme.accent)
                     .lineLimit(2)
                 if let kcal {
                     Spacer(minLength: 6)
                     Text(figures: kcal)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .monospacedDigit()
                 }
             }
@@ -185,6 +186,7 @@ struct MealSummaryCard: View {
 
 /// The kcal ring: the cream track, the day's part pale, the meal's or the food's part in leaf.
 private struct SummaryRing: View {
+    @Environment(\.pnTheme) private var theme
     let bar: SummaryBar
     let center: String
     let caption: String
@@ -193,7 +195,7 @@ private struct SummaryRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(PnColor.surfaceCream, lineWidth: Self.lineWidth)
+            Circle().stroke(theme.surfaceSoft, lineWidth: Self.lineWidth)
             Circle()
                 .trim(from: 0, to: bar.rest)
                 .stroke(PnColor.brandLeaf.opacity(0.3), style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
@@ -205,13 +207,13 @@ private struct SummaryRing: View {
             VStack(spacing: 0) {
                 Text(figures: center)
                     .font(.system(.title2, design: .serif))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .monospacedDigit()
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                 Text(caption)
                     .font(.caption2)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -225,6 +227,7 @@ private struct SummaryRing: View {
 
 /// A line's thin bar: the day's part pale, the meal's or the food's part in leaf (ink against a limit).
 private struct SummaryLineBar: View {
+    @Environment(\.pnTheme) private var theme
     let bar: SummaryBar
     let isLimit: Bool
 
@@ -232,10 +235,10 @@ private struct SummaryLineBar: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             ZStack(alignment: .leading) {
-                Capsule().fill(PnColor.surfaceCream)
+                Capsule().fill(theme.surfaceSoft)
                 Capsule().fill(PnColor.brandLeaf.opacity(0.3)).frame(width: bar.rest * width)
                 Capsule()
-                    .fill(isLimit ? PnColor.inkDefault : PnColor.brandLeaf)
+                    .fill(isLimit ? theme.foreground : PnColor.brandLeaf)
                     .frame(width: max(0, bar.partEnd - bar.partStart) * width)
                     .offset(x: bar.partStart * width)
             }

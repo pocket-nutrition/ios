@@ -6,6 +6,7 @@ import UIKit
 
 /// The card every vault screen is made of: a green title over its content.
 struct VaultCard<Content: View>: View {
+    @Environment(\.pnTheme) private var theme
     let title: String
     @ViewBuilder let content: Content
 
@@ -13,7 +14,7 @@ struct VaultCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -23,26 +24,28 @@ struct VaultCard<Content: View>: View {
 }
 
 struct VaultParagraph: View {
+    @Environment(\.pnTheme) private var theme
     let text: String
     init(_ text: String) { self.text = text }
 
     var body: some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 struct VaultErrorText: View {
+    @Environment(\.pnTheme) private var theme
     let error: VaultAccountError?
 
     var body: some View {
         if let message = error?.message {
             Text(message)
                 .font(.footnote)
-                .foregroundStyle(PnColor.statusBad)
+                .foregroundStyle(theme.danger)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -51,14 +54,15 @@ struct VaultErrorText: View {
 
 /// A row that opens another screen, like a settings row.
 struct VaultRow: View {
+    @Environment(\.pnTheme) private var theme
     let title: String
     var systemImage: String = "chevron.right"
 
     var body: some View {
         HStack {
-            Text(title).font(.footnote.weight(.medium)).foregroundStyle(PnColor.inkDefault)
+            Text(title).font(.footnote.weight(.medium)).foregroundStyle(theme.foreground)
             Spacer()
-            Image(systemName: systemImage).font(.footnote).foregroundStyle(PnColor.inkSoft)
+            Image(systemName: systemImage).font(.footnote).foregroundStyle(theme.foregroundSoft)
         }
         .contentShape(Rectangle())
         .padding(.vertical, 6)
@@ -72,6 +76,7 @@ struct VaultRow: View {
 /// high and was written over the next row ("Au redémarrage de l’app" over "Verrouiller").
 /// Here the two sit side by side when both fit on one line, and the value goes under the label when not.
 struct VaultMenuPicker<Value: Hashable>: View {
+    @Environment(\.pnTheme) private var theme
     let label: String
     @Binding var selection: Value
     let options: [Value]
@@ -99,13 +104,13 @@ struct VaultMenuPicker<Value: Hashable>: View {
             .padding(.vertical, 6)
             .contentShape(Rectangle())
         }
-        .tint(PnColor.brandLeafDeep)
+        .tint(theme.tint)
         .accessibilityLabel(label)
         .accessibilityValue(text(selection))
     }
 
     private var labelText: some View {
-        Text(label).foregroundStyle(PnColor.inkDefault)
+        Text(label).foregroundStyle(theme.foreground)
     }
 
     private var valueText: some View {
@@ -113,7 +118,7 @@ struct VaultMenuPicker<Value: Hashable>: View {
             Text(text(selection)).fontWeight(.medium)
             Image(systemName: "chevron.up.chevron.down").imageScale(.small)
         }
-        .foregroundStyle(PnColor.brandLeafDeep)
+        .foregroundStyle(theme.tint)
     }
 }
 

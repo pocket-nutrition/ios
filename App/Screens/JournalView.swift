@@ -15,6 +15,7 @@ import PocketNutritionVault
 /// a food diary that forgets is not a diary, and it is the reason the app needs its own privacy copy
 /// rather than the sandbox's "aucune donnée personnelle n'est conservée".
 struct JournalView: View {
+    @Environment(\.pnTheme) private var theme
 
     /// Which days the tab shows.
     enum Scope {
@@ -65,31 +66,35 @@ struct JournalView: View {
                     journalDay
                 }
             }
-            .background(PnColor.surfacePaper)
+            .pnScreen()
             .onChange(of: currentDay.now) { previous, now in
                 selectedDay = followingToday(selected: selectedDay, previousToday: previous, now: now)
             }
-            // Both tabs' titles are the bar's serif large title (decision 9; see PocketNutritionApp).
+            // Both tabs' titles are the bar's serif large title (decision 9; see NavigationBarStyle).
             .navigationTitle(scope == .today ? Strings.active.todayTitle : Strings.active.tabsJournal)
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                // About and Settings left this bar for the Réglages tab.
-                if scope == .all {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            isPickingDate = true
-                        } label: {
-                            Label(Strings.active.journalDayCalendarA11y, systemImage: "calendar")
+                PnBarControls {
+                    // About and Settings left this bar for the Réglages tab.
+                    if scope == .all {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                isPickingDate = true
+                            } label: {
+                                Label(Strings.active.journalDayCalendarA11y, systemImage: "calendar")
+                            }
+                            .pnBarControl(icon: true)
                         }
                     }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: addMeal) {
-                        Label(Strings.active.journalAdd, systemImage: "plus")
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(action: addMeal) {
+                            Label(Strings.active.journalAdd, systemImage: "plus")
+                        }
+                        .pnBarControl(icon: true)
                     }
                 }
             }
-            .sheet(isPresented: $isPickingDate) { datePicker }
+            .sheet(isPresented: $isPickingDate) { datePicker.pnSheet() }
             .fullScreenCover(item: $composerTarget) { target in
                 switch target {
                 case .capture(let entry):
@@ -102,6 +107,7 @@ struct JournalView: View {
                         name: name, servings: servings, items: source.items.compactMap(DishItem.init(item:)),
                         kcalTotal: source.items.loggedKcalTotal)
                 }
+                .pnSheet()
             }
             // Captures in the journal move on by themselves: sending, then following each ticket.
             .onAppear {
@@ -111,12 +117,12 @@ struct JournalView: View {
                 isVaultLinked = VaultInbox.live() != nil
             }
             .sheet(isPresented: $isShowingVault, onDismiss: { isVaultLinked = VaultInbox.live() != nil }) {
-                VaultView()
+                VaultView().pnSheet()
             }
             .sheet(item: $detailDay) { day in
-                DayDetailView(day: day.id, reader: targetsReader)
+                DayDetailView(day: day.id, reader: targetsReader).pnSheet()
             }
-            .sheet(isPresented: $isShowingQuestionnaire) { QuestionnaireView() }
+            .sheet(isPresented: $isShowingQuestionnaire) { QuestionnaireView().pnSheet() }
             .navigationDestination(for: MealPageTarget.self) { target in
                 MealPageView(target: target, saveDish: { dishItems = DishItems(items: $0) })
             }
@@ -138,8 +144,7 @@ struct JournalView: View {
     /// Centred when it fits, scrolled on a small screen or with large text.
     private var emptyState: some View {
         ViewThatFits(in: .vertical) {
-            emptyStateContent
-                .frame(maxHeight: .infinity)
+            emptyStateContent.pnFittingPage()
             ScrollView { emptyStateContent }
         }
     }
@@ -149,7 +154,7 @@ struct JournalView: View {
             Text("🥗").font(.system(size: 44))
             Text(Strings.active.journalEmpty)
                 .font(.subheadline)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .multilineTextAlignment(.center)
             waysToLog
             Button(Strings.active.journalAdd, action: addMeal)
@@ -158,14 +163,14 @@ struct JournalView: View {
             if isTargetsEnabled && !targets.isConfigured {
                 Button(Strings.active.targetsSetMine) { isShowingQuestionnaire = true }
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                     .accessibilityIdentifier("set-my-targets")
             }
             // Shown on the empty state rather than buried in a settings screen: the one moment the
             // user is deciding whether to trust the app with a diary is before they start one.
             Text(Strings.active.journalPrivacy)
                 .font(.caption)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .multilineTextAlignment(.center)
                 .padding(.top, 8)
         }
@@ -187,20 +192,20 @@ struct JournalView: View {
         return VStack(alignment: .leading, spacing: 12) {
             Text(t.journalWaysTitle)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
             ForEach(ways, id: \.icon) { way in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: way.icon)
-                        .foregroundStyle(PnColor.brandLeafDeep)
+                        .foregroundStyle(theme.tint)
                         .frame(width: 22)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(way.title)
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PnColor.inkDefault)
+                            .foregroundStyle(theme.foreground)
                         Text(way.detail)
                             .font(.footnote)
-                            .foregroundStyle(PnColor.inkSoft)
+                            .foregroundStyle(theme.foregroundSoft)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -219,17 +224,17 @@ struct JournalView: View {
         return VStack(alignment: .leading, spacing: 8) {
             Label(t.journalVaultCardTitle, systemImage: "lock.shield")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
             Text(t.journalVaultCardBody)
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button(t.journalVaultCardAction) { isShowingVault = true }
                     .buttonStyle(PrimaryButtonStyle())
                 Button(t.journalVaultCardLater) { isVaultCardDismissed = true }
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -253,7 +258,7 @@ struct JournalView: View {
                 if recognitionStore.isBlocked || !recognitionStore.unsavedClips.isEmpty {
                     storageBanner
                         .padding(14)
-                        .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .padding(.top, 10)
                 }
             },
@@ -261,7 +266,7 @@ struct JournalView: View {
                 // The four ways to log live in the add screen's tiles now (step 5); the privacy line stays.
                 Text(Strings.active.journalPrivacy)
                     .font(.caption)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 8)
             })
@@ -296,7 +301,7 @@ struct JournalView: View {
                 if recognitionStore.isBlocked || !recognitionStore.unsavedClips.isEmpty {
                     storageBanner
                         .padding(14)
-                        .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .padding(.bottom, 10)
                 }
                 if !isVaultLinked && !isVaultCardDismissed {
@@ -349,7 +354,7 @@ struct JournalView: View {
     /// Recordings or photos that could not be stored: never hidden behind an empty-looking journal.
     private var storageBanner: some View {
         HStack(spacing: 12) {
-            Text(Strings.active.voiceStorageUnavailable).font(.footnote).foregroundStyle(PnColor.inkDefault)
+            Text(Strings.active.voiceStorageUnavailable).font(.footnote).foregroundStyle(theme.foreground)
             Spacer(minLength: 0)
             Button(Strings.active.errorsRetry) {
                 recognitionStore.retryUnsavedClips().forEach { recognition.track($0.localId) }
@@ -388,25 +393,18 @@ private struct TargetsDay: Identifiable {
     let id: String
 }
 
-/// The one filled button style in the app, from the design tokens rather than SwiftUI defaults.
 extension View {
-    /// The design system's card: white fill, rounded corner, **and a hairline border**.
+    /// The design system's card: white fill, rounded corner, and what marks its edge on the screen's ground.
     ///
-    /// The border is not decoration. `surfaceCard` is #FFFFFF and `surfacePaper` is #FAF7F0, which is a
-    /// contrast ratio of **1.07:1** — indistinguishable. Every card in the app was therefore a white
-    /// shape on a white background with nothing marking where it began or ended, which is what makes a
-    /// screen read as "white on white" even when all its text passes contrast comfortably.
+    /// The edge is not decoration. A white card on a ground almost as light as itself (about 1.07:1 on paper)
+    /// has nothing marking where it begins or ends, which is what makes a screen read as "white on white"
+    /// even when all its text passes contrast comfortably. Each theme marks it its own way: a hairline
+    /// (`cardBorder`) or a soft shadow (`cardShadow…`). Both are always drawn, and in each theme one of the
+    /// two is transparent.
     ///
-    /// `pocket-nutrition-design` had this right all along and the app simply dropped it:
-    /// `.card { background:#fff; border:1px solid var(--line); … }`. `inkLine` is that `--line`, the
-    /// same token the row dividers already use. A boundary only has to be perceivable, not legible, so
-    /// the 1.40:1 it lands at against the card is doing its job.
+    /// For a card on the ground only. A card inside a card, or on a tinted surface, keeps what it has.
     func pnCard(cornerRadius: CGFloat = 14) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return self
-            .background(PnColor.surfaceCard)
-            .clipShape(shape)
-            .overlay(shape.stroke(PnColor.inkLine, lineWidth: 1))
+        modifier(PnCardModifier(cornerRadius: cornerRadius))
     }
 
     /// The design system's text input, including its focus state.
@@ -419,16 +417,55 @@ extension View {
     ///
     /// Radius is `PnRadius.small` (10 pt), not the card's 18: the deck gives inputs their own radius,
     /// and reusing the card's made the Android and iOS fields visibly different shapes.
-    func pnInput(focused: Bool) -> some View {
+    ///
+    /// `onGround`: the field sits directly on the screen's ground, as a search field does, and so takes the
+    /// card's edge and shadow. A field inside a card keeps its hairline, or it would vanish.
+    func pnInput(focused: Bool, onGround: Bool = false) -> some View {
+        modifier(PnInputModifier(focused: focused, onGround: onGround))
+    }
+}
+
+private struct PnCardModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.pnTheme) private var theme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background(theme.cardBackground)
+            .clipShape(shape)
+            .overlay(shape.stroke(theme.cardBorder, lineWidth: 1))
+            .pnCardShadow()
+    }
+}
+
+extension View {
+    /// The theme's card shadow, after the card's clip. The token counts the blur as CSS does: twice the radius.
+    func pnCardShadow() -> some View { modifier(PnCardShadowModifier()) }
+}
+
+private struct PnCardShadowModifier: ViewModifier {
+    @Environment(\.pnTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content.shadow(
+            color: theme.cardShadowColor, radius: theme.cardShadowBlur / 2, x: 0, y: theme.cardShadowOffsetY)
+    }
+}
+
+private struct PnInputModifier: ViewModifier {
+    let focused: Bool
+    let onGround: Bool
+    @Environment(\.pnTheme) private var theme
+
+    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: PnRadius.small, style: .continuous)
-        return self
-            .background(PnRole.inputDefaultBackground)
+        let idleBorder = onGround ? theme.fieldBorder : theme.hairline
+        content
+            .background(theme.cardBackground)
             .clipShape(shape)
             .overlay(
-                shape.stroke(
-                    focused ? PnRole.inputFocusBorderColor : PnRole.inputDefaultBorderColor,
-                    lineWidth: focused ? 1.5 : 1
-                )
+                shape.stroke(focused ? PnRole.inputFocusBorderColor : idleBorder, lineWidth: focused ? 1.5 : 1)
             )
             // The 3 pt ring is drawn outside the border, as a stroked shape rather than a shadow, so it
             // cannot bleed into the field's own fill and change the text's background.
@@ -437,6 +474,10 @@ extension View {
                     .stroke(PnRole.inputFocusRingColor, lineWidth: 3)
                     .padding(-2)
                     .opacity(focused ? 1 : 0)
+            )
+            .shadow(
+                color: theme.cardShadowColor.opacity(onGround ? 1 : 0), radius: theme.cardShadowBlur / 2, x: 0,
+                y: theme.cardShadowOffsetY
             )
             .animation(.easeOut(duration: 0.15), value: focused)
     }
@@ -450,9 +491,9 @@ extension View {
 /// over a washed-out grey-green one — measured at **2.23:1**, below even WCAG's 3.0 floor for large
 /// text. It was the worst contrast anywhere in the app, and it sat on the screen's main call to action.
 ///
-/// Disabled is now a muted fill with dark text — cream + inkSoft, **6.12:1** — rather than a faded
-/// copy of the enabled state. It still reads as inert, because the fill drops from deep green to a
-/// pale cream while the label stops being white, but it stays readable, which matters here: the label
+/// Disabled is now a muted fill with dark text — the theme's soft surface + inkSoft, **6.12:1** on cream —
+/// rather than a faded copy of the enabled state. It still reads as inert, because the fill drops from deep
+/// green to a pale tint while the label stops being white, but it stays readable, which matters here: the label
 /// is `Analyser le repas (0 aliment)`, and the count is the very thing telling you why you cannot
 /// press it.
 ///
@@ -460,23 +501,24 @@ extension View {
 /// It should go back into pocket-nutrition-design before a third client needs it.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.pnTheme) private var theme
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return configuration.label
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(isEnabled ? PnRole.buttonPrimaryForeground : PnColor.inkSoft)
+            .foregroundStyle(isEnabled ? theme.actionForeground : theme.foregroundSoft)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(isEnabled ? PnRole.buttonPrimaryBackground : PnColor.surfaceCream)
+            .background(isEnabled ? theme.actionBackground : theme.surfaceSoft)
             .clipShape(shape)
             // A border on the disabled state only. Enabled, the deep-green fill is 6.85:1 against paper
-            // and the shape is unmistakable. Disabled, the cream fill measures **1.12:1** against the
-            // paper behind it — so while the *label* is a comfortable 6.12:1, the button had no
+            // and the shape is unmistakable. Disabled, the soft fill measures **1.12:1** against the
+            // ground behind it (cream on paper) — so while the *label* is a comfortable 6.12:1, the button had no
             // perceivable edge and read as a stray line of text rather than a control you cannot press
             // yet. WCAG 1.4.11 asks for 3:1 on a control's boundary; a hairline of ink.line does not get
             // there either, but it is the deck's own line token and it does make the shape visible.
-            .overlay(shape.stroke(PnColor.inkLine, lineWidth: isEnabled ? 0 : 1))
+            .overlay(shape.stroke(theme.hairline, lineWidth: isEnabled ? 0 : 1))
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
@@ -484,15 +526,16 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// The secondary action, the deck's `.btn-ghost`: a leaf-deep label in a 1.5 pt leaf-deep outline on no fill,
 /// the same shape and height as `PrimaryButtonStyle` so the two stack as one family.
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.pnTheme) private var theme
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return configuration.label
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(PnColor.brandLeafDeep)
+            .foregroundStyle(theme.tint)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .contentShape(shape)
-            .overlay(shape.strokeBorder(PnColor.brandLeafDeep, lineWidth: 1.5))
+            .overlay(shape.strokeBorder(theme.tint, lineWidth: 1.5))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

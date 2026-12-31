@@ -10,6 +10,7 @@ import SwiftUI
 /// by group. Reached by tapping the day's rings, the day card or its "Voir les N autres"; the week and the
 /// trends are one level further down.
 struct DayDetailView: View {
+    @Environment(\.pnTheme) private var theme
     let day: String
     let reader: TargetsReader
 
@@ -33,6 +34,7 @@ struct DayDetailView: View {
                     NavigationLink(s.trendsTitle) { TrendsView(day: day, reader: reader) }
                     NavigationLink(s.targetsExplanationTitle) { ExplanationView(day: day, reader: reader) }
                 }
+                .listRowBackground(theme.cardBackground)
                 if !chosen.isEmpty {
                     Section(s.nutrientsShownTitle) {
                         ForEach(chosen, id: \.self) { key in
@@ -55,16 +57,23 @@ struct DayDetailView: View {
                     }
                 }
                 Section {
-                    Text(s.targetsNotMedicalAdvice).font(.footnote).foregroundStyle(PnColor.inkSoft)
+                    Text(s.targetsNotMedicalAdvice).font(.footnote).foregroundStyle(theme.foregroundSoft)
                 }
+                .listRowBackground(theme.cardBackground)
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .background(PnColor.surfacePaper)
+            .pnListHeaderBand(overlapsCard: false, inlineTitle: true)
+            .pnScreen()
+            .pnSheetBar()
             .navigationTitle(s.dayDetailTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(s.aboutClose) { dismiss() } }
+                PnBarControls {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(s.aboutClose) { dismiss() }.pnBarControl()
+                    }
+                }
             }
         }
     }
@@ -77,12 +86,12 @@ struct DayDetailView: View {
     private func row(_ p: NutrientProgress, target: DayTarget?, s: AppTexts, lang: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(s.nutrientName(p.nutrientKey)).font(.subheadline.weight(.medium)).foregroundStyle(PnColor.inkDefault)
+                Text(s.nutrientName(p.nutrientKey)).font(.subheadline.weight(.medium)).foregroundStyle(theme.foreground)
                 Spacer()
                 // "inconnu" only when meals exist and none knows it; a day with no meal yet reads "–", as on Android.
                 Text(p.total.map { minimumText(NutrientDisplay.format($0, unit: p.unit, lang: lang), minimum: p.isMinimum) } ?? (p.isUnknown ? s.dayDetailUnknownValue : "–"))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .monospacedDigit()
             }
             HStack(spacing: 6) {
@@ -99,17 +108,17 @@ struct DayDetailView: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             if NutrientDisplay.isSalt(p.nutrientKey), let salt = NutrientDisplay.ringTotal(p, lang: lang) {
                 Text("\(s.nutrientsSalt) \(salt)")
-                    .font(.caption).foregroundStyle(PnColor.inkSoft)
+                    .font(.caption).foregroundStyle(theme.foregroundSoft)
             }
             if p.totalMeals > 0 && !p.isFullyCovered {
-                Text(s.targetsCoverage(known: p.knownMeals, total: p.totalMeals)).font(.caption).foregroundStyle(PnColor.inkSoft)
+                Text(s.targetsCoverage(known: p.knownMeals, total: p.totalMeals)).font(.caption).foregroundStyle(theme.foregroundSoft)
             }
             if p.aboveUpperLimit, let ul = target?.upperLimit {
                 Text(s.targetsAboveUpperLimit(NutrientDisplay.format(ul, unit: p.unit, lang: lang)))
-                    .font(.caption).foregroundStyle(PnColor.inkSoft)
+                    .font(.caption).foregroundStyle(theme.foregroundSoft)
             }
             let top = reader.topContributors(for: p.nutrientKey, on: day)
             if !top.isEmpty {
@@ -120,21 +129,22 @@ struct DayDetailView: View {
                             .font(.caption2).lineLimit(1)
                     }
                 }
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             }
             if NutrientDisplay.weeklyKeys.contains(p.nutrientKey) {
                 NavigationLink(s.dayDetailReadWeekly) { WeekView(day: day, reader: reader) }
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
             }
         }
         .padding(.vertical, 2)
-        .listRowBackground(PnColor.surfaceCard)
+        .listRowBackground(theme.cardBackground)
     }
 }
 
 /// The 7 days ending on a day: each nutrient's average, against the targets of each day.
 struct WeekView: View {
+    @Environment(\.pnTheme) private var theme
     let day: String
     let reader: TargetsReader
 
@@ -150,18 +160,18 @@ struct WeekView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(s.nutrientName(key)).font(.subheadline)
-                                    Text(s.weekDaysWithData(a.daysWithData)).font(.caption2).foregroundStyle(PnColor.inkSoft)
+                                    Text(s.weekDaysWithData(a.daysWithData)).font(.caption2).foregroundStyle(theme.foregroundSoft)
                                 }
                                 Spacer()
                                 VStack(alignment: .trailing, spacing: 2) {
                                     Text(a.averageTotal.map { NutrientDisplay.format($0, unit: a.unit, lang: lang) } ?? "–")
                                         .font(.subheadline.weight(.semibold)).monospacedDigit()
                                     if let percent = a.averagePercent {
-                                        Text("\(percent) %").font(.caption).foregroundStyle(PnColor.inkSoft)
+                                        Text("\(percent) %").font(.caption).foregroundStyle(theme.foregroundSoft)
                                     }
                                 }
                             }
-                            .listRowBackground(PnColor.surfaceCard)
+                            .listRowBackground(theme.cardBackground)
                         }
                     }
                 }
@@ -169,7 +179,9 @@ struct WeekView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(PnColor.surfacePaper)
+        .pnListHeaderBand(overlapsCard: false, inlineTitle: true)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(s.weekTitle)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -177,6 +189,7 @@ struct WeekView: View {
 
 /// One nutrient over 7, 30 or 90 days, with the target line, which steps where the profile changed.
 struct TrendsView: View {
+    @Environment(\.pnTheme) private var theme
     let day: String
     let reader: TargetsReader
 
@@ -207,7 +220,7 @@ struct TrendsView: View {
                         if let target = point.target {
                             LineMark(x: .value("day", point.date, unit: .day), y: .value(s.trendsTarget, target))
                                 .interpolationMethod(.stepCenter)
-                                .foregroundStyle(PnColor.inkSoft)
+                                .foregroundStyle(theme.foregroundSoft)
                                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         }
                     }
@@ -217,8 +230,10 @@ struct TrendsView: View {
                 .pnCard()
             }
             .padding(20)
+            .pnHeaderBand(overlapsCard: false)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(s.trendsTitle)
         .navigationBarTitleDisplayMode(.inline)
     }

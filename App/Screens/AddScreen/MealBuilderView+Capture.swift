@@ -42,12 +42,12 @@ extension MealBuilderView {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(t.addScreenVaultLine)
                         .font(.caption)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Button(t.addScreenVaultActivate) { dictation.isShowingVault = true }
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(PnColor.brandLeafDeep)
+                        .foregroundStyle(theme.tint)
                 }
                 .padding(.horizontal, 4)
             } else if showsCaptures, isVaultLinked == true, let shown = ServerNoticeStore.shared.noticeToShow {
@@ -71,23 +71,22 @@ extension MealBuilderView {
             layout {
                 Image(systemName: systemImage)
                     .font(.title3)
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                 Text(title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: compact ? 48 : 76)
-            .background(PnColor.surfaceCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PnColor.inkLine, lineWidth: 1))
+            .pnCard()
             .overlay(alignment: .topTrailing) {
                 if locked {
                     Image(systemName: "lock")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .frame(width: 20, height: 20)
-                        .background(Circle().fill(PnColor.surfaceCream))
+                        .background(Circle().fill(theme.surfaceSoft))
                         .padding(7)
                 }
             }
@@ -201,17 +200,17 @@ extension MealBuilderView {
             VStack(alignment: .leading, spacing: 2) {
                 Text(t.dictationAnalyzing)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .accessibilityHidden(true)
                 Text(t.dictationAnalyzingDetail)
                     .font(.caption)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(PnColor.surfaceCream)
+        .background(theme.surfaceSoft)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .combine)
     }
@@ -219,12 +218,12 @@ extension MealBuilderView {
     /// A dictation that is not being worked on: saved until the connection returns, or failed.
     private func dictationBanner(text: String, action: (title: String, run: () -> Void)? = nil) -> some View {
         HStack(spacing: 12) {
-            Text(text).font(.footnote).foregroundStyle(PnColor.inkDefault)
+            Text(text).font(.footnote).foregroundStyle(theme.foreground)
             Spacer(minLength: 0)
             if let action { Button(action.title, action: action.run).font(.footnote.weight(.semibold)) }
         }
         .padding(12)
-        .background(PnColor.surfaceCream)
+        .background(theme.surfaceSoft)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
@@ -289,7 +288,7 @@ extension MealBuilderView {
                     isScanningBarcode = false
                 }
             }
-            .sheet(isPresented: $dictation.isShowingVault, onDismiss: refreshVaultLink) { VaultView() }
+            .sheet(isPresented: $dictation.isShowingVault, onDismiss: refreshVaultLink) { VaultView().pnSheet() }
             .alert(Strings.active.recognitionNoticeTitle, isPresented: $dictation.isShowingClosed) {
                 Button(Strings.active.rowConfirm, role: .cancel) {}
             } message: {

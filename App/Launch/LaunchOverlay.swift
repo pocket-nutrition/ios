@@ -9,8 +9,9 @@ import SwiftUI
 /// touches and VoiceOver skips it, so it never stands between a person and the app, and with Reduce
 /// Motion on it is not shown at all.
 ///
-/// Its paper must stay the colour of the system launch screen before it (the `LaunchBackground` colour
-/// asset, named in Info.plist), or the hand-over from one to the other flashes.
+/// Its ground must stay the colour of the system launch screen before it (the `LaunchBackground` colour
+/// asset, named in Info.plist), or the hand-over from one to the other flashes. The system draws that screen
+/// before the app can read the chosen theme, so both are the default theme's ground, whatever the choice.
 struct LaunchOverlay: View {
     /// The icon's side, in points.
     private static let iconSize: CGFloat = 128
@@ -25,13 +26,16 @@ struct LaunchOverlay: View {
     var body: some View {
         if !isFinished && !reduceMotion {
             ZStack {
-                PnColor.surfacePaper
+                PnTheme.default.screenGround
                 LaunchAnimationView(start: start, iconSize: Self.iconSize)
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .transition(.opacity)
+            // Its ground is light, whatever the header under it.
+            .onAppear { StatusBar.shared.isCovered = true }
+            .onDisappear { StatusBar.shared.isCovered = false }
             // Started once the overlay is up in an active scene, not merely on appearing. On a cold launch
             // it appears before the scene is active, while the main thread is still busy starting the app
             // and the system's launch screen still covers it: measured on the simulator, its first frame

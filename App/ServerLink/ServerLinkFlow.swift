@@ -130,8 +130,10 @@ final class ServerLinkFlow {
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return nil }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = level
-        window.overrideUserInterfaceStyle = .light
-        window.tintColor = UIColor(PnColor.brandLeafDeep)
+        // The theme's appearance and tint, which the pages' own window has from `RootTabView`.
+        let theme = ThemeSettings.shared.current
+        window.overrideUserInterfaceStyle = theme.isDark ? .dark : .light
+        window.tintColor = UIColor(theme.tint)
         window.backgroundColor = .clear
         window.rootViewController = UIViewController()
         window.makeKeyAndVisible()

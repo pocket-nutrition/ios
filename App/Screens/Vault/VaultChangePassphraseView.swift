@@ -11,6 +11,7 @@ import SwiftUI
 /// recovery key comes with it, and the new emergency kit is shown behind the same save gate as at account
 /// creation. The screen cannot be left while the kit is up, short of the finish button.
 struct VaultChangePassphraseView: View {
+    @Environment(\.pnTheme) private var theme
     let security: VaultSecurityModel
 
     @Environment(\.dismiss) private var dismiss
@@ -52,15 +53,16 @@ struct VaultChangePassphraseView: View {
                 }
                 VaultErrorText(error: security.error)
                 if let notice {
-                    Text(notice).font(.footnote).foregroundStyle(PnColor.statusBad)
+                    Text(notice).font(.footnote).foregroundStyle(theme.danger)
                 }
             }
             .padding(20)
+            .pnHeaderBand(overlapsCard: false)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
         .navigationTitle(t.vaultChangePassphraseTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(reset != nil)
+        .pnBackControl(isHidden: reset != nil)
         .disabled(security.isWorking)
         .overlay { if security.isWorking { ProgressView().controlSize(.large) } }
         .task { await security.loadTwoFactor() }
@@ -79,7 +81,7 @@ struct VaultChangePassphraseView: View {
                     Image(systemName: "circle.fill").font(.system(size: 5))
                 }
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             }
         }
     }
@@ -129,8 +131,8 @@ struct VaultChangePassphraseView: View {
         Button { choice = value } label: {
             HStack(spacing: 10) {
                 Image(systemName: choice == value ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(PnColor.brandLeafDeep)
-                Text(title).font(.footnote.weight(.medium)).foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.tint)
+                Text(title).font(.footnote.weight(.medium)).foregroundStyle(theme.foreground)
                 Spacer()
             }
             .contentShape(Rectangle())

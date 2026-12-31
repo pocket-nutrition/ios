@@ -13,6 +13,7 @@ import PocketNutritionCore
 ///
 /// `JournalView` owns the sheets and the builder; this view reports taps through its closures.
 struct JournalDayView<Header: View, Footer: View>: View {
+    @Environment(\.pnTheme) private var theme
 
     @Binding var selectedDay: Date
     /// A slot's "+", for the selected day.
@@ -65,6 +66,7 @@ struct JournalDayView<Header: View, Footer: View>: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
+            .pnHeaderBand(overlapsCard: false)
         }
     }
 
@@ -75,12 +77,12 @@ struct JournalDayView<Header: View, Footer: View>: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(longDayDate(selectedDay, lang: lang))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                 Spacer(minLength: 8)
                 if day.meals > 0 {
                     Text(figures: day.kcalText(lang: lang))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                 }
             }
             if day.meals > 0 && showsMacros {
@@ -99,7 +101,7 @@ struct JournalDayView<Header: View, Footer: View>: View {
         let day = localDay(selectedDay)
         let outcome = reader.outcome(on: day)
         if outcome == .needsTable {
-            Text(Strings.active.targetsNeedConnection).font(.caption).foregroundStyle(PnColor.inkSoft)
+            Text(Strings.active.targetsNeedConnection).font(.caption).foregroundStyle(theme.foregroundSoft)
                 .padding(.bottom, 10)
         } else if outcome != .none {
             Button {
@@ -122,6 +124,7 @@ struct JournalDayView<Header: View, Footer: View>: View {
 /// Seven days, Monday first, each centred in its own column: the letter, the number and the dot of a day
 /// with meals. The selected day sits in a filled pill; days after today are dimmed and cannot be picked.
 struct WeekStripView: View {
+    @Environment(\.pnTheme) private var theme
     let days: [WeekStripDay]
     let lang: String
     let select: (Date) -> Void
@@ -145,23 +148,23 @@ struct WeekStripView: View {
     }
 
     private func column(_ day: WeekStripDay) -> some View {
-        let foreground = day.isSelected ? PnColor.inkOnInverse : (day.isFuture ? PnColor.inkSoft.opacity(0.45) : PnColor.inkDefault)
+        let foreground = day.isSelected ? theme.actionForeground : (day.isFuture ? theme.foregroundSoft.opacity(0.45) : theme.foreground)
         return VStack(spacing: 3) {
             Text(letter(day.date))
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(day.isSelected ? PnColor.inkOnInverse : PnColor.inkSoft.opacity(day.isFuture ? 0.45 : 1))
+                .foregroundStyle(day.isSelected ? theme.actionForeground : theme.foregroundSoft.opacity(day.isFuture ? 0.45 : 1))
             Text("\(day.dayOfMonth)")
                 .font(.body.weight(day.isSelected || day.isToday ? .bold : .regular))
                 .foregroundStyle(foreground)
                 .monospacedDigit()
             Circle()
-                .fill(day.isSelected ? PnColor.inkOnInverse : PnColor.brandLeaf)
+                .fill(day.isSelected ? theme.actionForeground : PnColor.brandLeaf)
                 .frame(width: 5, height: 5)
                 .opacity(day.isLogged ? 1 : 0)
         }
         .frame(width: 40)
         .padding(.vertical, 7)
-        .background(Capsule().fill(day.isSelected ? PnColor.brandLeafDeep : Color.clear))
+        .background(Capsule().fill(day.isSelected ? theme.actionBackground : Color.clear))
         .contentShape(Rectangle())
     }
 

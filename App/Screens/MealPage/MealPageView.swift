@@ -19,6 +19,8 @@ struct MealPageTarget: Hashable {
 /// "Ajouter un aliment" at rest, the selected food's editor otherwise. Never more than one sheet over it: the add
 /// screen, Cuisson or Signaler.
 struct MealPageView: View {
+    @Environment(\.pnTheme) private var theme
+    @Environment(\.pnHeader) private var header
     let target: MealPageTarget
     /// The menu's "Enregistrer comme plat", with every food of the slot.
     let saveDish: ([MealItem]) -> Void
@@ -48,6 +50,8 @@ struct MealPageView: View {
     @State private var bottomHeight: CGFloat = 0
 
     private var lang: String { LanguageSettings.shared.effective }
+    private static let sidePadding: CGFloat = 16
+    private static let spacing: CGFloat = 14
     private var slot: MealSlot { target.slot }
     private var date: Date { target.day ?? currentDay.now }
 
@@ -56,10 +60,12 @@ struct MealPageView: View {
         let foods = day.foods(in: slot)
         let selected = selectedId.flatMap { id in foods.first { $0.id == id } }
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Self.spacing) {
                 Text(longDayDate(date, lang: lang))
                     .font(.subheadline)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(header.foregroundSoft)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .pnHeaderBlock(bleed: Self.sidePadding, below: Self.spacing, overlapsCard: true)
                 MealSummaryCard(model: summary(day: day, selected: selected))
                 if foods.isEmpty {
                     SlotEmptyCard(slot: slot, offers: yesterdayOffers(day))
@@ -70,16 +76,18 @@ struct MealPageView: View {
                         selectedId: selectedId, litIds: litIds)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Self.sidePadding)
             .padding(.bottom, 24)
+            .pnHeaderBand(overlapsCard: false)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(Strings.active.mealSlotName(slot))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if !foods.isEmpty {
-                ToolbarItem(placement: .primaryAction) { menu(foods) }
+                PnBarControls { ToolbarItem(placement: .primaryAction) { menu(foods).tint(header.tint) } }
             }
         }
         .safeAreaPadding(.bottom, bottomHeight)
@@ -113,6 +121,7 @@ struct MealPageView: View {
         .sheet(isPresented: $isAdding, onDismiss: { lightUpAdded(in: foods) }) {
             MealBuilderView(slot: slot, day: date)
                 .presentationDetents([.large])
+                .pnSheet()
         }
         .alert(Strings.active.mealSlotDeleteConfirm(slot), isPresented: $isConfirmingDelete) {
             Button(Strings.active.slotMenuDeleteAction, role: .destructive) {
@@ -164,7 +173,7 @@ struct MealPageView: View {
         .buttonStyle(PrimaryButtonStyle())
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(PnColor.surfacePaper.ignoresSafeArea(edges: .bottom))
+        .background(theme.screenGround.ignoresSafeArea(edges: .bottom))
         .accessibilityIdentifier("meal-page-add")
     }
 
@@ -259,7 +268,7 @@ struct MealPageView: View {
                 Label(s.mealSlotDelete(slot), systemImage: "trash")
             }
         } label: {
-            Image(systemName: "ellipsis")
+            Image(systemName: "ellipsis").pnBarMenuLabel()
         }
         .accessibilityLabel(s.mealSlotOptions(slot))
         .accessibilityIdentifier("meal-page-menu")

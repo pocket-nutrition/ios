@@ -29,6 +29,7 @@ import PocketNutritionCore
 /// a portion ladder means nothing for several foods, whose own settings are on the meal's page. So does a quick
 /// add, which has no portion.
 struct AddStripView: View {
+    @Environment(\.pnTheme) private var theme
     /// The strip's foods as the slot holds them now, in the order they were added.
     let foods: [MealItem]
     @Binding var strip: AddStrip
@@ -88,7 +89,7 @@ struct AddStripView: View {
         HStack(alignment: .center, spacing: 12) {
             Text(figures: [title, kcalText].compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -96,7 +97,7 @@ struct AddStripView: View {
             if !isWeightFocused.wrappedValue, let onUndo {
                 Button(Strings.active.slotFoodsUndo, action: onUndo)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                     .accessibilityIdentifier("add-strip-undo")

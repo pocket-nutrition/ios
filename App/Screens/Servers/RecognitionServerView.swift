@@ -11,6 +11,7 @@ import PocketNutritionCore
 /// Same storage, validation and errors as before (`RecognitionSettings`). Saving reads the server's card and
 /// messages at once (`ServerNoticeStore.refresh`); opening this screen reads nothing.
 struct RecognitionServerView: View {
+    @Environment(\.pnTheme) private var theme
 
     @State private var isVaultLinked = ServerSettingsReading.isVaultLinked
     @State private var status = ServerSettingsReading.recognitionStatus
@@ -27,7 +28,7 @@ struct RecognitionServerView: View {
         let t = Strings.active
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ServerScreenTitle(text: t.serversRecognitionTitle)
+                ServerScreenTitle(text: t.serversRecognitionTitle, bleed: 20, below: 16)
                 if !isVaultLinked { vaultReminder }
                 FoldingCard(title: t.serversHowTitle, identifier: "recognition-how") { howSteps }
                 currentServer
@@ -39,8 +40,10 @@ struct RecognitionServerView: View {
                 }
             }
             .padding(20)
+            .pnHeaderBand(overlapsCard: false)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .serverScreenNavigation(t.serversRecognitionTitle)
         .onAppear(perform: reload)
         // A server link was accepted over this screen: the fields too, or saving them would undo it.
@@ -51,7 +54,7 @@ struct RecognitionServerView: View {
             message = nil
             reload()
         }
-        .sheet(isPresented: $showVault, onDismiss: reload) { VaultView() }
+        .sheet(isPresented: $showVault, onDismiss: reload) { VaultView().pnSheet() }
     }
 
     // MARK: - Sections
@@ -63,13 +66,13 @@ struct RecognitionServerView: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "lock")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .frame(width: 32, height: 32)
-                    .background(PnColor.surfaceCard.opacity(0.7), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(theme.cardBackground.opacity(0.7), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .accessibilityHidden(true)
                 Text(t.addScreenVaultLine)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button(t.serversActivateVault) { showVault = true }
@@ -78,7 +81,7 @@ struct RecognitionServerView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(PnColor.statusWarnSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(theme.warnSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var howSteps: some View {
@@ -88,13 +91,13 @@ struct RecognitionServerView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(index + 1)")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(PnColor.onSoftOk)
+                        .foregroundStyle(theme.onOkSoft)
                         .frame(width: 20, height: 20)
-                        .background(Circle().fill(PnColor.statusOkSoft))
+                        .background(Circle().fill(theme.okSoft))
                         .accessibilityHidden(true)
                     Text(step)
                         .font(.footnote)
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
@@ -143,11 +146,11 @@ struct RecognitionServerView: View {
         if let message {
             Text(message)
                 .font(.footnote)
-                .foregroundStyle(isMessageError ? PnColor.statusBad : PnColor.inkSoft)
+                .foregroundStyle(isMessageError ? theme.danger : theme.foregroundSoft)
         }
         Text(t.serversOwnServerTrustHint)
             .font(.footnote)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .fixedSize(horizontal: false, vertical: true)
         Button(t.serversSave) { save() }
             .buttonStyle(PrimaryButtonStyle())

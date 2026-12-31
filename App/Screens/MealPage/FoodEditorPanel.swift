@@ -10,6 +10,7 @@ import PocketNutritionCore
 /// The page owns the row being edited, so its summary follows the weight live; every change of the pill or the
 /// ladder goes to the editor (`SlotFoodEditor.edit`), which saves it, as the food's sheet did.
 struct FoodEditorPanel: View {
+    @Environment(\.pnTheme) private var theme
     let item: MealItem
     /// The food as the ladder and the pill edit it. Nil for a quick add.
     @Binding var row: MealIngredient?
@@ -27,25 +28,25 @@ struct FoodEditorPanel: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(item.label)
                     .font(.headline)
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .lineLimit(2)
                 Spacer(minLength: 8)
                 if let kcal {
                     Text(figures: formatKcal(kcal, lang: LanguageSettings.shared.effective))
                         .font(.headline)
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .monospacedDigit()
                 } else if item.isEnergyUnknown {
-                    Text(unknownFigure).font(.headline).foregroundStyle(PnColor.inkSoft)
+                    Text(unknownFigure).font(.headline).foregroundStyle(theme.foregroundSoft)
                 }
             }
             if item.isQuickAdd {
-                Text(s.quickAddNote).font(.subheadline).foregroundStyle(PnColor.inkSoft)
+                Text(s.quickAddNote).font(.subheadline).foregroundStyle(theme.foregroundSoft)
             } else if let binding = rowBinding {
                 if !item.isAvailable {
                     Label(s.resultsUnavailable, systemImage: "exclamationmark.triangle")
                         .font(.caption)
-                        .foregroundStyle(PnColor.onSoftBad)
+                        .foregroundStyle(theme.onBadSoft)
                 } else if item.hasIncompleteFigures {
                     IncompleteNote()
                 }
@@ -67,7 +68,7 @@ struct FoodEditorPanel: View {
                     } label: {
                         Label(s.ingredientCardReport, systemImage: "flag")
                             .font(.subheadline.weight(.medium))
-                            .foregroundStyle(PnColor.brandLeafDeep)
+                            .foregroundStyle(theme.tint)
                             .frame(minHeight: 44)
                     }
                     .buttonStyle(.plain)
@@ -82,7 +83,7 @@ struct FoodEditorPanel: View {
                 } label: {
                     Text(s.slotFoodsDeleteFood)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(PnColor.statusBad)
+                        .foregroundStyle(theme.danger)
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.plain)
@@ -94,11 +95,11 @@ struct FoodEditorPanel: View {
         .padding(.bottom, 4)
         .background(
             UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
-                .fill(PnColor.surfaceCard)
+                .fill(theme.cardBackground)
                 .shadow(color: .black.opacity(0.08), radius: 12, y: -2)
                 .ignoresSafeArea(edges: .bottom))
         .sheet(isPresented: $isReportingFeedback) {
-            if let row { IngredientFeedbackSheet(row: row) }
+            if let row { IngredientFeedbackSheet(row: row).pnSheet() }
         }
     }
 
@@ -126,7 +127,7 @@ struct FoodEditorPanel: View {
         }
         Text(word)
             .font(.caption)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .accessibilityIdentifier("food-panel-status")
         if editor.showsRetryLine(for: [item.id]) {
             PendingRetryLine()

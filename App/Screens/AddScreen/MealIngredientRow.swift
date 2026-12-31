@@ -19,6 +19,7 @@ import PocketNutritionCore
 /// Collapsing them behind a pill that *states the current answer* trades a tap for the room the
 /// weighed-state toggle needs, and that toggle is the more consequential of the two by a wide margin.
 struct MealIngredientRow: View {
+    @Environment(\.pnTheme) private var theme
     @Binding var row: MealIngredient
     /// The server could not compute this row (`available: false`): say so instead of letting the meal
     /// total read as if the row were 0 kcal. Removing it is the List's usual swipe.
@@ -57,7 +58,7 @@ struct MealIngredientRow: View {
             }
         }
         .padding(.vertical, 6)
-        .sheet(isPresented: $isReportingFeedback) { IngredientFeedbackSheet(row: row) }
+        .sheet(isPresented: $isReportingFeedback) { IngredientFeedbackSheet(row: row).pnSheet() }
     }
 
     // MARK: - Collapsed
@@ -69,14 +70,14 @@ struct MealIngredientRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.label)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .lineLimit(1)
                 if isUnavailable {
                     unavailableNote
                 } else {
                     Text(detail)
                         .font(.caption)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         .lineLimit(1)
                     if isIncomplete { IncompleteNote() }
                 }
@@ -107,10 +108,10 @@ struct MealIngredientRow: View {
         if let kcal, !isUnavailable {
             Text(figures: formatKcal(roundHalfUp(kcal), lang: LanguageSettings.shared.effective))
                 .font(.subheadline.weight(weight))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
                 .monospacedDigit()
         } else if isIncomplete {
-            Text(unknownFigure).font(.subheadline.weight(weight)).foregroundStyle(PnColor.inkSoft)
+            Text(unknownFigure).font(.subheadline.weight(weight)).foregroundStyle(theme.foregroundSoft)
         }
     }
 
@@ -118,7 +119,7 @@ struct MealIngredientRow: View {
     private func chevron(up: Bool) -> some View {
         Image(systemName: up ? "chevron.up" : "chevron.down")
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .accessibilityHidden(true)
     }
 
@@ -132,9 +133,9 @@ struct MealIngredientRow: View {
         } label: {
             Text(Strings.active.rowConfirm)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.onSoftOk)
+                .foregroundStyle(theme.onOkSoft)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(PnColor.statusOkSoft)
+                .background(theme.okSoft)
                 .clipShape(RoundedRectangle(cornerRadius: PnRadius.small))
                 .contentShape(Rectangle())
         }
@@ -146,7 +147,7 @@ struct MealIngredientRow: View {
     private var unavailableNote: some View {
         Label(Strings.active.resultsUnavailable, systemImage: "exclamationmark.triangle")
             .font(.caption2)
-            .foregroundStyle(PnColor.onSoftBad)
+            .foregroundStyle(theme.onBadSoft)
     }
 
     // MARK: - Expanded
@@ -160,7 +161,7 @@ struct MealIngredientRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(row.label)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                 Spacer(minLength: 0)
                 kcalText(weight: .semibold)
                 chevron(up: true)
@@ -192,7 +193,7 @@ struct MealIngredientRow: View {
                     Text(Strings.active.ingredientCardReport)
                         .font(.caption)
                 }
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Strings.active.ingredientCardReportAria)

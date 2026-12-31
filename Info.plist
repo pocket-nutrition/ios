@@ -7,10 +7,13 @@
   in project.pbxproj, which Xcode merges into this file (GENERATE_INFOPLIST_FILE is still on).
 
   UILaunchScreen is a dictionary, and a build setting can only make it empty
-  (INFOPLIST_KEY_UILaunchScreen_Generation, which this file replaces). Its background is the app's paper,
-  the LaunchBackground colour asset, so the system's launch screen hands over to the launch animation
-  (App/Launch/LaunchOverlay.swift) without a white or black flash. The asset's dark variant is the same
-  paper: the app pins itself to light mode (PocketNutritionApp.swift), and so does the overlay.
+  (INFOPLIST_KEY_UILaunchScreen_Generation, which this file replaces). Its background is the
+  LaunchBackground colour asset, the ground of the default theme, so the system's launch screen hands over
+  to the launch animation (App/Launch/LaunchOverlay.swift) without a white or black flash. The asset's dark
+  variant is the same colour: the launch is light whatever the phone's appearance and the theme.
+
+  UIUserInterfaceStyle Light is that pin, for every window and from the first frame: the appearance is
+  never the phone's. A dark theme asks for the dark one itself, once it is read (App/Screens/RootTabView.swift).
 
   The shared dish file (meal-logging step 7, contracts docs/dish-file.md): the app exports the type
   org.pocketnutrition.dishes (extension .pndishes, media type application/vnd.pocketnutrition.dishes+json,
@@ -77,6 +80,8 @@
 			</dict>
 		</dict>
 	</array>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

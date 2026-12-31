@@ -6,6 +6,7 @@ import PocketNutritionCore
 /// Names a meal and saves it as a dish. The name is suggested from the main ingredients; "makes N
 /// portions" is what lets a batch (a gratin for 4) be applied a quarter at a time later.
 struct SaveDishSheet: View {
+    @Environment(\.pnTheme) private var theme
     let items: [MealItem]
     let onSave: (_ name: String, _ servings: Int) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -29,7 +30,7 @@ struct SaveDishSheet: View {
                 Section {
                     Text(items.filter { !$0.isQuickAdd }.map(\.label).joined(separator: " · "))
                         .font(.footnote)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                 }
             }
             .navigationTitle(t.slotMenuSaveAsDish)
@@ -61,6 +62,7 @@ struct SaveDishSheet: View {
 /// The head of a dish applied to the meal: its name, energy, and a portion stepper that rescales every
 /// ingredient of the dish at once. Tapping it shows or hides the ingredients, which stay editable.
 struct DishGroupHeader: View {
+    @Environment(\.pnTheme) private var theme
     let name: String
     let summary: String
     let kcal: NutrientSum?
@@ -78,10 +80,10 @@ struct DishGroupHeader: View {
                 HStack {
                     Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(PnColor.inkSoft)
-                    Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foregroundSoft)
+                    Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(theme.foreground)
                     Spacer()
-                    if let kcal { Text(figures: formatKcal(kcal.rounded, lang: LanguageSettings.shared.effective, minimum: kcal.minimum)).font(.subheadline).foregroundStyle(PnColor.brandLeafDeep) }
+                    if let kcal { Text(figures: formatKcal(kcal.rounded, lang: LanguageSettings.shared.effective, minimum: kcal.minimum)).font(.subheadline).foregroundStyle(theme.tint) }
                 }
             }
             .buttonStyle(.borderless)
@@ -94,18 +96,18 @@ struct DishGroupHeader: View {
                             .font(.footnote.weight(step == parts ? .semibold : .regular))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(step == parts ? PnColor.brandLeaf.opacity(0.18) : PnColor.surfacePaper)
+                            .background(step == parts ? PnColor.brandLeaf.opacity(0.18) : theme.screenGround)
                             .clipShape(Capsule())
-                            .foregroundStyle(step == parts ? PnColor.brandLeafDeep : PnColor.inkDefault)
+                            .foregroundStyle(step == parts ? theme.tint : theme.foreground)
                     }
                     .buttonStyle(.borderless)
                 }
                 Text(Strings.active.dishPartsUnit(servings: servings))
                     .font(.caption)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
             if !isExpanded {
-                Text(figures: summary).font(.caption).foregroundStyle(PnColor.inkSoft).lineLimit(2)
+                Text(figures: summary).font(.caption).foregroundStyle(theme.foregroundSoft).lineLimit(2)
             }
         }
         .padding(.vertical, 4)

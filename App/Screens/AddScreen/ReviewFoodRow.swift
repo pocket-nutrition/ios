@@ -20,6 +20,7 @@ struct ReviewFoodRow: View {
         let add: () -> Void
     }
 
+    @Environment(\.pnTheme) private var theme
     let food: CaptureReview.Food
     let isOpen: Bool
     var isWeightFocused: FocusState<Bool>.Binding
@@ -29,14 +30,14 @@ struct ReviewFoodRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(Strings.active.reviewHeard(food.item.rawText))
                 .font(.caption)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .padding(.horizontal, 14)
                 .padding(.top, 10)
             switch food.state {
             case .looking:
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text(Strings.active.voiceImporting).font(.subheadline).foregroundStyle(PnColor.inkSoft)
+                    Text(Strings.active.voiceImporting).font(.subheadline).foregroundStyle(theme.foregroundSoft)
                 }
                 .padding(.horizontal, 14)
                 .frame(minHeight: AddRow.height)
@@ -105,16 +106,16 @@ struct ReviewFoodRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Strings.active.reviewOtherChoices)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(others, id: \.offset) { position, candidate in
                     Button { actions.choose(position) } label: {
                         HStack(spacing: 8) {
                             Text(candidate.name ?? candidate.ingredientId)
                                 .font(.subheadline)
-                                .foregroundStyle(PnColor.inkDefault)
+                                .foregroundStyle(theme.foreground)
                             if let origin = origin(of: candidate) {
-                                Text(origin).font(.caption).foregroundStyle(PnColor.inkSoft)
+                                Text(origin).font(.caption).foregroundStyle(theme.foregroundSoft)
                             }
                             Spacer(minLength: 0)
                         }
@@ -137,11 +138,11 @@ struct ReviewFoodRow: View {
 
     private func problem(_ text: String, canRetry: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(text).font(.subheadline).foregroundStyle(PnColor.inkDefault)
+            Text(text).font(.subheadline).foregroundStyle(theme.foreground)
             if canRetry {
                 Button(Strings.active.voiceRetryLookup, action: actions.retry)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(PnColor.brandLeafDeep)
+                    .foregroundStyle(theme.tint)
                     .frame(minHeight: 44)
             }
             choices
@@ -155,11 +156,11 @@ struct ReviewFoodRow: View {
     private var waysOut: some View {
         HStack {
             Button(Strings.active.reviewSearchOther, action: actions.searchOther)
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
                 .accessibilityIdentifier("review-search-other")
             Spacer(minLength: 8)
             Button(Strings.active.reviewIgnore, action: actions.ignore)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .accessibilityIdentifier("review-ignore")
         }
         .font(.subheadline.weight(.semibold))

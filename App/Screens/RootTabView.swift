@@ -12,7 +12,7 @@ struct RootTabView: View {
 
     @State private var selection: AppTab = .home
     @Environment(\.scenePhase) private var scenePhase
-    // Handed to the vault screen a server link opens, which shows in a window of its own.
+    // Handed, with the theme, to the vault screen a server link opens, which shows in a window of its own.
     @Environment(JournalSyncCoordinator.self) private var journalSync
     @Environment(JournalStore.self) private var journal
     @Environment(VaultSessionGuard.self) private var sessionGuard
@@ -26,6 +26,7 @@ struct RootTabView: View {
 
     var body: some View {
         let t = Strings.active
+        let theme = ThemeSettings.shared.current
         TabView(selection: $selection) {
             JournalView(scope: .today)
                 .id("today-\(dayTabsGeneration)")
@@ -43,7 +44,19 @@ struct RootTabView: View {
                 .tabItem { Label(t.tabsSettings, systemImage: "slider.horizontal.3") }
                 .tag(AppTab.settings)
         }
-        .tint(PnColor.brandLeafDeep)
+        .tint(theme.tint)
+        .environment(\.pnTheme, theme)
+        // A change of theme builds the tabs afresh: a navigation bar keeps the title style it was built with.
+        // The selected tab is kept, as its state lives above.
+        .id(theme.id)
+        // The appearance is the theme's, never the phone's: light from the first frame (`UIUserInterfaceStyle`
+        // in Info.plist), and dark once a dark theme is read, so that the keyboard, the menus, the alerts and
+        // the bars follow the screens. Under a light header the status bar is pinned too, dark. Under a dark
+        // one `StatusBar` pins it light.
+        .preferredColorScheme(theme.isDark ? .dark : theme.isHeaderDark ? nil : .light)
+        .onChange(of: theme.isHeaderDark, initial: true) { _, isDark in
+            StatusBar.shared.isOverDarkHeader = isDark
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:
@@ -62,7 +75,10 @@ struct RootTabView: View {
             // The app's own links first: they are never a dish file.
             if isPocketNutritionLink(url.absoluteString) {
                 ServerLinkFlow.shared.open(url.absoluteString) {
-                    AnyView(VaultView().environment(journalSync).environment(journal).environment(sessionGuard))
+                    AnyView(
+                        VaultView().environment(journalSync).environment(journal).environment(sessionGuard)
+                            .environment(\.pnTheme, ThemeSettings.shared.current)
+                            .pnSheet())
                 }
                 return
             }

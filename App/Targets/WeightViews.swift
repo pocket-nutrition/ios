@@ -7,6 +7,7 @@ import SwiftUI
 /// The weight log: entries, a small trend chart of the entries and their 7-day mean, quick entry and deletion.
 /// Entered by hand only; it never leaves the phone except in the encrypted vault.
 struct WeightView: View {
+    @Environment(\.pnTheme) private var theme
     @Environment(TargetsStore.self) private var targets
     @State private var isLogging = false
 
@@ -25,19 +26,19 @@ struct WeightView: View {
                         ForEach(entries, id: \.date) { entry in
                             if let mean = weightForDay(entries, day: entry.date) {
                                 LineMark(x: .value(s.weightDate, TargetsReader.date(of: entry.date), unit: .day), y: .value(s.weightMean, mean))
-                                    .foregroundStyle(PnColor.inkSoft)
+                                    .foregroundStyle(theme.foregroundSoft)
                             }
                         }
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .frame(height: 180)
-                    Text(s.weightMean).font(.caption).foregroundStyle(PnColor.inkSoft)
+                    Text(s.weightMean).font(.caption).foregroundStyle(theme.foregroundSoft)
                 }
-                .listRowBackground(PnColor.surfaceCard)
+                .listRowBackground(theme.cardBackground)
             }
             Section(s.weightEntries) {
                 if entries.isEmpty {
-                    Text(s.weightNone).foregroundStyle(PnColor.inkSoft)
+                    Text(s.weightNone).foregroundStyle(theme.foregroundSoft)
                 }
                 ForEach(entries.reversed(), id: \.date) { entry in
                     HStack {
@@ -51,19 +52,24 @@ struct WeightView: View {
                     offsets.map { reversed[$0].date }.forEach(targets.deleteWeight)
                 }
             }
-            .listRowBackground(PnColor.surfaceCard)
+            .listRowBackground(theme.cardBackground)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(PnColor.surfacePaper)
+        .pnListHeaderBand(overlapsCard: false)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(s.weightTitle)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { isLogging = true } label: { Label(s.weightLog, systemImage: "plus") }
+            PnBarControls {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { isLogging = true } label: { Label(s.weightLog, systemImage: "plus") }
+                        .pnBarControl(icon: true)
+                }
             }
         }
-        .sheet(isPresented: $isLogging) { WeightEntrySheet() }
+        .sheet(isPresented: $isLogging) { WeightEntrySheet().pnSheet() }
     }
 }
 

@@ -65,6 +65,7 @@ struct DayCardModel {
 /// "Bilan du jour": the ring and the macro bars with targets on, the eaten kcal and grams without, then the
 /// compact lines past three nutrients, capped at six, and "Voir les N autres".
 struct DayCardView: View {
+    @Environment(\.pnTheme) private var theme
     let model: DayCardModel
     let openDetail: () -> Void
 
@@ -82,13 +83,13 @@ struct DayCardView: View {
                 summary.accessibilityIdentifier("day-card")
             }
             if let more = model.more {
-                Divider().overlay(PnColor.inkLine)
+                Divider().overlay(theme.hairline)
                 Button(action: openDetail) {
                     HStack {
-                        Text(more).font(.subheadline.weight(.semibold)).foregroundStyle(PnColor.brandLeaf)
+                        Text(more).font(.subheadline.weight(.semibold)).foregroundStyle(theme.accent)
                         Spacer()
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-                            .foregroundStyle(PnColor.brandLeafDeep)
+                            .foregroundStyle(theme.tint)
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
@@ -111,14 +112,14 @@ struct DayCardView: View {
                 HStack(alignment: .center, spacing: 18) {
                     ring
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(Strings.active.dayCardConsumed).font(.footnote).foregroundStyle(PnColor.inkSoft)
+                        Text(Strings.active.dayCardConsumed).font(.footnote).foregroundStyle(theme.foregroundSoft)
                         consumedOverTarget
                     }
                     Spacer(minLength: 0)
                     chevron
                 }
                 if !model.lines.isEmpty {
-                    Divider().overlay(PnColor.inkLine)
+                    Divider().overlay(theme.hairline)
                     inlineLines
                 }
             }
@@ -143,9 +144,9 @@ struct DayCardView: View {
                 ForEach(model.lines) { line in
                     VStack(spacing: 4) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(line.name).font(.footnote).foregroundStyle(PnColor.inkDefault)
+                            Text(line.name).font(.footnote).foregroundStyle(theme.foreground)
                             Spacer(minLength: 6)
-                            Text(figures: line.value.text).font(.footnote).foregroundStyle(PnColor.inkSoft).monospacedDigit()
+                            Text(figures: line.value.text).font(.footnote).foregroundStyle(theme.foregroundSoft).monospacedDigit()
                         }
                         if let fill = line.fill { LineBar(fill: fill, isLimit: line.value.limit) }
                     }
@@ -166,13 +167,13 @@ struct DayCardView: View {
             VStack(spacing: 0) {
                 Text(figures: kcal)
                     .font(.system(.title2, design: .serif))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .monospacedDigit()
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                 Text(figure.kind == .beyond ? s.dayCardRingBeyond : s.dayCardRingRemaining)
                     .font(.caption2)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
             }
             .padding(.horizontal, 12)
         }
@@ -188,17 +189,17 @@ struct DayCardView: View {
         let figure = model.figure
         return (Text(figures: model.consumedText)
             .font(.system(.title3, design: .serif))
-            .foregroundStyle(PnColor.inkDefault)
+            .foregroundStyle(theme.foreground)
             + Text(figures: " / \(formatKcal(figure.targetKcal ?? 0, lang: lang))")
             .font(.footnote)
-            .foregroundStyle(PnColor.inkSoft))
+            .foregroundStyle(theme.foregroundSoft))
             .monospacedDigit()
     }
 
     private var chevron: some View {
         Image(systemName: "chevron.right")
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .accessibilityHidden(true)
     }
 
@@ -210,15 +211,15 @@ struct DayCardView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(Strings.active.dayCardConsumedToday).font(.footnote).foregroundStyle(PnColor.inkSoft)
+                    Text(Strings.active.dayCardConsumedToday).font(.footnote).foregroundStyle(theme.foregroundSoft)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(figures: model.consumedText)
                             .font(.system(size: 46, weight: .regular, design: .serif))
-                            .foregroundStyle(PnColor.inkDefault)
+                            .foregroundStyle(theme.foreground)
                             .monospacedDigit()
                             .minimumScaleFactor(0.6)
                             .lineLimit(1)
-                        Text("kcal").font(.title3).foregroundStyle(PnColor.inkSoft)
+                        Text("kcal").font(.title3).foregroundStyle(theme.foregroundSoft)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -228,7 +229,7 @@ struct DayCardView: View {
             if model.layout == .compact && model.lines.allSatisfy({ $0.fill == nil }) {
                 columns
             } else if !model.lines.isEmpty {
-                Divider().overlay(PnColor.inkLine)
+                Divider().overlay(theme.hairline)
                 inlineLines
             }
         }
@@ -241,12 +242,12 @@ struct DayCardView: View {
             ForEach(Array(model.lines.enumerated()), id: \.element.id) { index, line in
                 HStack(spacing: 0) {
                     if index > 0 {
-                        Rectangle().fill(PnColor.inkLine).frame(width: 1).padding(.trailing, 14)
+                        Rectangle().fill(theme.hairline).frame(width: 1).padding(.trailing, 14)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(figures: line.value.text).font(.title3.weight(.medium)).foregroundStyle(PnColor.inkDefault)
+                        Text(figures: line.value.text).font(.title3.weight(.medium)).foregroundStyle(theme.foreground)
                             .monospacedDigit()
-                        Text(line.name).font(.caption).foregroundStyle(PnColor.inkSoft)
+                        Text(line.name).font(.caption).foregroundStyle(theme.foregroundSoft)
                     }
                     Spacer(minLength: 0)
                 }
@@ -266,7 +267,7 @@ struct DayCardView: View {
                 HStack(spacing: 12) {
                     Text(line.name)
                         .font(.subheadline)
-                        .foregroundStyle(PnColor.inkDefault)
+                        .foregroundStyle(theme.foreground)
                         .lineLimit(1)
                         .frame(width: 92, alignment: .leading)
                     if let fill = line.fill {
@@ -276,7 +277,7 @@ struct DayCardView: View {
                     }
                     Text(figures: line.value.text)
                         .font(.footnote)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                         .monospacedDigit()
                         .lineLimit(1)
                         .fixedSize()
@@ -292,15 +293,16 @@ struct DayCardView: View {
 
 /// A line's thin bar: leaf green against a goal, ink against a limit, never red.
 private struct LineBar: View {
+    @Environment(\.pnTheme) private var theme
     let fill: Double
     let isLimit: Bool
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(PnColor.surfaceCream)
+                Capsule().fill(theme.surfaceSoft)
                 Capsule()
-                    .fill(isLimit ? PnColor.inkDefault : PnColor.brandLeaf)
+                    .fill(isLimit ? theme.foreground : PnColor.brandLeaf)
                     .frame(width: max(0, min(fill, 1)) * proxy.size.width)
             }
         }
@@ -312,12 +314,13 @@ private struct LineBar: View {
 /// The kcal ring: a cream track and the eaten arc in leaf green, full past the target. Also the small glyph
 /// of the key-figure line.
 struct KcalRing: View {
+    @Environment(\.pnTheme) private var theme
     let fraction: Double
     let lineWidth: CGFloat
 
     var body: some View {
         ZStack {
-            Circle().stroke(PnColor.surfaceCream, lineWidth: lineWidth)
+            Circle().stroke(theme.surfaceSoft, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: max(0, min(fraction, 1)))
                 .stroke(PnColor.brandLeaf, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))

@@ -31,6 +31,7 @@ import PocketNutritionCore
 /// leaves the phone", which is false — searching and analysing both make requests, and with a vault
 /// account recordings, photos and an encrypted journal copy leave it too. Ship the three or none.
 struct AboutView: View {
+    @Environment(\.pnTheme) private var theme
 
     @Environment(\.openURL) private var openURL
 
@@ -49,8 +50,10 @@ struct AboutView: View {
                 thirdPartySection
             }
             .padding(20)
+            .pnHeaderBand(overlapsCard: false)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(Strings.active.aboutTitle)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -65,10 +68,10 @@ struct AboutView: View {
                 .padding(.bottom, 8)
             Text(Strings.active.appBrand)
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(PnColor.inkDefault)
+                .foregroundStyle(theme.foreground)
             Text(Strings.active.aboutVersion(Self.marketingVersion))
                 .font(.footnote)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -97,7 +100,7 @@ struct AboutView: View {
                         .font(.footnote)
                     Spacer(minLength: 0)
                 }
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
@@ -144,16 +147,15 @@ struct AboutView: View {
             ForEach(Self.iscComponents, id: \.name) { component in
                 Text("\(component.name) — ISC License")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
             }
             Text(Self.iscNotice)
                 .font(.caption2)
-                .foregroundStyle(PnColor.inkSoft)
+                .foregroundStyle(theme.foregroundSoft)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
-                .background(PnColor.surfaceCream)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .pnInset(cornerRadius: 12)
                 .textSelection(.enabled)
             richParagraph(Strings.active.aboutWordlistCredit)
         }
@@ -168,7 +170,7 @@ struct AboutView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(PnColor.brandLeafDeep)
+                .foregroundStyle(theme.tint)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,7 +181,7 @@ struct AboutView: View {
     private func paragraph(_ text: String) -> some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(PnColor.inkSoft)
+            .foregroundStyle(theme.foregroundSoft)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -190,8 +192,8 @@ struct AboutView: View {
     private func richParagraph(_ markdown: String) -> some View {
         Text(Self.attributed(markdown))
             .font(.footnote)
-            .foregroundStyle(PnColor.inkSoft)
-            .tint(PnColor.brandLeafDeep)
+            .foregroundStyle(theme.foregroundSoft)
+            .tint(theme.tint)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -221,7 +223,7 @@ struct AboutView: View {
                     .font(.footnote)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(PnColor.brandLeafDeep)
+            .foregroundStyle(theme.tint)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }

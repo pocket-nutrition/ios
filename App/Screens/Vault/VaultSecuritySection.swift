@@ -7,6 +7,7 @@ import SwiftUI
 /// "Account security" on the signed-in vault screen: session expiry and the Face ID lock, linked
 /// devices, and the fingerprint phrase, two-factor login and passphrase change.
 struct VaultSecuritySection: View {
+    @Environment(\.pnTheme) private var theme
 
     @Environment(VaultSessionGuard.self) private var sessionGuard
     let security: VaultSecurityModel
@@ -34,6 +35,7 @@ struct VaultSecuritySection: View {
         .sheet(isPresented: $showFingerprint) {
             FingerprintPhraseSheet(phrase: security.fingerprintPhrase)
                 .presentationDetents([.medium])
+                .pnSheet()
         }
     }
 
@@ -48,7 +50,7 @@ struct VaultSecuritySection: View {
                         get: { sessionGuard.isBiometricLockEnabled },
                         set: { enabled in Task { await sessionGuard.setBiometricLock(enabled) } }))
                     .font(.footnote)
-                    .tint(PnColor.brandLeafDeep)
+                    .tint(theme.actionBackground)
             }
 
             VaultMenuPicker(
@@ -67,6 +69,7 @@ struct VaultSecuritySection: View {
 // MARK: - Devices
 
 struct VaultDevicesView: View {
+    @Environment(\.pnTheme) private var theme
     let security: VaultSecurityModel
     @State private var pendingRevoke: VaultDevice?
 
@@ -85,8 +88,10 @@ struct VaultDevicesView: View {
                 VaultErrorText(error: security.error)
             }
             .padding(20)
+            .pnHeaderBand(overlapsCard: false)
         }
-        .background(PnColor.surfacePaper)
+        .pnScreen()
+        .pnBackControl()
         .navigationTitle(t.vaultDevices)
         .navigationBarTitleDisplayMode(.inline)
         .overlay { if security.isWorking { ProgressView() } }
@@ -114,16 +119,16 @@ struct VaultDevicesView: View {
                 if let date = device.createdDate {
                     Text(t.vaultDeviceLinked(date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .app))))
                         .font(.caption)
-                        .foregroundStyle(PnColor.inkSoft)
+                        .foregroundStyle(theme.foregroundSoft)
                 }
             }
             Spacer()
             if isThis {
-                Text(t.vaultThisDevice).font(.caption.weight(.semibold)).foregroundStyle(PnColor.brandLeafDeep)
+                Text(t.vaultThisDevice).font(.caption.weight(.semibold)).foregroundStyle(theme.tint)
             } else {
                 Button(t.vaultRevoke) { pendingRevoke = device }
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(PnColor.statusBad)
+                    .foregroundStyle(theme.danger)
             }
         }
     }
@@ -132,6 +137,7 @@ struct VaultDevicesView: View {
 /// The fingerprint phrase, read-only. It names the account's keys so two devices can be compared by eye;
 /// it is not a passphrase, and offering to copy it made it look like one.
 private struct FingerprintPhraseSheet: View {
+    @Environment(\.pnTheme) private var theme
     let phrase: String?
     @Environment(\.dismiss) private var dismiss
 
@@ -141,17 +147,17 @@ private struct FingerprintPhraseSheet: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(phrase ?? "—")
                     .font(.body.monospaced())
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(PnColor.surfaceCream, in: RoundedRectangle(cornerRadius: 10))
+                    .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 10))
                 Text(t.vaultFingerprintNotPassphrase)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(PnColor.inkDefault)
+                    .foregroundStyle(theme.foreground)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(t.vaultFingerprintExplanation)
                     .font(.footnote)
-                    .foregroundStyle(PnColor.inkSoft)
+                    .foregroundStyle(theme.foregroundSoft)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
             }
